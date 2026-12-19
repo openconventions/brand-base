@@ -44,7 +44,10 @@
         "allOf": [
           {
             "not": {
-              "const": "manifest.json"
+              "enum": [
+                "manifest.json",
+                "SHA256SUMS"
+              ]
             }
           },
           {

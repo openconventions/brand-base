@@ -8,10 +8,11 @@ object with an sRGB value.
 
 A brand MUST provide:
 
-- `color.palette.<name>`: the brand's named colours.
-- For each background context it supports (`light`, and `dark` if it has one):
+- `color.palette.<name>`: the brand's named colours; names are lower-case ASCII with hyphens.
+- For each background context it supports (`light`, and `dark` if it has one; there are no
+  others):
   - `color.context.<context>.background`: a reference to the palette colour that context sits on;
-  - `color.role.<context>.<role>` for the five brand roles:
+  - `color.role.<context>.<role>` for the five brand roles, each a reference or an sRGB colour:
 
 | Role | Meaning | Contrast (WCAG 2.2 ratio) |
 | --- | --- | --- |
@@ -21,8 +22,22 @@ A brand MUST provide:
 | `brand-text` | The identity colour used as text | ≥ 4.5 : 1 against the context's background |
 | `focus` | Focus indicator | ≥ 3 : 1 against the context's background and against `brand` |
 
-The build MUST check these ratios in every context and fail if one is missed. Surfaces, borders,
-states, spacing, motion and everything else belong to the design system, not to the brand.
+The build MUST check these ratios in every context and fail if one is missed. Ratios use the
+relative luminance of WCAG 2.2, so role colours MUST be opaque. Surfaces, borders, states, spacing,
+motion and everything else belong to the design system, not to the brand; a role outside the five
+is an error.
+
+References use the DTCG alias syntax (`"{color.palette.teal}"`). A `hex` given next to the
+components MUST match them (within one step per channel); contrast is computed from the value the
+release ships, the `hex` if given. The release carries
+
+- `tokens/tokens.json`: the token file;
+- `tokens/brand.css`: `--<cssPrefix>-palette-<name>` for every palette colour, and
+  `--<cssPrefix>-background` plus `--<cssPrefix>-<role>` per context: `light` on `:root` and
+  `[data-theme="light"]`, `dark` on `[data-theme="dark"]` and under `prefers-color-scheme: dark`
+  unless the page chose `light`;
+- `tokens/contrast.json`: every checked pair per context with its ratio (rounded down to two
+  decimals), the minimum and the result.
 
 ## Values per medium
 
@@ -49,5 +64,9 @@ NOT derive it from sRGB.
 
 - A brand that ships fonts MUST list each file in `identity.json` with family, style, the file in
   `dist/fonts/`, upstream source, SHA-256 and licence, and ship the licence text next to the files.
+  The sources live under the same path in `src/` (`src/fonts/woff2/<name>.woff2`), the licence text
+  as `src/fonts/<licence>.txt`; every font file there MUST be listed.
 - A brand whose fonts may not be redistributed sets `redistribute = false`, does not ship them and
-  names the source and a fallback instead.
+  names the source and a `fallback` instead.
+- The release carries the shipped files, their licence texts and `fonts/fonts.css` with one
+  `@font-face` rule per file; the release manifest lists all font entries under `fonts`.

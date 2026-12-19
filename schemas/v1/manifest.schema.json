@@ -10,6 +10,7 @@
   ],
   "type": "object",
   "required": [
+    "brand",
     "usage",
     "assets"
   ],
@@ -20,6 +21,30 @@
     }
   },
   "properties": {
+    "brand": {
+      "type": "object",
+      "required": [
+        "slug",
+        "name",
+        "cssPrefix"
+      ],
+      "additionalProperties": false,
+      "description": "Who the release is for; a child brand checks its parent against it.",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cssPrefix": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$"
+        }
+      }
+    },
     "usage": {
       "type": "object",
       "required": [
@@ -97,6 +122,63 @@
             "type": "string"
           }
         }
+      }
+    },
+    "fonts": {
+      "type": "array",
+      "description": "The fonts entries of the identity file; shipped files are listed under files as well.",
+      "items": {
+        "type": "object",
+        "required": [
+          "family",
+          "style",
+          "licence"
+        ],
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "style": {
+            "type": "string"
+          },
+          "weight": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "file": {
+            "$ref": "#/$defs/path"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "licence": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9.+-]+$"
+          },
+          "fallback": {
+            "type": "string"
+          },
+          "redistribute": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "alt": {
+      "type": "object",
+      "description": "Alternative text per image file, e.g. of the link preview.",
+      "propertyNames": {
+        "$ref": "#/$defs/path"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
       }
     }
   }

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
+  "slug": "example-pay",
+  "name": "Example Pay",
+  "cssPrefix": "exp",
+  "release": "example-co/brand-pay",
+  "assets": [
+    {
+      "source": "src/logo/horizontal.svg",
+      "kind": "logo",
+      "layout": "horizontal",
+      "treatment": "color",
+      "surface": "light",
+      "minWidth": { "px": 96 },
+      "clearSpace": 0.5
+    }
+  ],
+  "parent": {
+    "brand": "example",
+    "source": "external/brand-example",
+    "version": "1.0.0",
+    "relation": "sub"
+  }
+}

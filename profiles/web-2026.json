@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openconventions.github.io/brand-base/schemas/v1/profile.schema.json",
+  "name": "web-2026",
+  "description": "Favicons, web app icons and the link preview for browsers and platforms as of 2026.",
+  "webmanifest": "app/web/site.webmanifest",
+  "outputs": [
+    { "path": "favicon/favicon.ico", "source": ["favicon"], "format": "ico", "sizes": [16, 32, 48], "required": true },
+    { "path": "favicon/favicon.svg", "source": ["favicon"], "format": "svg", "required": true, "usage": "favicon" },
+    { "path": "favicon/favicon-16.png", "source": ["favicon"], "format": "png", "width": 16, "height": 16 },
+    { "path": "favicon/favicon-32.png", "source": ["favicon"], "format": "png", "width": 32, "height": 32 },
+    { "path": "favicon/favicon-48.png", "source": ["favicon"], "format": "png", "width": 48, "height": 48 },
+    { "path": "app/web/apple-touch-icon.png", "source": ["maskable", "appIcon", "favicon"], "format": "png", "width": 180, "height": 180, "required": true },
+    { "path": "app/web/icon.svg", "source": ["appIcon"], "format": "svg" },
+    { "path": "app/web/icon-192.png", "source": ["appIcon"], "format": "png", "width": 192, "height": 192, "webmanifest": "any" },
+    { "path": "app/web/icon-512.png", "source": ["appIcon"], "format": "png", "width": 512, "height": 512, "webmanifest": "any", "usage": "appIcon" },
+    { "path": "app/web/icon-maskable-192.png", "source": ["maskable"], "format": "png", "width": 192, "height": 192, "webmanifest": "maskable" },
+    { "path": "app/web/icon-maskable-512.png", "source": ["maskable"], "format": "png", "width": 512, "height": 512, "webmanifest": "maskable", "usage": "maskable" },
+    { "path": "app/web/icon-monochrome-512.png", "source": ["monochrome"], "format": "png", "width": 512, "height": 512, "webmanifest": "monochrome" },
+    { "path": "social/{slug}-og-1200.png", "source": ["linkPreview"], "format": "png", "width": 1200, "height": 630, "usage": "openGraph" }
+  ]
+}

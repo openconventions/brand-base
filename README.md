@@ -7,15 +7,37 @@ A brand declares what each artwork is (kind, layout, treatment, surface); the to
 file names, renders the formats, checks contrast and lists everything in a manifest. Anything a
 brand adds beyond the standard set has a registered place, so it looks the same in every brand.
 
-> Status: draft 0.1.0. The specification and schemas exist; the pipeline follows.
+> Status: draft 0.1.0. Specification, schemas, platform profile and pipeline exist; nothing is
+> released yet.
 
 ## Quick start for a brand
 
-1. Put SVG sources into `src/` and describe them in `src/identity.json`
-   ([identity file](spec/identity.md)).
-2. Put the palette and the five brand roles into `src/tokens.json` ([colours](spec/colour.md)).
-3. Build and release; consumers vendor `dist/` of a tag and pick files through `usage` in the
-   manifest ([release](spec/release.md)).
+1. Vendor `dist/` of a brand-base release into the brand repository, for example as
+   `external/brand-base/`. It needs Python 3.11+ with `jsonschema` and `rsvg-convert` (librsvg).
+2. Put SVG sources into `src/` and describe them in `src/identity.json`, including the web sources
+   and the platform profile, for example `web-2026` ([identity file](spec/identity.md)). Add
+   `VERSION` and `RIGHTS.md` to the brand root.
+3. Put the palette and the five brand roles into `src/tokens.json` ([colours](spec/colour.md)).
+4. Check and build:
+
+   ```sh
+   python3 external/brand-base/tools/brand.py check .
+   python3 external/brand-base/tools/brand.py build . --out dist
+   python3 external/brand-base/tools/brand.py build . --out dist --check
+   ```
+
+   A missed contrast ratio or an unsafe SVG fails the check; the build only runs on a clean check.
+5. Release `dist/`; consumers vendor `dist/` of a tag and pick files through `usage` and `assets`
+   in the manifest ([release](spec/release.md)).
+
+[`tests/fixtures/example-co/`](tests/fixtures/example-co/) is a complete example brand, with a
+sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/).
+
+## Working on brand-base
+
+- `scripts/check`: the check gate, including the tests in `tests/` and the freshness of `dist/`.
+- `scripts/build`: builds `dist/`, the release of brand-base (`tools/brand.py`,
+  `tools/oc_release.py`, `schemas/`, `profiles/`, `manifest.json`, `SHA256SUMS`).
 
 ## Documentation
 

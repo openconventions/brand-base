@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Builds dist/ of brand-base, the release organisations vendor: the pipeline (tools/brand.py and
+the shared release library tools/oc_release.py), the schemas (with the handbook-base manifest
+schema in schemas/handbook-base/) and the platform profiles, with manifest.json and SHA256SUMS.
+
+    scripts/build            writes dist/
+    scripts/build --check    rebuilds into a temporary folder and compares it with dist/
+"""
+
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import brand  # noqa: E402  (brand.py puts the vendored oc_release on the path)
+import oc_release  # noqa: E402
+
+NAME = "openconventions/brand-base"
+SOURCES = {
+    "tools/brand.py": ROOT / "tools/brand.py",
+    "tools/oc_release.py": ROOT / "external/handbook-base/tools/oc_release.py",
+    **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "schemas").rglob("*.json"))},
+    # The brand manifest schema references it; shipped so a brand manifest validates offline
+    "schemas/handbook-base/v1/manifest.schema.json":
+        ROOT / "external/handbook-base/schemas/v1/manifest.schema.json",
+    **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "profiles").glob("*.json"))},
+}
+EXECUTABLE = ["tools/brand.py"]
+
+
+def build(out):
+    for rel, source in SOURCES.items():
+        target = out / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source.read_bytes())
+        target.chmod(0o755 if rel in EXECUTABLE else 0o644)
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    oc_release.write_manifest(out, NAME, version, executable=EXECUTABLE)
+    oc_release.write_sha256sums(out)
+
+
+def main(argv):
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh = Path(tmp) / "dist"
+        build(fresh)
+        if argv[1:] == ["--check"]:
+            problems = brand.compare_trees(ROOT / "dist", fresh) + oc_release.verify(ROOT / "dist")
+            for problem in problems:
+                print(f"dist/{problem}")
+            print(f"dist: {'up to date' if not problems else 'stale; run scripts/build'}")
+            return 1 if problems else 0
+        if argv[1:]:
+            print(__doc__, file=sys.stderr)
+            return 2
+        brand.replace_dir(fresh, ROOT / "dist")
+        print("dist: built")
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -13,6 +13,7 @@ shows a client's brand next to its own.
     "slug": "example-pay",
     "name": "Example Pay",
     "cssPrefix": "exp",
+    "release": "example-co/brand-pay",
     "assets": [
       {
         "source": "src/logo/horizontal.svg",
@@ -40,6 +41,12 @@ shows a client's brand next to its own.
   - `co-brand`: two equal brands shown together; nothing is inherited;
   - `independent`: no shared look; nothing is inherited.
 - A child always keeps its own slug and `cssPrefix`, so two brands on one page never collide.
+- The check verifies the vendored parent offline against its manifest and compares its version
+  and `brand.slug` with `parent`.
+- A `sub` brand's tokens are the parent's `tokens/tokens.json` merged with its own `tokens.json`,
+  which holds only what differs and MAY be absent. Groups merge; a token replaces the parent's
+  token as a whole, so none of its parent's values (such as CMYK or Pantone) carry over. A `sub`
+  or `endorsed` brand without own `fonts` takes the parent's fonts and font files.
 
 ## Where a brand lives
 

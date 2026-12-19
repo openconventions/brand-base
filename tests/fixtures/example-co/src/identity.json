@@ -1,0 +1,82 @@
+{
+  "$schema": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
+  "slug": "example",
+  "name": "Example Co",
+  "cssPrefix": "ex",
+  "release": "example-co/brand",
+  "assets": [
+    {
+      "source": "src/logo/horizontal.svg",
+      "kind": "logo",
+      "layout": "horizontal",
+      "treatment": "color",
+      "surface": "light",
+      "minWidth": { "px": 96, "mm": 25 },
+      "clearSpace": 0.5
+    },
+    {
+      "source": "src/logo/horizontal-white.svg",
+      "kind": "logo",
+      "layout": "horizontal",
+      "treatment": "white",
+      "surface": "dark",
+      "minWidth": { "px": 96, "mm": 25 },
+      "clearSpace": 0.5
+    },
+    {
+      "source": "src/logo/symbol.svg",
+      "kind": "symbol",
+      "treatment": "color",
+      "surface": "light",
+      "minWidth": { "px": 16 },
+      "clearSpace": 0.25,
+      "widths": [64]
+    },
+    {
+      "source": "src/logo/symbol-white.svg",
+      "kind": "symbol",
+      "treatment": "white",
+      "surface": "brand-teal",
+      "minWidth": { "px": 16 },
+      "clearSpace": 0.25
+    },
+    {
+      "source": "src/logo/mascot.svg",
+      "kind": "x-mascot",
+      "treatment": "color",
+      "surface": "light",
+      "minWidth": { "px": 48 },
+      "clearSpace": 0.25
+    }
+  ],
+  "shapes": {
+    "wide": [640, 1280],
+    "square": [256, 512]
+  },
+  "vocabulary": {
+    "kind": ["x-mascot"]
+  },
+  "fonts": [
+    {
+      "family": "Example Sans",
+      "style": "normal",
+      "weight": 400,
+      "source": "https://example.com/fonts/example-sans",
+      "licence": "LicenseRef-Example-Proprietary",
+      "fallback": "system-ui, sans-serif",
+      "redistribute": false
+    }
+  ],
+  "web": {
+    "profile": "web-2026",
+    "favicon": "src/web/favicon.svg",
+    "appIcon": "src/logo/symbol.svg",
+    "maskable": "src/web/maskable.svg",
+    "monochrome": "src/web/monochrome.svg",
+    "linkPreview": {
+      "source": "src/social/og.svg",
+      "alt": "The Example Co logo on a light background"
+    },
+    "shortName": "Example"
+  }
+}

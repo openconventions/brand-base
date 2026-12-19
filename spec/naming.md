@@ -31,11 +31,12 @@ example-symbol-mono-on-dark.pdf
 - `surface` names the background, never the colour of the artwork, and it refers to a palette
   name (`on-brand-teal`), not to a colour value, so a new value keeps the name.
 - An artwork that carries its own background (a badge on a plate) uses `on-any`.
-- Every part has a registered vocabulary. A brand MAY add its own values in its
-  [identity file](identity.md); they MUST start with `x-` (`example-x-mascot-color-on-light.svg`).
+- Every part has a registered vocabulary. A brand MAY add its own values under `vocabulary` in
+  its [identity file](identity.md); they MUST start with `x-` (`example-x-mascot-color-on-light.svg`).
+- Two assets MUST NOT give the same file name.
 - File names whose form a platform prescribes (`favicon.ico`, `apple-touch-icon.png`, Android
   resources, the web app manifest) do not follow the grammar; they live in `favicon/` and
   `app/<platform>/`.
 - Files in `social/` start with the slug and name their purpose:
-  `<slug>-avatar[-<size>]`, `<slug>-og[-<width>]`, plus registered extras.
+  `<slug>-avatar[-<size>]`, `<slug>-og[-<width>]` (the link preview), plus registered extras.
 - All names are lower-case ASCII with hyphens.

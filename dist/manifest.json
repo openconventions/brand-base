@@ -1,0 +1,37 @@
+{
+  "name": "openconventions/brand-base",
+  "version": "0.1.0",
+  "executable": [
+    "tools/brand.py"
+  ],
+  "files": {
+    "profiles/web-2026.json": {
+      "sha256": "94e4a86fdaaf41d4c9e14e1ac4c7b084cc029bc3bc77316f16444cc4baa7f0a3",
+      "bytes": 1971
+    },
+    "schemas/handbook-base/v1/manifest.schema.json": {
+      "sha256": "8ec65137a77c732b191d8454f87281589aa05f4976d72c5dc55203d9c97ad673",
+      "bytes": 2217
+    },
+    "schemas/v1/identity.schema.json": {
+      "sha256": "897ce88482b6194203d7ac374a80b4bbde8d626b9f7c364f677024596243ee71",
+      "bytes": 10465
+    },
+    "schemas/v1/manifest.schema.json": {
+      "sha256": "2d4d132b5e6a197ab8c135b7c4f80ccc8671b03934e0a106ed37a30bfce78be4",
+      "bytes": 4332
+    },
+    "schemas/v1/profile.schema.json": {
+      "sha256": "7c798214f3f6a59a8e6d3ba1a1bda00ffa95d4d4fe0e0ad8aa49b36fd27b8126",
+      "bytes": 3786
+    },
+    "tools/brand.py": {
+      "sha256": "dfb784dfd1d31cd623f0b31d7a6fc322b2bb1676193111f877ad7c1061ae5db3",
+      "bytes": 43432
+    },
+    "tools/oc_release.py": {
+      "sha256": "db2c9a30f58195a5c7c21a1d6b92aeb6c8c0babac2ca61ce58233720a2ad4304",
+      "bytes": 7152
+    }
+  }
+}

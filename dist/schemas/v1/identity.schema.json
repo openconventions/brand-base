@@ -1,0 +1,443 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
+  "title": "Brand identity file",
+  "description": "src/identity.json: the registry of a brand's assets, vocabulary, fonts and parent.",
+  "type": "object",
+  "required": [
+    "slug",
+    "name",
+    "cssPrefix",
+    "release",
+    "assets"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "own": {
+      "type": "string",
+      "pattern": "^x-[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "logo",
+            "symbol",
+            "wordmark",
+            "monogram",
+            "badge",
+            "seal"
+          ]
+        },
+        {
+          "$ref": "#/$defs/own"
+        }
+      ]
+    },
+    "layout": {
+      "anyOf": [
+        {
+          "enum": [
+            "horizontal",
+            "stacked",
+            "compact"
+          ]
+        },
+        {
+          "$ref": "#/$defs/own"
+        }
+      ]
+    },
+    "addition": {
+      "anyOf": [
+        {
+          "enum": [
+            "tagline",
+            "endorsed"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^(sub|partner)-[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        {
+          "$ref": "#/$defs/own"
+        }
+      ]
+    },
+    "treatment": {
+      "anyOf": [
+        {
+          "enum": [
+            "color",
+            "mono",
+            "black",
+            "white",
+            "grayscale"
+          ]
+        },
+        {
+          "$ref": "#/$defs/own"
+        }
+      ]
+    },
+    "surface": {
+      "anyOf": [
+        {
+          "enum": [
+            "light",
+            "dark",
+            "photo",
+            "any"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^brand-[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        {
+          "$ref": "#/$defs/own"
+        }
+      ]
+    },
+    "widths": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 16,
+        "maximum": 8192
+      }
+    },
+    "source": {
+      "type": "string",
+      "pattern": "\\.svg$",
+      "description": "Path of an SVG source, relative to the brand's root."
+    }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cssPrefix": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*$"
+    },
+    "release": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$",
+      "description": "Name of the release in its manifest: <owner>/<repository>. The version comes from the file VERSION next to src/."
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "kind",
+          "treatment",
+          "surface",
+          "minWidth",
+          "clearSpace"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/source"
+          },
+          "kind": {
+            "$ref": "#/$defs/kind"
+          },
+          "layout": {
+            "$ref": "#/$defs/layout"
+          },
+          "addition": {
+            "$ref": "#/$defs/addition"
+          },
+          "treatment": {
+            "$ref": "#/$defs/treatment"
+          },
+          "surface": {
+            "$ref": "#/$defs/surface"
+          },
+          "minWidth": {
+            "type": "object",
+            "required": [
+              "px"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "px": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "description": "Minimum width in px; in mm as well if the brand is printed."
+          },
+          "clearSpace": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Clear space as a fraction of the mark's height."
+          },
+          "widths": {
+            "$ref": "#/$defs/widths"
+          }
+        }
+      }
+    },
+    "shapes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wide": {
+          "$ref": "#/$defs/widths"
+        },
+        "square": {
+          "$ref": "#/$defs/widths"
+        }
+      }
+    },
+    "vocabulary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/own"
+          }
+        },
+        "layout": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/own"
+          }
+        },
+        "addition": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/own"
+          }
+        },
+        "treatment": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/own"
+          }
+        },
+        "surface": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/own"
+          }
+        }
+      }
+    },
+    "fonts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "family",
+          "style",
+          "source",
+          "licence"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "type": "string",
+            "minLength": 1
+          },
+          "style": {
+            "enum": [
+              "normal",
+              "italic"
+            ],
+            "description": "CSS font-style."
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]{1,4} [0-9]{1,4}$"
+              }
+            ],
+            "default": 400,
+            "description": "CSS font-weight; a range such as \"100 900\" for a variable font."
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^fonts/(woff2|ttf)/[a-z0-9-]+\\.(woff2|ttf)$"
+          },
+          "source": {
+            "type": "string",
+            "format": "uri"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "licence": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9.+-]+$",
+            "description": "One SPDX licence identifier, e.g. OFL-1.1 or LicenseRef-Example; names the licence text fonts/<licence>.txt."
+          },
+          "fallback": {
+            "type": "string",
+            "minLength": 1,
+            "description": "CSS font-family list used where the font is missing, e.g. system-ui, sans-serif."
+          },
+          "redistribute": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "if": {
+          "not": {
+            "properties": {
+              "redistribute": {
+                "const": false
+              }
+            },
+            "required": [
+              "redistribute"
+            ]
+          }
+        },
+        "then": {
+          "required": [
+            "file",
+            "sha256"
+          ]
+        },
+        "else": {
+          "required": [
+            "fallback"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "file"
+                ]
+              },
+              {
+                "required": [
+                  "sha256"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    "web": {
+      "type": "object",
+      "required": [
+        "profile",
+        "favicon"
+      ],
+      "additionalProperties": false,
+      "description": "Sources of the platform files (favicons, app icons, link preview); their sizes come from the platform profile.",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Platform profile of the tooling, e.g. web-2026."
+        },
+        "favicon": {
+          "$ref": "#/$defs/source",
+          "description": "Square, simplified small form for favicon sizes."
+        },
+        "appIcon": {
+          "$ref": "#/$defs/source",
+          "description": "Square app icon; transparent background allowed."
+        },
+        "maskable": {
+          "$ref": "#/$defs/source",
+          "description": "Square, full-bleed background, artwork inside the central circle of 80 % diameter."
+        },
+        "monochrome": {
+          "$ref": "#/$defs/source",
+          "description": "Square, one colour on transparent; platforms recolour it."
+        },
+        "linkPreview": {
+          "type": "object",
+          "required": [
+            "source",
+            "alt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/source"
+            },
+            "alt": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Alternative text of the image."
+            }
+          }
+        },
+        "shortName": {
+          "type": "string",
+          "minLength": 1,
+          "description": "short_name of the web app manifest; defaults to name."
+        }
+      }
+    },
+    "parent": {
+      "type": "object",
+      "required": [
+        "brand",
+        "source",
+        "version",
+        "relation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "brand": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path of the vendored parent release."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+        },
+        "relation": {
+          "enum": [
+            "sub",
+            "endorsed",
+            "co-brand",
+            "independent"
+          ]
+        }
+      }
+    }
+  }
+}

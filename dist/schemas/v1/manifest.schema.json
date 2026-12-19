@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/brand-base/schemas/v1/manifest.schema.json",
+  "title": "Brand release manifest",
+  "description": "dist/manifest.json of a brand release: the release manifest of the handbook base plus usage and assets.",
+  "allOf": [
+    {
+      "$ref": "https://openconventions.github.io/handbook-base/schemas/v1/manifest.schema.json"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "brand",
+    "usage",
+    "assets"
+  ],
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^(?!.*(^|/)\\.\\.(/|$))[a-z0-9][a-z0-9/._-]*$"
+    }
+  },
+  "properties": {
+    "brand": {
+      "type": "object",
+      "required": [
+        "slug",
+        "name",
+        "cssPrefix"
+      ],
+      "additionalProperties": false,
+      "description": "Who the release is for; a child brand checks its parent against it.",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cssPrefix": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$"
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "required": [
+        "onLight"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "favicon": {
+          "$ref": "#/$defs/path"
+        },
+        "appIcon": {
+          "$ref": "#/$defs/path"
+        },
+        "maskable": {
+          "$ref": "#/$defs/path"
+        },
+        "onLight": {
+          "$ref": "#/$defs/path"
+        },
+        "onDark": {
+          "$ref": "#/$defs/path"
+        },
+        "avatar": {
+          "$ref": "#/$defs/path"
+        },
+        "openGraph": {
+          "$ref": "#/$defs/path"
+        },
+        "print": {
+          "$ref": "#/$defs/path"
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-on-[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "svg",
+          "png",
+          "aspect",
+          "minWidth",
+          "surface"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "svg": {
+            "$ref": "#/$defs/path"
+          },
+          "png": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[0-9]+$"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/path"
+            }
+          },
+          "pdf": {
+            "$ref": "#/$defs/path"
+          },
+          "aspect": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minWidth": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "surface": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fonts": {
+      "type": "array",
+      "description": "The fonts entries of the identity file; shipped files are listed under files as well.",
+      "items": {
+        "type": "object",
+        "required": [
+          "family",
+          "style",
+          "licence"
+        ],
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "style": {
+            "type": "string"
+          },
+          "weight": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "file": {
+            "$ref": "#/$defs/path"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "licence": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9.+-]+$"
+          },
+          "fallback": {
+            "type": "string"
+          },
+          "redistribute": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "alt": {
+      "type": "object",
+      "description": "Alternative text per image file, e.g. of the link preview.",
+      "propertyNames": {
+        "$ref": "#/$defs/path"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/brand-base/schemas/v1/profile.schema.json",
+  "title": "Platform profile",
+  "description": "profiles/<name>.json of the tooling: the platform files a brand release gets from its declared web sources, with their sizes.",
+  "type": "object",
+  "required": [
+    "name",
+    "outputs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Equals the file name without .json."
+    },
+    "description": {
+      "type": "string"
+    },
+    "webmanifest": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9/._-]*\\.webmanifest$",
+      "description": "Where the web app manifest is written; it lists every output with a webmanifest purpose."
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "source",
+          "format"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^[a-z0-9{][a-z0-9{}/._-]*$",
+            "description": "Path in dist/; {slug} is replaced by the brand's slug."
+          },
+          "source": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "favicon",
+                "appIcon",
+                "maskable",
+                "monochrome",
+                "linkPreview"
+              ]
+            },
+            "description": "Web sources of the identity file in order of preference; the first one declared is used."
+          },
+          "format": {
+            "enum": [
+              "svg",
+              "png",
+              "ico"
+            ]
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sizes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 256
+            },
+            "description": "Square frames of an ICO file."
+          },
+          "required": {
+            "type": "boolean",
+            "default": false,
+            "description": "A brand with web sources fails the check if none of the sources is declared."
+          },
+          "usage": {
+            "enum": [
+              "favicon",
+              "appIcon",
+              "maskable",
+              "avatar",
+              "openGraph"
+            ],
+            "description": "The manifest's usage entry this file fills."
+          },
+          "webmanifest": {
+            "enum": [
+              "any",
+              "maskable",
+              "monochrome"
+            ],
+            "description": "Purpose of the icon in the web app manifest."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "png"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "width",
+                "height"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "ico"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "sizes"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

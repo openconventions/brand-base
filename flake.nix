@@ -20,6 +20,8 @@
             pkgs.git
             pkgs.gh
             (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
+            # The brand pipeline (tools/brand.py) renders PNG and PDF with rsvg-convert
+            pkgs.librsvg
             # The check gate (scripts/check)
             pkgs.reuse
             pkgs.editorconfig-checker

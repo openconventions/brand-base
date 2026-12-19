@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
+  <title>Example Co mascot</title>
+  <circle cx="32" cy="34" r="26" fill="#0f766e"/>
+  <circle cx="23" cy="30" r="5" fill="#fafaf7"/>
+  <circle cx="41" cy="30" r="5" fill="#fafaf7"/>
+  <path d="M22 44q10 8 20 0" fill="none" stroke="#fafaf7" stroke-width="4" stroke-linecap="round"/>
+</svg>
