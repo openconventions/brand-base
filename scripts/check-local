@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Checks of this repository beyond the shared gate: the specification's examples against their
+# schemas (offline), every TOML and JSON file parses, Nix formatting.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+python3 scripts/validate_examples.py
+nixfmt --check flake.nix

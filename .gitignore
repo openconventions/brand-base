@@ -1,0 +1,23 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Nix
+.direnv/
+result
+result-*
+
+# Python and Node caches
+__pycache__/
+*.pyc
+node_modules/
+
+# Worktrees of agents
+.claude/worktrees/

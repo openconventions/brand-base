@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/brand-base/schemas/v1/manifest.schema.json",
+  "title": "Brand release manifest",
+  "description": "dist/manifest.json of a brand release: the release manifest of the handbook base plus usage and assets.",
+  "allOf": [
+    {
+      "$ref": "https://openconventions.github.io/handbook-base/schemas/v1/manifest.schema.json"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "usage",
+    "assets"
+  ],
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^(?!.*(^|/)\\.\\.(/|$))[a-z0-9][a-z0-9/._-]*$"
+    }
+  },
+  "properties": {
+    "usage": {
+      "type": "object",
+      "required": [
+        "onLight"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "favicon": {
+          "$ref": "#/$defs/path"
+        },
+        "appIcon": {
+          "$ref": "#/$defs/path"
+        },
+        "maskable": {
+          "$ref": "#/$defs/path"
+        },
+        "onLight": {
+          "$ref": "#/$defs/path"
+        },
+        "onDark": {
+          "$ref": "#/$defs/path"
+        },
+        "avatar": {
+          "$ref": "#/$defs/path"
+        },
+        "openGraph": {
+          "$ref": "#/$defs/path"
+        },
+        "print": {
+          "$ref": "#/$defs/path"
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-on-[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "svg",
+          "png",
+          "aspect",
+          "minWidth",
+          "surface"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "svg": {
+            "$ref": "#/$defs/path"
+          },
+          "png": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[0-9]+$"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/path"
+            }
+          },
+          "pdf": {
+            "$ref": "#/$defs/path"
+          },
+          "aspect": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minWidth": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "surface": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

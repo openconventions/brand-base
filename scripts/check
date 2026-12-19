@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# The check gate: everything that must be green before a change counts as done.
+# Run inside the dev shell (direnv or `nix develop`).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() { printf '\n== %s\n' "$*"; }
+
+step "licences (REUSE)"
+reuse lint --quiet
+
+step "editorconfig"
+editorconfig-checker
+
+step "markdown"
+markdownlint-cli2 "**/*.md" "#node_modules" "#dist" "#CLAUDE.md"
+
+step "links and anchors"
+lychee --offline --include-fragments --no-progress "**/*.md"
+
+step "typos"
+typos
+
+shopt -s nullglob
+schemas=(schemas/v*/*.schema.json)
+shopt -u nullglob
+if ((${#schemas[@]})); then
+  step "JSON Schemas are valid 2020-12 schemas"
+  check-jsonschema --check-metaschema "${schemas[@]}"
+fi
+
+if [ -x scripts/check-local ]; then
+  step "repository checks"
+  scripts/check-local
+fi
+
+printf '\ncheck: all green\n'

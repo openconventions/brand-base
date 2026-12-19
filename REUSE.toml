@@ -1,0 +1,30 @@
+version = 1
+
+[[annotations]]
+path = ["**/*.md", "spec/**", "docs/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Open Conventions contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = [
+  "schemas/**",
+  "external/**",
+  "scripts/**",
+  "src/**",
+  "tests/**",
+  "flake.nix",
+  "flake.lock",
+  "VERSION",
+  ".editorconfig",
+  ".gitattributes",
+  ".gitignore",
+  ".envrc",
+  ".markdownlint-cli2.yaml",
+  ".editorconfig-checker.json",
+  ".claude/**",
+  "REUSE.toml",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Open Conventions contributors"
+SPDX-License-Identifier = "Apache-2.0"
