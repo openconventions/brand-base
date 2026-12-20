@@ -1,10 +1,13 @@
-# Vendored releases. Until common is published, the source is the local directory of its dist/
-# next to this repository; once published, it becomes a git source pinned to a tag vX.Y.Z.
+# Vendored releases: the release of common, pinned to its tag.
 apiVersion: vendir.k14s.io/v1alpha1
 kind: Config
 directories:
   - path: external
     contents:
       - path: common
-        directory:
-          path: ../common/dist
+        git:
+          url: https://github.com/openconventions/common.git
+          ref: v0.1.0
+        includePaths:
+          - dist/**/*
+        newRootPath: dist
