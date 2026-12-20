@@ -6,8 +6,8 @@
   ],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "1d1fd0c9763ddc575ecf01c7b9ca3ce75bb54fde94c18456e4e3763cbdd79e63",
-      "bytes": 18466
+      "sha256": "fea8fc8167bc7186beacf7b412ba0249ffbaa81be129fd6f952182402d38dec3",
+      "bytes": 19122
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -26,8 +26,8 @@
       "bytes": 6
     },
     "docs/reference-tool.md": {
-      "sha256": "dcc1091c98edd98cdc66878e72dcd03a66cf48847821b31f465e0baf3892cc21",
-      "bytes": 4346
+      "sha256": "4090ae2b2866dd1f9f6f2740ccfbb3e0ea66dc69b851421c6f2c5b2b20c31f89",
+      "bytes": 4343
     },
     "profiles/web-2026.json": {
       "sha256": "94e4a86fdaaf41d4c9e14e1ac4c7b084cc029bc3bc77316f16444cc4baa7f0a3",
@@ -54,8 +54,8 @@
       "bytes": 4423
     },
     "spec/README.md": {
-      "sha256": "c99902f7eae84c1af567baf460d025101a5c4e49293e5da3bed8c08c4aeaf650",
-      "bytes": 5022
+      "sha256": "8798cb8c20edc725e416a1207705183d16453dd7155c42408bf4f5e6ce29e4e3",
+      "bytes": 6080
     },
     "spec/architecture.md": {
       "sha256": "7847b806d7c494e4ee6d3d3bdcb24df1288c880a565a53b315d3b6be4fd0c97d",
@@ -70,16 +70,16 @@
       "bytes": 6267
     },
     "spec/common/README.md": {
-      "sha256": "7476130956e11621b330765824254f07c6d5c739b1480c4e99db44f823a750c1",
-      "bytes": 1790
+      "sha256": "f4e82fa548739450753933bcfca161a01a6d8a2d9a92f714ae40e6820613fa6a",
+      "bytes": 1780
     },
     "spec/common/extension-model.md": {
       "sha256": "d6fb0e58aa45a2a9d3db5d2f178fc721c8325fcf6b9e5a3ba9ffca35d878b149",
       "bytes": 3970
     },
     "spec/common/glossary.md": {
-      "sha256": "5bcf5ff3c857b1555d0bafa9ab9713bab02914f9fd3d56d9d04bd195fe4a4cec",
-      "bytes": 13617
+      "sha256": "b30b0dfdcb78f1907ce9d9929cb0e3fd998bda3331c4b58f4eb79429cddc28d9",
+      "bytes": 13961
     },
     "spec/common/releases.md": {
       "sha256": "0f92f6ae580907b86bdd8f3e824e7f37ea9c1bc300a986562edf96d1ee440731",
@@ -102,8 +102,8 @@
       "bytes": 2769
     },
     "spec/release.md": {
-      "sha256": "24074fc501cacdb26e96310ee9f21fa2e63f85076ff94cf00310fc86a36b5225",
-      "bytes": 15491
+      "sha256": "4e235844052a5d00353d9279ae9e35885d7db2d2c7101166f7acfd78c56d19b5",
+      "bytes": 15485
     },
     "tools/brand.py": {
       "sha256": "fcc4455b4d287d29ebd22c89e3c7aa41cfda84bcd93b8499e2a4a40e8908e675",

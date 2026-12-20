@@ -1,6 +1,6 @@
 # The reference tool: brand.py
 
-`tools/brand.py` is the reference tooling of the brand specification, shipped in every release of
+`tools/brand.py` is the reference tool of the brand specification, shipped in every release of
 brand-base. This document describes how it behaves. What a brand, its release and a conforming
 tool must do is in the [specification](../spec/README.md); another implementation may differ
 wherever this document goes beyond it.

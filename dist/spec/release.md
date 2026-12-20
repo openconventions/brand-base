@@ -181,7 +181,7 @@ version. `build` fails if the version in `VERSION` has no section; `check` warns
   careless export or a copied snippet from shipping scripts or external references; they are a
   safeguard, not a sandbox for SVGs from strangers, which a page shows through `<img>`.
 - The check fails on anything dangerous in a source; elements and attributes of other namespaces,
-  such as an editor's, are not shipped. The reference tooling ships every SVG as a
+  such as an editor's, are not shipped. The reference tool ships every SVG as a
   [canonical serialisation](../docs/reference-tool.md#svg-files) of the checked tree. The check
   allows only what a logo needs:
   - UTF-8 only; no DOCTYPE or ENTITY declarations, no processing instructions (such as
@@ -253,7 +253,7 @@ a brand that checks and builds at once, `check` runs every check of this specifi
 `build` runs them and writes the release. Run from a vendored release, it first verifies that
 release against its manifest and refuses to check anything with a changed copy of brand-base.
 
-The reference tooling is `tools/brand.py` of this repository, vendored from its release; its
+The reference tool is `tools/brand.py` of this repository, vendored from its release; its
 command lines, options and behaviour are in [its documentation](../docs/reference-tool.md).
 
 [tooling]: common/tooling.md

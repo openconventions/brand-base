@@ -114,6 +114,14 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- Documentation: `README.md` follows the shared outline of the Open Conventions READMEs, with the
+  vendoring step in the quick start and its licence section linking `REUSE.toml` and `LICENSES/`;
+  the list of extensions points to `spec/README.md#extension-model`, "A brand in detail" moves to
+  "Where to start" in `spec/README.md`, the content of the release of brand-base stays in
+  `docs/reference-tool.md`, and the shared parts of common move to `AGENTS.md`. `spec/README.md`
+  has the sections Principles, Where to start, Documents, Extension model and Reference tool, like
+  the other bases, and `brand.py` is called the reference tool everywhere.
+
 - `brand.py` uses the shared code of common, `oc_tools.py`, instead of its own copies (decision
   0031 of the project handbook): the findings model and its text and JSON output, the WCAG
   contrast ratio (the same as `ds.py` computes), the section of a version in the changelog, the

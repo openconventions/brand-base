@@ -1,6 +1,6 @@
 # The reference tools: oc_release.py and oc_tools.py
 
-`tools/oc_release.py` is the reference implementation of the [release contract](../spec/releases.md)
+`tools/oc_release.py` is the reference tool of the [release contract](../spec/releases.md)
 and of the exit codes of the [tooling contract](../spec/tooling.md). It uses the Python standard
 library only, so every base ships it in `tools/` of its release and a vendored base runs offline.
 This document describes how it behaves; what a release must be is in the specification, and
@@ -32,7 +32,7 @@ python3 oc_release.py --help
 | `deterministic_zip(dist, out, top)` | Packs exactly the files of `dist` below one top folder, sorted by path, with the fixed date 1980-01-01 and the modes `0755` for executable files and `0644` for the others. |
 | `SEMVER` | A regular expression for a version `X.Y.Z[-pre-release]` without leading zeros. |
 
-## Systems
+## Platform differences
 
 - Text files are written with `\n` line endings on every system, so the hashes are the same
   everywhere.

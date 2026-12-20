@@ -27,7 +27,7 @@ capitals, as shown here.
 
 Machine-readable schemas live in [`schemas/common/v1/`](../../schemas/common/v1/).
 
-## Reference implementation
+## Reference tool
 
 The release library `oc_release.py` writes and verifies releases as this specification describes;
 how it behaves is in [its documentation][reference-tool], `docs/reference-tool.md` of every

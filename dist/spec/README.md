@@ -24,24 +24,6 @@ and variant have one meaning across Open Conventions, defined in the [glossary][
 - **Nothing is guessed.** Colour values for print or signage are given by the brand or left empty;
   they are never converted from screen colours.
 
-## Extension model
-
-A brand specialises this base along the six steps of the [extension model][extension-model] of
-Open Conventions, each in one registered place:
-
-| Step | In brand-base |
-| --- | --- |
-| Vocabulary and schema | The name parts ([naming](naming.md)), the brand roles and contexts ([colours](colour.md)), the [schemas](../schemas/v1/) |
-| Selection | The platform profiles in `web.profile`; the placement `separate` or `embedded` and the `relation` of a parent ([architecture](architecture.md)) |
-| Parameters with defaults | A stricter contrast minimum per role pair ([colours](colour.md#own-roles-and-stricter-minimums)); `shapes` and `widths` of PNG series; `shortName`; `redistribute` of a font; `licence` and `copyright` of an asset or a collection, defaulting to the brand's ([identity file](identity.md)) |
-| Own additions with `x-` | Own brand roles `x-<name>` with their contrast pair ([colours](colour.md#own-roles-and-stricter-minimums)), `vocabulary` values, [collections](assets.md#collections) of own collection kinds, own web sources, [own platform profiles](identity.md#own-platform-profiles) and their `usage` entries, own media of a colour, `x-` fields in the identity file |
-| Deviation with a reason | `deviations` for a [required variant](assets.md#required-variants) the brand does not have |
-| A built release, referenced | The brand's `dist/` with `usage` and `assets` ([release](release.md)); a child brand vendors its parent's release, and `check` verifies the vendored brand-base |
-
-Deliberately not extensible: the five brand roles (a brand adds own roles `x-<name>` with their
-contrast pair beside them, everything else belongs to the design system), the contexts `light` and
-`dark`, the contrast minimums of WCAG 2.2 (a brand may only raise them), and the SVG hygiene.
-
 ## Where to start
 
 This folder travels with every release of brand-base (`external/brand-base/spec/` once vendored),
@@ -61,6 +43,22 @@ so it is the entry point for people and agents who adopt it:
 | put the brand on a website | [release](release.md#on-the-web) |
 | look up a term | the [glossary][glossary] |
 
+A brand at a glance:
+
+- The sources live in `src/`: the [identity file](identity.md) `src/identity.json` and the
+  [colours](colour.md) in `src/tokens.json`. `VERSION`, `CHANGELOG.md`, `RIGHTS.md` and
+  `LICENSES/<licence>.txt` sit at the brand root. Every brand has its logo and its symbol in
+  colour, black and white ([required variants](assets.md#required-variants)).
+- The [release](release.md) carries its licence texts and a `REUSE.toml`. A repository that vendors
+  it copies the texts into its own `LICENSES/` (for a vendored brand-base:
+  `LICENSES/Apache-2.0.txt`).
+- `brand.py build . --check` compares `dist/` with a rebuild, and `dist/preview/index.html` shows
+  the release to people. Consumers vendor `dist/` of a tag and pick files through `usage` and
+  `assets` in the manifest.
+- The [placement](architecture.md#placement) of a brand is `separate` (a repository of its own) or
+  `embedded`: a brand embedded in a product keeps the same files in `design/brand/`, takes its
+  version from `design/VERSION` and is built into the product's `dist/brand/`.
+
 ## Documents
 
 1. [Assets](assets.md): the required, recommended and optional assets.
@@ -75,7 +73,25 @@ so it is the entry point for people and agents who adopt it:
 
 Schemas live in [`schemas/v1/`](../schemas/v1/).
 
-## Reference implementation
+## Extension model
 
-The reference tooling is `tools/brand.py`; how it behaves, with its command lines, limits and
+A brand specialises this base along the six steps of the [extension model][extension-model] of
+Open Conventions, each in one registered place:
+
+| Step | In brand-base |
+| --- | --- |
+| Vocabulary and schema | The name parts ([naming](naming.md)), the brand roles and contexts ([colours](colour.md)), the [schemas](../schemas/v1/) |
+| Selection | The platform profiles in `web.profile`; the placement `separate` or `embedded` and the `relation` of a parent ([architecture](architecture.md)) |
+| Parameters with defaults | A stricter contrast minimum per role pair ([colours](colour.md#own-roles-and-stricter-minimums)); `shapes` and `widths` of PNG series; `shortName`; `redistribute` of a font; `licence` and `copyright` of an asset or a collection, defaulting to the brand's ([identity file](identity.md)) |
+| Own additions with `x-` | Own brand roles `x-<name>` with their contrast pair ([colours](colour.md#own-roles-and-stricter-minimums)), `vocabulary` values, [collections](assets.md#collections) of own collection kinds, own web sources, [own platform profiles](identity.md#own-platform-profiles) and their `usage` entries, own media of a colour, `x-` fields in the identity file |
+| Deviation with a reason | `deviations` for a [required variant](assets.md#required-variants) the brand does not have |
+| A built release, referenced | The brand's `dist/` with `usage` and `assets` ([release](release.md)); a child brand vendors its parent's release, and `check` verifies the vendored brand-base |
+
+Deliberately not extensible: the five brand roles (a brand adds own roles `x-<name>` with their
+contrast pair beside them, everything else belongs to the design system), the contexts `light` and
+`dark`, the contrast minimums of WCAG 2.2 (a brand may only raise them), and the SVG hygiene.
+
+## Reference tool
+
+The reference tool is `tools/brand.py`; how it behaves, with its command lines, limits and
 mechanics, is in [its documentation](../docs/reference-tool.md), shipped with every release.

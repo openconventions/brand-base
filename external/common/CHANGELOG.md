@@ -60,3 +60,10 @@ All notable changes to this repository are documented here. The format follows
   of the project handbook). `spec/tooling.md` keeps the trust model of checks and leaves the limits
   and the environment of a runner to the documentation of its tool; `spec/releases.md` says which
   changelog headings any tool checks instead of naming the commands of one.
+
+### Changed
+
+- Documentation: `README.md` follows the shared outline of the Open Conventions READMEs (what it
+  is, a status note, how a base uses it, an "I want to …" table); `spec/glossary.md` has the term
+  "Amendment"; the release library is called the reference tool everywhere, and
+  `docs/reference-tool.md` names its section on Windows "Platform differences".
