@@ -173,7 +173,7 @@
     },
     "copyright": {
       "$ref": "#/$defs/copyright",
-      "description": "Copyright line(s) of the release, e.g. 2026 Example Co."
+      "description": "The copyright line(s) of the release, e.g. 2026 Example Co."
     },
     "assets": {
       "type": "array",
@@ -240,7 +240,7 @@
           },
           "copyright": {
             "$ref": "#/$defs/copyright",
-            "description": "Copyright of this artwork if it differs from the brand's, e.g. of an outside illustrator."
+            "description": "The copyright of this artwork if it differs from the brand's, e.g. of an outside illustrator."
           }
         },
         "patternProperties": {
@@ -354,7 +354,7 @@
           },
           "copyright": {
             "$ref": "#/$defs/copyright",
-            "description": "Copyright line(s) of the font, as its licence requires them to travel with the file; needed for a shipped font."
+            "description": "The copyright line(s) of the font, as its licence requires them to travel with the file; needed for a shipped font."
           },
           "fallback": {
             "type": "string",
@@ -474,7 +474,7 @@
           },
           "copyright": {
             "$ref": "#/$defs/copyright",
-            "description": "Copyright of the files if it differs from the brand's."
+            "description": "The copyright of the files if it differs from the brand's."
           }
         }
       }

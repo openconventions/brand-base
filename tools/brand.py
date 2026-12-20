@@ -323,6 +323,7 @@ def check_svg(path, where, problems):
     aspect = svg_aspect(svg)
     if aspect is None:
         problems.add(where, "has no usable viewBox or width and height")
+    rights_problem(sanitise_svg(data), "logo.svg", where, problems)  # a notice survives the serialisation
     return aspect
 
 
@@ -408,6 +409,38 @@ def content_problem(data, kind):
         return f"is no {kind} file"
 
 
+# What REUSE reads in a file as its own rights: SPDX tags, the markers of ignored regions and
+# copyright notices. Written so that this file itself carries none of them.
+RIGHTS_TAG = re.compile(r"SPDX-[A-Za-z]+(?:-[A-Za-z]+)*\s*:|REUSE-Ignore(?:Start|End)", re.I)
+RIGHTS_NOTICE = re.compile(r"Copyright\s+\S|\u00a9")
+
+
+def untag(text):
+    """Text without SPDX tags and REUSE markers, which mean nothing to a viewer of a logo."""
+    while RIGHTS_TAG.search(text):
+        text = RIGHTS_TAG.sub("", text)
+    return text
+
+
+def rights_marker(data, rel):
+    """The first text of a file shipped at rel that REUSE would read as the file's own rights, or
+    None. REUSE reads no file with a NUL byte near its start; RIGHTS.md and the licence texts of
+    fonts may carry copyright notices, which say who holds the rights, but no tags."""
+    if rel.startswith("LICENSES/") or rel == "REUSE.toml" or b"\x00" in data[:512]:
+        return None
+    text = data.decode("utf-8", "replace")
+    found = RIGHTS_TAG.search(text)
+    if not found and rel != "RIGHTS.md" and not (rel.startswith("fonts/") and rel.endswith(".txt")):
+        found = RIGHTS_NOTICE.search(text)
+    return found[0] if found else None
+
+
+def rights_problem(data, rel, where, problems):
+    if marker := rights_marker(data, rel):
+        problems.add(where, f"carries {marker!r}, which REUSE would read as the file's own rights; "
+                     "the release states them from identity.json")
+
+
 def escape(text, attribute=False):
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\r", "&#13;")
     if attribute:
@@ -419,8 +452,8 @@ def sanitise_svg(data):
     """The canonical serialisation of a checked SVG source, which build ships and renders: only SVG
     elements a logo uses, unprefixed in the default namespace, without <metadata>, comments, CDATA,
     processing instructions or DOCTYPE; attributes in no namespace (without on* events) plus xml:lang,
-    xml:space, xlink:href and xlink:title, sorted, without data-*; all text escaped. Other vocabularies, such as
-    editor metadata, are dropped."""
+    xml:space, xlink:href and xlink:title, sorted, without data-*; all text escaped and without SPDX
+    tags or REUSE markers (untag). Other vocabularies, such as editor metadata, are dropped."""
     kept_namespaced = {f"{{{XML_NS}}}lang", f"{{{XML_NS}}}space", f"{{{XLINK_NS}}}href",
                        f"{{{XLINK_NS}}}title"}
     xlink = False
@@ -441,12 +474,12 @@ def sanitise_svg(data):
                     attributes[name] = value
             elif not qualified.lower().startswith(("on", "data-")):
                 attributes[qualified] = value
-        attrs = "".join(f' {name}="{escape(attributes[name], True)}"' for name in sorted(attributes))
+        attrs = "".join(f' {name}="{escape(untag(attributes[name]), True)}"' for name in sorted(attributes))
         if tag in TEXT_ONLY:
-            body = escape(element.text or "")
+            body = escape(untag(element.text or ""))
         else:
-            body = escape(element.text or "") + "".join(
-                (write(child) if kept(child) else "") + escape(child.tail or "") for child in element
+            body = escape(untag(element.text or "")) + "".join(
+                (write(child) if kept(child) else "") + escape(untag(child.tail or "")) for child in element
             )
         # The root comes last, once its descendants have shown whether xlink: is needed.
         namespaces = f' xmlns="{SVG_NS}"' + (f' xmlns:xlink="{XLINK_NS}"' if xlink else "") if root else ""
@@ -682,6 +715,9 @@ def check_fonts(brand, problems):
             problems.add(where, f"the SHA-256 of {font['file']} does not match")
         if not (base / "fonts" / f"{font['licence']}.txt").is_file():
             problems.add(where, f"the licence text fonts/{font['licence']}.txt is missing")
+        else:
+            licence = f"fonts/{font['licence']}.txt"
+            rights_problem((base / licence).read_bytes(), licence, licence, problems)
         if not font.get("copyright"):  # a parent release built before fonts had one
             problems.add(where, "has no copyright, which a shipped font's REUSE.toml entry needs")
     if own and (base / "fonts").is_dir():
@@ -819,6 +855,8 @@ def check_collections(brand, problems):
                 check_svg(path, label, problems)
             elif problem := content_problem(path.read_bytes(), ext):
                 problems.add(label, problem)
+            else:
+                rights_problem(path.read_bytes(), f"{kind}/{rel}", label, problems)
             files.append(rel)
         if not files and not any(p.startswith(f"{collection['source']}/") for p in problems):
             problems.add(where, f"{collection['source']} holds no file")
@@ -880,6 +918,10 @@ def check(root):
         problems.add(version.relative_to(root).as_posix(), "missing or not a semantic version")
     if not (root / "RIGHTS.md").is_file():
         problems.add("RIGHTS.md", "is missing")
+    else:
+        rights_problem((root / "RIGHTS.md").read_bytes(), "RIGHTS.md", "RIGHTS.md", problems)
+    # Its strings end up in the manifest, the CSS and the web app manifest.
+    rights_problem(json.dumps(identity, ensure_ascii=False).encode(), "manifest.json", "identity.json", problems)
     if not (root / "LICENSES" / f"{identity['licence']}.txt").is_file():
         problems.add("licence", f"the licence text LICENSES/{identity['licence']}.txt is missing")
 
@@ -902,6 +944,7 @@ def check(root):
         problems.add("tokens.json", f"is missing next to {found.relative_to(root)}")
         tokens = {}
     brand["tokens"], brand["tokens_path"] = tokens, tokens_path
+    rights_problem(json.dumps(tokens, ensure_ascii=False).encode(), "tokens/tokens.json", "tokens.json", problems)
     brand["palette"], brand["contexts"] = check_tokens(tokens, problems)
     for ctx, rows in contrast_report(brand["contexts"]).items():
         for row in rows:
@@ -1014,9 +1057,10 @@ def toml_string(text):
 
 def reuse_toml(release, annotations):
     """REUSE.toml of a brand release from (paths, copyright, licence) in order: the brand's rights
-    first, then assets, collections and fonts with their own (REUSE 3.3: the last match wins). The
-    tool is the authority inside its release: every entry overrides what a file says itself, such
-    as an SPDX tag in the <desc> of an SVG."""
+    first, then assets, collections and fonts with their own (REUSE 3.3: the last match wins). It
+    keeps the default precedence `closest`, which leaves the consumer's REUSE.toml out of the
+    release; the release stays authoritative because no shipped file states rights of its own
+    (rights_marker)."""
     def value(item):
         return toml_string(item) if isinstance(item, str) else "[" + ", ".join(map(toml_string, item)) + "]"
 
@@ -1026,7 +1070,6 @@ def reuse_toml(release, annotations):
             "",
             "[[annotations]]",
             f"path = {value(paths[0] if len(paths) == 1 else paths)}",
-            'precedence = "override"',
             f"SPDX-FileCopyrightText = {value(copyright)}",
             f"SPDX-License-Identifier = {toml_string(licence)}",
         ]
@@ -1192,6 +1235,12 @@ def write_release(brand, root, out, tmp):
         extra["fonts"] = brand["fonts"]
     if alt:
         extra["alt"] = alt
+    # Defence in depth: no shipped file may state rights of its own (rights_marker).
+    for path in sorted(p for p in out.rglob("*") if p.is_file()):
+        rel = path.relative_to(out).as_posix()
+        rights_problem(path.read_bytes(), rel, rel, problems)
+    if problems:
+        return problems
     manifest = oc_release.write_manifest(
         out, identity["release"], brand["version"],
         standard={"name": STANDARD, "version": base_version()}, extra=extra,

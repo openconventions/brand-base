@@ -46,7 +46,6 @@ def reuse_toml(copyright, licence):
         "",
         "[[annotations]]",
         'path = "**"',
-        'precedence = "override"',
         f"SPDX-FileCopyrightText = {brand.toml_string(copyright)}",
         f"SPDX-License-Identifier = {brand.toml_string(licence)}",
     ]) + "\n"

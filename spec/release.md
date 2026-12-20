@@ -35,9 +35,20 @@ Licences travel with the release, so a vendored release is REUSE-compliant on it
   brand root's `LICENSES/`, plus the licence text of every shipped font;
 - `REUSE.toml` gives every file the brand's `copyright` and `licence`, then the files of each
   asset and collection with rights of their own and each shipped font with its licence text their
-  own copyright and licence; the last matching entry wins. Every entry has
-  `precedence = "override"`: inside its release the tool is the authority, so an SPDX tag that a
-  source carries, for example in the `<desc>` of an SVG, does not change the rights of the file.
+  own copyright and licence; the last matching entry wins. The entries keep REUSE's default
+  precedence `closest`, so a consuming repository's own `REUSE.toml` does not add its rights to the
+  files of a vendored release.
+
+The release stays the authority for its rights because no shipped file states rights of its own
+that REUSE would read: the canonical serialisation removes SPDX tags (such as
+`SPDX-License-Identifier` and `SPDX-FileCopyrightText`) and REUSE's `REUSE-Ignore…` markers from
+the text and attributes of every SVG, and the check refuses what it cannot remove: a copyright
+notice (the word `Copyright` or the copyright sign before a holder) in an SVG, and a tag or notice
+in `tokens.json`, in the strings of the identity file (so a `copyright` line names only the holder,
+`2026 Example Co`), and in a collection file that REUSE reads as text, such as a PDF without binary
+data at its start.
+`RIGHTS.md` and the licence texts of fonts may carry notices, which is what they are for, but no
+tags. The build checks every file it wrote once more.
 
 `RIGHTS.md` stays the summary for people: who holds the rights, what consumers may do, whom to ask.
 REUSE looks for licence texts only in the `LICENSES/` folder at the root of a repository, so a

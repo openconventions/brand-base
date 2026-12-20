@@ -66,8 +66,11 @@ All notable changes to this repository are documented here. The format follows
   identifiers follow `^(LicenseRef-[A-Za-z0-9.-]+|[A-Za-z0-9][A-Za-z0-9.+-]*)$` and copyright lines
   are one non-blank line each (`^[^\n\r]*\S[^\n\r]*$`) in the brand, fonts, assets and
   collections.
-- `REUSE.toml` of a brand release and of brand-base: every entry has `precedence = "override"`, so
-  an SPDX tag inside a shipped file does not change its rights.
+- No shipped file states rights of its own, so the release's `REUSE.toml` (default precedence
+  `closest`) stays authoritative: shipped SVGs lose SPDX tags and REUSE markers; the check refuses
+  copyright notices in SVGs, tags and notices in `tokens.json`, identity strings and collection
+  files that REUSE reads as text, and tags in `RIGHTS.md` and font licence texts; `build` checks
+  every written file once more. Schema descriptions no longer start with "Copyright".
 - Reserved release paths compare in any case (`rights.md`, `licenses/…`).
 - Platform profiles: paths (also of `webmanifest`) hold no `.` or `..` segment, `//` or trailing
   `/`; a file below another profile file, `office/` and the folders of collections are refused;

@@ -235,7 +235,7 @@
           },
           "copyright": {
             "$ref": "#/$defs/copyright",
-            "description": "Copyright line of the font; present for every shipped font."
+            "description": "The copyright line of the font; present for every shipped font."
           },
           "fallback": {
             "type": "string"

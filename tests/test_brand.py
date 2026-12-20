@@ -386,7 +386,7 @@ class CheckTest(Case):
         reuse = tomllib.loads((self.tmp / "dist/REUSE.toml").read_text())
         self.assertEqual(reuse["annotations"][-1], {
             "path": ["fonts/woff2/example-serif.woff2", "fonts/OFL-1.1.txt"],
-            "precedence": "override", "SPDX-FileCopyrightText": "2026 Example Type Foundry",
+            "SPDX-FileCopyrightText": "2026 Example Type Foundry",
             "SPDX-License-Identifier": "OFL-1.1"})
         self.assertReuseCompliant(self.tmp / "dist")
         for licence in ("../../x", "OFL-1.1 OR MIT"):
@@ -694,7 +694,7 @@ class CheckTest(Case):
         self.assertEqual((dist / "office/letter.en.dotx").read_bytes(), (office / "letter.en.dotx").read_bytes())
         self.assertIn("patterns/dots.svg", manifest["files"])
         reuse = tomllib.loads((dist / "REUSE.toml").read_text())
-        self.assertIn({"path": "office/**", "precedence": "override", "SPDX-FileCopyrightText": "2026 Example Co",
+        self.assertIn({"path": "office/**", "SPDX-FileCopyrightText": "2026 Example Co",
                        "SPDX-License-Identifier": "CC-BY-4.0"}, reuse["annotations"])
         self.assertReuseCompliant(dist)
 
@@ -808,16 +808,65 @@ class CheckTest(Case):
             with self.subTest(message):
                 self.assertEqual(brand.content_problem(data, kind), message)
 
-    def test_the_release_rights_override_what_a_file_says(self):
+    def test_no_shipped_file_states_rights_of_its_own(self):
+        # Split, so that REUSE does not read this test file as tagged or noticed.
+        licence, holder, ignore = "SPDX-" + "License-Identifier: MIT", "SPDX-" + "FileCopyrightText: 2026 X", "REUSE-" + "IgnoreStart"
+        notice = "Copy" + "right 2026 Someone"
         root = self.fixture()
         icon = root / "src/icons/check.svg"
-        tag = "SPDX-" + "License-Identifier: MIT"  # split, so REUSE does not read this file as tagged
-        icon.write_text(icon.read_text().replace("</title>", f"</title><desc>{tag}</desc>"))
+        icon.write_text(icon.read_text().replace(
+            "</title>", f"</title><desc>{licence} {holder} {ignore}</desc>").replace(
+            'role="img"', f'role="img" aria-label="{licence}"'))
+        self.assertEqual(self.problems(root), [])
         self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
-        self.assertIn(tag, (self.tmp / "dist/icons/check.svg").read_text())
-        reuse = tomllib.loads((self.tmp / "dist/REUSE.toml").read_text())
-        self.assertTrue(all(a["precedence"] == "override" for a in reuse["annotations"]))
-        self.assertReuseCompliant(self.tmp / "dist")  # MIT has no text in LICENSES/ and is overridden
+        dist = self.tmp / "dist"
+        shipped = (dist / "icons/check.svg").read_text()
+        self.assertIsNone(brand.rights_marker(shipped.encode(), "icons/check.svg"), shipped)
+        reuse = tomllib.loads((dist / "REUSE.toml").read_text())
+        self.assertTrue(all("precedence" not in a for a in reuse["annotations"]), "the default, closest")
+        if shutil.which("reuse"):  # the icon keeps the release's rights, not MIT or holder X
+            spdx = subprocess.run(["reuse", "--root", dist, "spdx"], capture_output=True, text=True).stdout
+            entry = spdx.split("FileName: ./icons/check.svg", 1)[1].split("FileName:", 1)[0]
+            self.assertIn("LicenseInfoInFile: LicenseRef-Example-Co-Brand", entry)
+            self.assertIn("2026 Example Co", entry)
+            self.assertNotIn("MIT", entry)
+        self.assertReuseCompliant(dist)
+        shutil.rmtree(root)
+        # What the serialisation cannot drop is refused: notices in SVG text, tags or notices in
+        # tokens, identity strings, collection files REUSE reads, tags in RIGHTS.md.
+        cases = {
+            "src/icons/check.svg: carries 'Copy" "right 2'": lambda root: (root / "src/icons/check.svg").write_text(
+                (root / "src/icons/check.svg").read_text().replace("<title>Check", f"<title>{notice}")),
+            "src/patterns/dots.svg: carries '\u00a9'": lambda root: (root / "src/patterns/dots.svg").write_text(
+                (root / "src/patterns/dots.svg").read_text().replace("</title>", " \u00a9 Example Co</title>")),
+            "tokens.json: carries 'SPDX-" "License-Identifier:'": lambda root: edit_json(
+                root / "src/tokens.json", lambda d: d.update({"$description": licence})),
+            "identity.json: carries 'Copy" "right 2'": lambda root: edit_json(
+                root / "src/identity.json", lambda d: d.update(copyright=notice)),
+            "RIGHTS.md: carries 'SPDX-" "FileCopyrightText:'": lambda root: (root / "RIGHTS.md").write_text(
+                (root / "RIGHTS.md").read_text() + holder + "\n"),
+            "src/patterns/sheet.pdf: carries 'Copy" "right 2'": lambda root: (
+                (root / "src/patterns/sheet.pdf").write_bytes(f"%PDF-1.7\n% {notice}\n".encode()),
+                edit_json(root / "src/identity.json", lambda d: d["collections"][1]["types"].append("pdf"))),
+        }
+        for message, change in cases.items():
+            with self.subTest(message):
+                root = self.fixture()
+                try:
+                    change(root)
+                    self.assertProblem(root, message)
+                finally:
+                    shutil.rmtree(root)
+        root = self.fixture()  # RIGHTS.md says who holds the rights; a notice there is its purpose
+        (root / "RIGHTS.md").write_text((root / "RIGHTS.md").read_text() + f"\n{notice}\n")
+        self.assertEqual(self.problems(root), [])
+
+    def test_binary_files_are_not_read_for_rights(self):
+        notice = ("Copy" + "right 2026 Someone").encode()
+        self.assertIsNone(brand.rights_marker(b"\x89PNG\r\n\x1a\n\x00" + notice, "images/a.png"))
+        self.assertEqual(brand.rights_marker(b"%PDF-1.7\n" + notice, "images/a.pdf"), "Copy" "right 2")
+        self.assertIsNone(brand.rights_marker(b"OFL " + notice, "fonts/OFL-1.1.txt"))
+        self.assertIsNone(brand.rights_marker(notice, "LICENSES/OFL-1.1.txt"))
 
     def test_an_own_profile_is_checked_even_if_unused(self):
         root = self.fixture()
@@ -1061,9 +1110,15 @@ class BaseReleaseTest(unittest.TestCase):
                          (ROOT / "LICENSES/Apache-2.0.txt").read_bytes())
         reuse = tomllib.loads((dist / "REUSE.toml").read_text())
         self.assertEqual(reuse["annotations"], [{
-            "path": "**", "precedence": "override", "SPDX-FileCopyrightText": "2026 Open Conventions contributors",
+            "path": "**", "SPDX-FileCopyrightText": "2026 Open Conventions contributors",
             "SPDX-License-Identifier": "Apache-2.0"}])
         Case.assertReuseCompliant(self, dist)
+
+    def test_no_file_of_the_release_states_rights_of_its_own(self):
+        dist = ROOT / "dist"
+        found = {p.relative_to(dist).as_posix(): brand.rights_marker(p.read_bytes(), p.relative_to(dist).as_posix())
+                 for p in dist.rglob("*") if p.is_file()}
+        self.assertEqual({rel: marker for rel, marker in found.items() if marker}, {})
 
     def test_the_vendored_pipeline_verifies_itself(self):
         with tempfile.TemporaryDirectory() as tmp:
