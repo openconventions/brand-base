@@ -30,6 +30,7 @@ if __name__ == "__main__":  # findings, file names and brand names are UTF-8 on 
 
 import argparse
 import hashlib
+import html
 import io
 import json
 import math
@@ -42,6 +43,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 import xml.parsers.expat
+import urllib.parse
 import zipfile
 from pathlib import Path
 
@@ -94,18 +96,23 @@ REQUIRED_TREATMENTS = ("color", "black", "white")
 COLLECTION_KINDS = ("icons", "patterns", "images", "office")
 # What the build writes itself; a platform profile may not write there.
 # Compared in lower case, so a case-insensitive file system cannot mix them up.
-RESERVED_DIRS = {"logo", "tokens", "fonts", "licenses", *COLLECTION_KINDS}
+RESERVED_DIRS = {"logo", "tokens", "fonts", "licenses", "preview", *COLLECTION_KINDS}
 RESERVED_FILES = {oc_release.MANIFEST, oc_release.SUMS.lower(), "rights.md", "reuse.toml"}
 COLLECTION_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$")
 CONTEXTS = ("light", "dark")
-ROLES = ("text", "brand", "on-brand", "brand-text", "focus")
-PAIRS = (
-    ("text", "background", 4.5),
-    ("on-brand", "brand", 4.5),
-    ("brand-text", "background", 4.5),
-    ("focus", "background", 3.0),
-    ("focus", "brand", 3.0),
-)
+ROLES = ("text", "brand", "on-brand", "brand-text", "focus")  # required in every context
+FOCUS_ON_BRAND = "focus-on-brand"  # optional: focus shown on the brand fill
+# The contrast pair of each role and its minimum (WCAG 2.2): text 1.4.3, focus 1.4.11 and 2.4.13
+# against the colours the indicator touches. A brand may raise a minimum, never lower it.
+PAIRS = {
+    "text": ("background", 4.5),
+    "on-brand": ("brand", 4.5),
+    "brand-text": ("background", 4.5),
+    "focus": ("background", 3.0),
+    FOCUS_ON_BRAND: ("brand", 3.0),
+}
+# The contrast pair of an own role x-<name>, or a stricter minimum of a role: on the role's token.
+CONTRAST = "io.github.openconventions.contrast"
 MEDIUM = "io.github.openconventions.medium"
 MEDIUM_KEYS = {
     "cmyk-coated", "cmyk-uncoated", "cmyk-newsprint", "pantone-coated", "pantone-uncoated",
@@ -418,8 +425,27 @@ OOXML = {"docx", "dotx", "xlsx", "xltx", "pptx", "potx"}
 # forms that send data. Links (/URI) stay allowed; a brand PDF may link to its website.
 PDF_ACTIVE = re.compile(rb"/(JavaScript|JS|Launch|OpenAction|AA|EmbeddedFiles?|SubmitForm)(?![A-Za-z0-9])")
 OOXML_ACTIVE = re.compile(r"vbaproject|macroenabled|macrosheet|activex", re.I)
-EXTERNAL_TARGET = re.compile(r"""TargetMode\s*=\s*["']\s*External""", re.I)
-OPENDOC_EXTERNAL = re.compile(r"""xlink:href\s*=\s*["']\s*[A-Za-z][A-Za-z0-9+.-]*:""")
+# Ordinary hyperlinks are the only external relationships an office file may keep, like /URI in a
+# PDF: a link the reader follows by clicking, to a web page or a mail address. Every other external
+# target (an attached template, a linked image, an OLE object) loads something when the file opens.
+HYPERLINK_TYPES = {
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+    "http://purl.oclc.org/ooxml/officeDocument/relationships/hyperlink",  # Strict OOXML
+}
+HYPERLINK = re.compile(r"(?:https://|mailto:)[^\s\x00-\x1f\x7f]+", re.I)
+SCHEME = re.compile(r"\s*([A-Za-z][A-Za-z0-9+.-]*):")
+OPENDOC_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+OPENDOC_DRAW = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+OPENDOC_LINKS = {f"{{{OPENDOC_TEXT}}}a", f"{{{OPENDOC_DRAW}}}a"}  # <text:a> and <draw:a>
+XLINK_HREF = f"{{{XLINK_NS}}}href"
+# OOXML: the namespaces of relationship references (r:id, r:embed, r:link), and the elements that
+# reference a hyperlink by clicking (w:hyperlink, a:hlinkClick, a sheet's hyperlink).
+RELATIONSHIP_NS = {"http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                   "http://purl.oclc.org/ooxml/officeDocument/relationships"}
+CLICKED = {"hyperlink", "hlinkClick", "hlinkHover", "hlinkMouseOver"}
+VML_NS = {"urn:schemas-microsoft-com:vml", "urn:schemas-microsoft-com:office:office"}
+# Word fields that load a file or start a program when the document is opened or updated.
+LOADING_FIELDS = {"INCLUDEPICTURE", "INCLUDETEXT", "IMPORT", "LINK", "DDE", "DDEAUTO"}
 
 
 def zip_problem(archive):
@@ -436,8 +462,9 @@ def zip_problem(archive):
 
 def office_problem(archive, kind):
     """Why an office file is active content or loads something from outside, or None: macros,
-    ActiveX and embedded binaries, external targets (template injection, linked images),
-    OpenDocument scripts and event listeners. It reads the container's structure, not every byte."""
+    ActiveX and embedded binaries, external targets (template injection, linked images), fields
+    that load files, OpenDocument scripts and event listeners. It reads the container's structure
+    and its XML, not every byte."""
     names = archive.namelist()
     lower = [n.lower() for n in names]
     if kind in OOXML:
@@ -449,9 +476,18 @@ def office_problem(archive, kind):
         for name in lower:
             if OOXML_ACTIVE.search(name) or ("/embeddings/" in f"/{name}" and name.endswith(".bin")):
                 return f"holds {name}, which is active content"
+        hyperlinks = {}  # the part a relationships file belongs to, to its hyperlink ids
         for name, low in zip(names, lower):
-            if low.endswith(".rels") and EXTERNAL_TARGET.search(archive.read(name).decode("utf-8", "replace")):
-                return f"{name} has an external target"
+            if low.endswith(".rels"):
+                problem, ids = relationships_problem(archive.read(name))
+                if problem:
+                    return f"{name} {problem}"
+                folder, _, file = low.rpartition("_rels/")
+                hyperlinks[folder + file.removesuffix(".rels")] = ids
+        for name, low in zip(names, lower):
+            if low.endswith((".xml", ".vml")) and low != "[content_types].xml":
+                if problem := ooxml_part_problem(archive.read(name), hyperlinks.get(low, set())):
+                    return f"{name} {problem}"
         return None
     if not names or names[0] != "mimetype":
         return "does not start with the entry mimetype"
@@ -459,11 +495,127 @@ def office_problem(archive, kind):
         if low.startswith(("basic/", "scripts/", "dialogs/")):
             return f"holds {name}, which is a macro or script"
         if low.endswith(".xml"):
-            text = archive.read(name).decode("utf-8", "replace")
-            if "script:event-listener" in text:
+            data = archive.read(name)
+            if "script:event-listener" in data.decode("utf-8", "replace"):
                 return f"{name} has a script event listener"
-            if found := OPENDOC_EXTERNAL.search(text):
-                return f"{name} has an external link ({found[0]}…)"
+            if problem := opendoc_link_problem(data):
+                return f"{name} {problem}"
+    return None
+
+
+def xml_tree(data):
+    """The parsed XML of an office entry, or None if it does not parse."""
+    try:
+        return ET.fromstring(data)
+    except ET.ParseError:
+        return None
+
+
+def local_name(name):
+    return name.rpartition("}")[2]
+
+
+def outside(value):
+    """Whether a reference without https: or mailto: leaves the office file: a scheme (also a drive
+    letter), an absolute or network path (/, \\, //) or a path that climbs out of the container
+    (..), also when percent-encoded."""
+    value = urllib.parse.unquote(value.strip())
+    if value.startswith("#") or not value:
+        return False
+    return bool(SCHEME.match(value) or value.startswith(("/", "\\")) or "//" in value or "\\" in value
+                or posixpath.normpath(value).split("/")[0] == "..")
+
+
+def relationships_problem(data):
+    """Why the relationships of an OOXML part load something from outside, or None, and the ids of
+    its hyperlinks. An external target is allowed only as a hyperlink to https: or mailto:
+    (HYPERLINK_TYPES); only the un-namespaced TargetMode counts, and any other spelling is refused."""
+    tree = xml_tree(data)
+    if tree is None:
+        return "does not parse as XML", set()
+    ids = set()
+    for element in tree.iter():
+        for key in element.attrib:
+            if local_name(key).lower() == "targetmode" and key != "TargetMode":
+                return f"has the attribute {key!r}; only TargetMode is read", set()
+        mode = element.get("TargetMode")
+        if mode is None or mode.strip().lower() != "external":
+            continue
+        target = element.get("Target", "")
+        if local_name(element.tag) != "Relationship" or element.get("Type") not in HYPERLINK_TYPES:
+            return "has an external target", set()
+        if not HYPERLINK.fullmatch(target.strip()):
+            return f"has a hyperlink to {target.strip()[:40]!r}; hyperlinks may use https: or mailto:", set()
+        ids.add(element.get("Id"))
+    return None, ids
+
+
+def field_name(instruction):
+    """The name of a Word field from its instruction, such as INCLUDEPICTURE, upper-case."""
+    found = re.match(r"\s*([A-Za-z]+)", instruction)
+    return found[1].upper() if found else ""
+
+
+def ooxml_part_problem(data, hyperlinks):
+    """Why an XML part of an OOXML file loads something from outside, or None: a field that loads
+    a file or runs a program (LOADING_FIELDS, in w:instrText runs or w:fldSimple), a DDE or OLE
+    link of a workbook, an external hyperlink of the part used for anything but a click (as r:embed
+    or r:link of an image, an attached template), and a VML src or href that leaves the file."""
+    tree = xml_tree(data)
+    if tree is None:
+        return "does not parse as XML"
+    fields, done = [], []  # the instructions of the open fields (nested), and of the ended ones
+    for element in tree.iter():
+        name = local_name(element.tag)
+        namespace = element.tag[1:].partition("}")[0] if element.tag.startswith("{") else ""
+        if name in ("ddeLink", "oleLink"):
+            return f"has a <{name}>, which loads data from another program or file"
+        if name == "fldChar":
+            kind = next((v for k, v in element.attrib.items() if local_name(k) == "fldCharType"), "")
+            if kind == "begin":
+                fields.append("")
+            elif kind == "end" and fields:
+                done.append(fields.pop())
+        elif name in ("instrText", "delInstrText"):
+            if fields:
+                fields[-1] += element.text or ""
+            else:
+                done.append(element.text or "")
+        for key, value in element.attrib.items():
+            attribute, key_ns = local_name(key), key[1:].partition("}")[0] if key.startswith("{") else ""
+            if attribute == "instr":
+                done.append(value)
+            if value in hyperlinks and (key_ns in RELATIONSHIP_NS or attribute.lower() == "relid") and not (
+                    name in CLICKED and attribute == "id"):
+                return f"uses the hyperlink {value} in <{name} {attribute}>, which loads it"
+            if (namespace in VML_NS or key_ns in VML_NS) and attribute in ("src", "href") and outside(value) and not (
+                    attribute == "href" and not key_ns and HYPERLINK.fullmatch(value.strip())):
+                return f"has a VML {attribute} outside the file ({value.strip()[:40]!r})"
+    for instruction in done + fields:
+        if field_name(instruction) in LOADING_FIELDS:
+            return f"has the field {field_name(instruction)}, which loads a file or runs a program"
+    return None
+
+
+def opendoc_link_problem(data):
+    """Why an XML entry of an OpenDocument file links outside the file, or None: an xlink:href is
+    allowed as a hyperlink (<text:a>, <draw:a>) to https: or mailto:, and otherwise only inside the
+    container (outside); an xml:base only inside the container too."""
+    tree = xml_tree(data)
+    if tree is None:
+        return "does not parse as XML"
+    for element in tree.iter():
+        if (base := element.get(f"{{{XML_NS}}}base")) is not None and outside(base):
+            scheme = SCHEME.match(base)
+            return f'has an external base (xml:base="{scheme[1]}:…)' if scheme else \
+                f"has an external base (xml:base={base.strip()[:40]!r})"
+        href = element.get(XLINK_HREF)
+        if href is None or (element.tag in OPENDOC_LINKS and HYPERLINK.fullmatch(href.strip())):
+            continue
+        if scheme := SCHEME.match(href):
+            return f'has an external link (xlink:href="{scheme[1]}:…)'
+        if outside(href):
+            return f"has a link outside the file (xlink:href={href.strip()[:40]!r})"
     return None
 
 
@@ -652,19 +804,94 @@ def mapping(value):
     return value if isinstance(value, dict) else {}
 
 
-def check_tokens(tokens, problems):
-    """Checks a token file (spec/colour.md); returns its palette and its colours per context."""
+def natural(path):
+    """Sorts palette paths so that neutral.50 comes before neutral.100."""
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in path.split(".")]
+
+
+def palette_paths(group, problems, prefix=""):
+    """The dotted paths of the colours in color.palette, which may nest groups (neutral.100)."""
+    where, found = "tokens.json", []
+    for key in sorted((k for k in group if not k.startswith("$")), key=natural):
+        path, node = f"{prefix}{key}", group[key]
+        if not NAME.match(key):
+            problems.add(where, f"color.palette.{path}: names are lower-case ASCII with hyphens", hint=f"Rename color.palette.{path} in tokens.json to lower-case ASCII with hyphens.")
+        if is_token(node) or not isinstance(node, dict) or not any(not k.startswith("$") for k in node):
+            found.append(path)  # a colour, or something colour() reports as no token
+        else:
+            found += palette_paths(node, problems, f"{path}.")
+    return found
+
+
+def palette_name(path):
+    """The name of a palette colour in brand.css and in a surface brand-<name>: its path with hyphens."""
+    return path.replace(".", "-")
+
+
+def contrast_rule(node, dotted, problems):
+    """The contrast extension of a role token ({"against": …, "minimum": …}), checked, or None."""
+    where = "tokens.json"
+    extensions = mapping(node).get("$extensions")
+    if not isinstance(extensions, dict) or CONTRAST not in extensions:
+        return None
+    rule = extensions[CONTRAST]
+    hint = (f'Write $extensions.{CONTRAST} of {dotted} in tokens.json as {{"against": "background", '
+            f'"minimum": 4.5}}: against names the background or a role of the context, minimum a ratio from 1 to 21.')
+    if not isinstance(rule, dict):
+        problems.add(where, f"{dotted}: {CONTRAST} must be an object", hint=hint)
+        return None
+    for key in sorted(set(rule) - {"against", "minimum"}):
+        problems.add(where, f"{dotted}: {CONTRAST} has the unknown field {key!r}", hint=hint)
+    minimum = rule.get("minimum")
+    if "minimum" in rule and (isinstance(minimum, bool) or not isinstance(minimum, (int, float)) or not 1 <= minimum <= 21):
+        problems.add(where, f"{dotted}: the contrast minimum must be a number from 1 to 21", hint=hint)
+        return None
+    if "against" in rule and not isinstance(rule["against"], str):
+        problems.add(where, f"{dotted}: against must name the background or a role", hint=hint)
+        return None
+    return rule
+
+
+def context_pairs(ctx, roles, names, problems):
+    """The contrast pairs of a context as (foreground, background, minimum): those of the brand roles
+    with a stricter minimum where a role's token sets one, then those of the own roles x-<name>."""
+    where, pairs = "tokens.json", []
+    for role in names:
+        dotted = f"color.role.{ctx}.{role}"
+        rule = contrast_rule(roles[role], dotted, problems)
+        if role in PAIRS:
+            against, minimum = PAIRS[role]
+            if rule and "against" in rule and rule["against"] != against:
+                problems.add(where, f"{dotted}: the pair of {role} is fixed ({role} on {against})", hint=f"Remove against from $extensions.{CONTRAST} of {dotted} in tokens.json; only an own role x-<name> chooses its pair.")
+            if rule and rule.get("minimum", minimum) < minimum:
+                problems.add(where, f"{dotted}: the minimum {rule['minimum']} is below {minimum}; a brand may only raise it", hint=f"Set the minimum of {dotted} in tokens.json to {minimum} or more, or remove it.")
+            pairs.append((role, against, max(minimum, (rule or {}).get("minimum", minimum))))
+        elif role == "brand":
+            if rule:
+                problems.add(where, f"{dotted}: brand has no contrast pair of its own", hint=f"Remove $extensions.{CONTRAST} from {dotted} in tokens.json; raise the minimum on the role shown on brand, such as on-brand.")
+        elif not rule or "against" not in rule or "minimum" not in rule:
+            problems.add(where, f"{dotted}: an own role needs its contrast pair ($extensions.{CONTRAST} with against and minimum)", hint=f'Add "$extensions": {{"{CONTRAST}": {{"against": "background", "minimum": 4.5}}}} to {dotted} in tokens.json, with the colour it is shown on or against and the ratio it must reach.')
+        elif rule["against"] == role or (rule["against"] != "background" and rule["against"] not in names):
+            problems.add(where, f"{dotted}: against {rule['against']!r} is neither the background nor another role of the context", hint=f"Set against of {dotted} in tokens.json to background or to a role of color.role.{ctx}.")
+        else:
+            pairs.append((role, rule["against"], rule["minimum"]))
+    return pairs
+
+
+def check_tokens(tokens, problems, notes=None):
+    """Checks a token file (spec/colour.md); returns its palette by path, its colours per context and
+    the contrast pairs per context. A missing focus-on-brand is a warning in notes."""
     where = "tokens.json"
     color = mapping(mapping(tokens).get("color"))
     palette_group = mapping(color.get("palette"))
-    palette = {}
-    for name in sorted(k for k in palette_group if not k.startswith("$")):
-        if not NAME.match(name):
-            problems.add(where, f"color.palette.{name}: names are lower-case ASCII with hyphens", hint=f"Rename color.palette.{name} in tokens.json to lower-case ASCII with hyphens.")
-        palette[name] = colour(tokens, f"color.palette.{name}", problems)
-        medium = mapping(mapping(palette_group[name]).get("$extensions")).get(MEDIUM)
+    palette, css_names = {}, {}
+    for path in palette_paths(palette_group, problems):
+        palette[path] = colour(tokens, f"color.palette.{path}", problems)
+        if (other := css_names.setdefault(palette_name(path), path)) != path:
+            problems.add(where, f"color.palette.{path} and color.palette.{other} both give the name {palette_name(path)}", hint=f"Rename color.palette.{path} or color.palette.{other} in tokens.json; brand.css and surfaces name a colour by its path with hyphens.")
+        medium = mapping(mapping(lookup(tokens, f"color.palette.{path}")[0]).get("$extensions")).get(MEDIUM)
         for key in sorted(k for k in set(mapping(medium)) - MEDIUM_KEYS if not OWN.match(k)):
-            problems.add(where, f"color.palette.{name}: unknown medium {key!r}; own media start with x-", hint=f"Use a known medium in color.palette.{name} of tokens.json, or name an own one x-<name>.")
+            problems.add(where, f"color.palette.{path}: unknown medium {key!r}; own media start with x-", hint=f"Use a known medium in color.palette.{path} of tokens.json, or name an own one x-<name>.")
     if not palette:
         problems.add(where, "color.palette is missing or empty", hint="Add the named colours of the brand under color.palette in tokens.json.")
     groups = {g: mapping(color.get(g)) for g in ("context", "role")}
@@ -673,34 +900,47 @@ def check_tokens(tokens, problems):
         problems.add(where, "the light context is missing", hint="Add color.context.light.background and the five roles under color.role.light to tokens.json.")
     for name in sorted(names - set(CONTEXTS)):
         problems.add(where, f"unknown context {name!r}; contexts are light and dark", hint=f"Remove the context {name!r} from tokens.json; only light and dark exist.")
-    contexts = {}
-    for ctx in (c for c in CONTEXTS if c in names):
+    present = [c for c in CONTEXTS if c in names]
+    # focus-on-brand and own roles, once in one context, are in every context: brand.css would
+    # otherwise keep the light value in the dark context.
+    shared = sorted({k for c in present for k in mapping(groups["role"].get(c)) if k == FOCUS_ON_BRAND or OWN.match(k)})
+    contexts, pairs = {}, {}
+    for ctx in present:
         background = mapping(mapping(groups["context"].get(ctx)).get("background"))
         match = REF.match(str(background.get("$value", "")))
         if not match or not match[1].startswith("color.palette.") or match[1][14:] not in palette:
             problems.add(where, f"color.context.{ctx}.background must reference a colour of color.palette", hint=f"Set color.context.{ctx}.background in tokens.json to a reference such as {{color.palette.paper}}.")
         values = {"background": colour(tokens, f"color.context.{ctx}.background", problems)}
         roles = mapping(groups["role"].get(ctx))
-        for role in sorted(k for k in roles if not k.startswith("$") and k not in ROLES):
-            problems.add(where, f"color.role.{ctx}.{role} is not a brand role", hint=f"Remove color.role.{ctx}.{role} from tokens.json; other roles belong in the design system.")
+        for role in sorted(k for k in roles if not k.startswith("$") and k not in ROLES and k != FOCUS_ON_BRAND and not OWN.match(k)):
+            problems.add(where, f"color.role.{ctx}.{role} is not a brand role", hint=f"Rename color.role.{ctx}.{role} in tokens.json to an own role x-<name> with its contrast pair, or move it into the design system.")
         for role in ROLES:
             if role not in roles:
                 problems.add(where, f"color.role.{ctx}.{role} is missing", hint=f"Add color.role.{ctx}.{role} to tokens.json, for example as a reference to a palette colour.")
-            else:
-                values[role] = colour(tokens, f"color.role.{ctx}.{role}", problems)
+        for role in shared:
+            if role not in roles:
+                problems.add(where, f"color.role.{ctx}.{role} is missing; a role of one context is in every context", hint=f"Add color.role.{ctx}.{role} to tokens.json, or remove {role} from every context.")
+        names_here = [r for r in (*ROLES, *shared) if r in roles]
+        for role in names_here:
+            values[role] = colour(tokens, f"color.role.{ctx}.{role}", problems)
         for name, value in values.items():
             if value and value[3] < 1:
                 problems.add(where, f"{ctx} {name} is translucent; contrast needs opaque colours", hint=f"Make the {ctx} {name} colour in tokens.json opaque (alpha 1).")
                 values[name] = None
-        contexts[ctx] = values
-    return palette, contexts
+        contexts[ctx], pairs[ctx] = values, context_pairs(ctx, roles, names_here, problems)
+    if present and FOCUS_ON_BRAND not in shared and notes is not None:
+        notes.append(Finding(problems.paths.get(where, where), f"no {FOCUS_ON_BRAND}: focus shown on the brand fill is not checked", level="warning", hint=(
+            f"Add color.role.<context>.{FOCUS_ON_BRAND} to every context of tokens.json, a colour with 3:1 against brand; it may "
+            "reference the same colour as focus if that reaches 3:1 against brand.")))
+    return palette, contexts, pairs
 
 
-def contrast_report(contexts):
+def contrast_report(contexts, pairs):
+    """Every checked pair per context with its ratio, rounded down to two decimals."""
     report = {}
     for ctx, values in contexts.items():
         rows = []
-        for fg, bg, minimum in PAIRS:
+        for fg, bg, minimum in pairs.get(ctx, []):
             if values.get(fg) and values.get(bg):
                 ratio = contrast(values[fg], values[bg])
                 rows.append({
@@ -940,7 +1180,7 @@ def check_collections(brand, problems):
             if ext == "svg":
                 check_svg(path, label, problems)
             elif problem := content_problem(path.read_bytes(), ext):
-                problems.add(label, problem, hint=f"Export {label} again as a plain {ext} file without macros, scripts, actions, attachments or external links.")
+                problems.add(label, problem, hint=f"Export {label} again as a plain {ext} file without macros, scripts, actions, attachments, linked templates, images or objects; hyperlinks may use https: or mailto:.")
             else:
                 rights_problem(path.read_bytes(), f"{kind}/{rel}", label, problems)
             files.append(rel)
@@ -1085,8 +1325,8 @@ def check(root, release=False):
         tokens = {}
     brand["tokens"], brand["tokens_path"] = tokens, tokens_path
     rights_problem(json.dumps(tokens, ensure_ascii=False).encode(), "tokens/tokens.json", "tokens.json", problems)
-    brand["palette"], brand["contexts"] = check_tokens(tokens, problems)
-    for ctx, rows in contrast_report(brand["contexts"]).items():
+    brand["palette"], brand["contexts"], brand["pairs"] = check_tokens(tokens, problems, brand["notes"])
+    for ctx, rows in contrast_report(brand["contexts"], brand["pairs"]).items():
         for row in rows:
             if not row["pass"]:
                 problems.add("contrast", f"{ctx}: {row['foreground']} on {row['background']} is "
@@ -1100,7 +1340,7 @@ def check(root, release=False):
             if value and value.startswith("x-") and value not in identity.get("vocabulary", {}).get(part, []):
                 problems.add(where, f"{part} {value!r} is not declared in vocabulary.{part}", hint=f"Add {value!r} to vocabulary.{part} in identity.json, or use a registered value.")
         surface = asset["surface"]
-        if surface.startswith("brand-") and surface[6:] not in brand["palette"]:
+        if surface.startswith("brand-") and surface[6:] not in map(palette_name, brand["palette"]):
             problems.add(where, f"surface {surface!r} names no colour of color.palette", hint=f"Add the colour {surface[6:]!r} to color.palette in tokens.json, or change the surface of the asset.")
         name = asset_name(asset)
         if name in names:
@@ -1199,7 +1439,7 @@ def brand_css(identity, palette, contexts):
 
     name = identity["name"].replace("*/", "* /")
     lines = [f"/* Brand colours of {name}, built from tokens.json. Do not edit. */", ""]
-    lines += block(":root", {f"palette-{n}": c for n, c in palette.items()}) + [""]
+    lines += block(":root", {f"palette-{palette_name(n)}": c for n, c in palette.items()}) + [""]
     lines += block(':root,\n[data-theme="light"]', contexts["light"])
     if "dark" in contexts:
         lines += ["", "@media (prefers-color-scheme: dark) {"]
@@ -1250,6 +1490,141 @@ def reuse_toml(release, annotations):
             f"SPDX-License-Identifier = {toml_string(licence)}",
         ]
     return "\n".join(lines) + "\n"
+
+
+PREVIEW = "preview/index.html"
+IMAGE_TYPES = {"svg", "png", "jpg", "gif", "webp", "avif"}
+PREVIEW_CSS = """\
+body{margin:0;padding:24px;font:15px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 8px}h3{font-size:15px;margin:0 0 8px}
+section{border:1px solid #8884;border-radius:8px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+figure{margin:0}figcaption{font-size:13px;margin-top:6px}
+.surface{display:flex;align-items:center;justify-content:center;height:120px;border-radius:6px;
+box-shadow:inset 0 0 0 1px #8888;padding:12px}
+.surface img{max-width:100%;max-height:100%}
+.any,.photo{background:repeating-conic-gradient(#ccc 0 25%,#eee 0 50%) 0 0/16px 16px}
+.swatch{display:flex;gap:8px;align-items:center;font-size:13px}
+.chip{flex:none;width:40px;height:40px;border-radius:6px;box-shadow:inset 0 0 0 1px #8888}
+table{display:block;overflow-x:auto;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;text-align:left;
+border-bottom:1px solid #ddd;vertical-align:middle}
+.sample{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:600}
+.fail{color:#b00020;font-weight:700}code{font-size:12px}
+.thumb{max-width:96px;max-height:48px;background:repeating-conic-gradient(#ccc 0 25%,#eee 0 50%) 0 0/8px 8px}
+"""
+
+
+GENERIC_FAMILIES = {"serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif",
+                    "ui-sans-serif", "ui-monospace", "ui-rounded", "math", "emoji", "fangsong"}
+
+
+def css_family(name):
+    """One family of a font-family list: a generic family as a keyword, any other as a CSS string."""
+    name = name.strip().strip("\"'").strip()
+    return name if name in GENERIC_FAMILIES else css_string(name)
+
+
+def preview_html(brand, manifest_extra, report):
+    """A static page of the release (preview/index.html): the logos on their surfaces, the palette,
+    the roles per context, the contrast pairs, the files per purpose, fonts and collections. It
+    loads only files of the release, by relative paths, and escapes every value it shows."""
+    identity, prefix = brand["identity"], brand["identity"]["cssPrefix"]
+    e = html.escape
+
+    def src(rel):
+        return e("../" + urllib.parse.quote(rel))
+
+    def chip(hex_value):
+        return f'<span class="chip" style="background:{e(hex_value)}"></span>'
+
+    def surface(name):
+        """The class and style of an artwork's surface: a context's background or a palette colour."""
+        contexts = brand["contexts"]
+        if name in contexts and contexts[name].get("background"):
+            return "", f' style="background:{e(contexts[name]["background"][4])}"'
+        if name == "dark":
+            return "", ' style="background:#1a1a1a"'
+        named = {palette_name(p): c for p, c in brand["palette"].items() if c}
+        if name.startswith("brand-") and name[6:] in named:
+            return "", f' style="background:{e(named[name[6:]][4])}"'
+        return f" {e(name if name in ('photo', 'any') else 'any')}", ""
+
+    rights = identity["copyright"]
+    rights = "; ".join(rights) if isinstance(rights, list) else rights
+    out = [
+        "<!doctype html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>{e(identity['name'])} {e(brand['version'])}</title>",
+    ]
+    if any(f.get("redistribute", True) for f in brand["fonts"]):
+        out.append('<link rel="stylesheet" href="../fonts/fonts.css">')
+    out += [
+        "<style>", PREVIEW_CSS.rstrip("\n"), "</style>", "</head>", "<body>",
+        f"<h1>{e(identity['name'])}</h1>",
+        f"<p>Release <code>{e(identity['release'])}</code> {e(brand['version'])}, built with brand-base "
+        f"{e(base_version())}. Licence <code>{e(identity['licence'])}</code>; rights held by {e(rights)}, "
+        "see <a href=\"../RIGHTS.md\">RIGHTS.md</a>. Written by brand.py; files are found through "
+        "<a href=\"../manifest.json\">manifest.json</a>.</p>",
+        "<h2>Logos</h2>", '<div class="grid">',
+    ]
+    for name, asset in manifest_extra["assets"].items():
+        css_class, style = surface(asset["surface"])
+        widths = ", ".join(asset["png"])
+        out.append(
+            f'<figure><div class="surface{css_class}"{style}><img src="{src(asset["svg"])}" '
+            f'alt="{e(identity["name"])}: {e(name)}"></div><figcaption><code>{e(name)}</code><br>'
+            f'minimum width {asset["minWidth"]} px · PNG {e(widths)} · <a href="{src(asset["pdf"])}">PDF</a>'
+            "</figcaption></figure>")
+    out += ["</div>", "<h2>Palette</h2>", '<div class="grid">']
+    for path, value in brand["palette"].items():
+        out.append(f'<div class="swatch">{chip(value[4])}<span><code>color.palette.{e(path)}</code><br>'
+                   f"{e(value[4])} · <code>--{e(prefix)}-palette-{e(palette_name(path))}</code></span></div>")
+    out.append("</div>")
+    out.append("<h2>Roles</h2>")
+    for ctx, values in brand["contexts"].items():
+        background, text = values["background"][4], values.get("text", values["background"])[4]
+        out += [f'<section style="background:{e(background)};color:{e(text)}">', f"<h3>{e(ctx)}</h3>",
+                '<div class="grid">']
+        for role, value in values.items():
+            out.append(f'<div class="swatch">{chip(value[4])}<span><code>{e(role)}</code><br>{e(value[4])} · '
+                       f"<code>--{e(prefix)}-{e(role)}</code></span></div>")
+        out += ["</div>", "</section>"]
+    out += ["<h2>Contrast</h2>", "<table>",
+            "<tr><th>Context</th><th>Pair</th><th>Sample</th><th>Ratio</th><th>Minimum</th><th>Result</th></tr>"]
+    for ctx, rows in report.items():
+        values = brand["contexts"][ctx]
+        for row in rows:
+            fg, bg = values[row["foreground"]][4], values[row["background"]][4]
+            result = "pass" if row["pass"] else '<span class="fail">fail</span>'
+            out.append(
+                f"<tr><td>{e(ctx)}</td><td><code>{e(row['foreground'])}</code> on <code>{e(row['background'])}"
+                f'</code></td><td><span class="sample" style="color:{e(fg)};background:{e(bg)}">Aa</span></td>'
+                f"<td>{row['ratio']}:1</td><td>{row['minimum']}:1</td><td>{result}</td></tr>")
+    out += ["</table>", "<h2>Files per purpose</h2>", "<table>"]
+    for purpose, rel in manifest_extra["usage"].items():
+        thumb = (f'<img class="thumb" src="{src(rel)}" alt="">' if rel.rpartition(".")[2] in IMAGE_TYPES else "")
+        out.append(f'<tr><td><code>{e(purpose)}</code></td><td>{thumb}</td><td><a href="{src(rel)}">{e(rel)}</a></td></tr>')
+    out.append("</table>")
+    if brand["fonts"]:
+        out += ["<h2>Fonts</h2>", "<table>"]
+        for font in brand["fonts"]:
+            shipped = font.get("redistribute", True)
+            families = [font["family"]] if shipped else font.get("fallback", "sans-serif").split(",")
+            family = ",".join(css_family(f) for f in families)
+            weight = str(font.get("weight", 400)).split(" ")[0]  # a variable font's range shows its lightest weight
+            style = f"font-family:{family},sans-serif;font-style:{font['style']};font-weight:{weight};font-size:20px"
+            note = "" if shipped else " · not shipped, shown in its fallback"
+            out.append(f"<tr><td><code>{e(font['family'])}</code><br>{e(font['style'])} {e(str(font.get('weight', 400)))}"
+                       f'{e(note)}</td><td style="{e(style)}">The quick brown fox jumps over the lazy dog 0123456789</td></tr>')
+        out.append("</table>")
+    for kind, entry in manifest_extra.get("collections", {}).items():
+        out += [f"<h2>Collection {e(kind)}</h2>", '<div class="grid">']
+        for rel in entry["files"]:
+            thumb = (f'<img class="thumb" src="{src(rel)}" alt="">' if rel.rpartition(".")[2] in IMAGE_TYPES else "")
+            out.append(f'<div class="swatch">{thumb}<a href="{src(rel)}">{e(rel)}</a></div>')
+        out.append("</div>")
+    out += ["</body>", "</html>", ""]
+    return "\n".join(out)
 
 
 def build(root, out, notes=None):
@@ -1383,7 +1758,7 @@ def write_release(brand, root, out, tmp):
     else:
         put("tokens/tokens.json", brand["tokens_path"].read_bytes())
     put("tokens/brand.css", brand_css(identity, brand["palette"], brand["contexts"]))
-    put("tokens/contrast.json", json.dumps(contrast_report(brand["contexts"]), indent=2) + "\n")
+    put("tokens/contrast.json", json.dumps(contrast_report(brand["contexts"], brand["pairs"]), indent=2) + "\n")
 
     shipped = [f for f in brand["fonts"] if f.get("redistribute", True)]
     for font in shipped:
@@ -1418,6 +1793,8 @@ def write_release(brand, root, out, tmp):
         extra["alt"] = alt
     if versions := renderer():
         extra["renderer"] = versions
+    extra["roles"] = {ctx: [r for r in values if r != "background"] for ctx, values in brand["contexts"].items()}
+    put(PREVIEW, preview_html(brand, extra, contrast_report(brand["contexts"], brand["pairs"])))
     # Defence in depth: no shipped file may state rights of its own (rights_marker).
     for path in sorted(p for p in out.rglob("*") if p.is_file()):
         rel = path.relative_to(out).as_posix()
@@ -1504,7 +1881,8 @@ def colour_token(hex_value):
 
 
 def init_tokens(dark):
-    roles = {"text": "ink", "brand": "teal", "on-brand": "paper", "brand-text": "teal", "focus": "ink"}
+    roles = {"text": "ink", "brand": "teal", "on-brand": "paper", "brand-text": "teal", "focus": "ink",
+             "focus-on-brand": "paper"}
     color = {
         "$type": "color",
         "$description": f"{PLACEHOLDER}: replace these colours with the brand's.",
@@ -1513,7 +1891,8 @@ def init_tokens(dark):
         "role": {"light": {r: {"$value": f"{{color.palette.{n}}}"} for r, n in roles.items()}},
     }
     if dark:
-        roles = {"text": "paper", "brand": "teal", "on-brand": "paper", "brand-text": "mint", "focus": "paper"}
+        roles = {"text": "paper", "brand": "teal", "on-brand": "paper", "brand-text": "mint", "focus": "paper",
+                 "focus-on-brand": "paper"}
         color["context"]["dark"] = {"background": {"$value": "{color.palette.ink}"}}
         color["role"]["dark"] = {r: {"$value": f"{{color.palette.{n}}}"} for r, n in roles.items()}
     return {"color": color}

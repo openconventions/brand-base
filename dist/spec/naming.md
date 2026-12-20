@@ -15,7 +15,7 @@ Every logo file in `dist/logo/` MUST be named
 | `layout` | `horizontal`, `stacked`, `compact` | How it is arranged; omitted where an asset kind has only one form, such as a crest. |
 | `addition` | `tagline`, `sub-<id>`, `partner-<id>`, `endorsed` | What is added to it. |
 | `treatment` | `color`, `mono`, `black`, `white`, `grayscale` | How it is coloured: `black` and `white` use only that colour, `mono` one other single colour, `grayscale` shades of grey ([treatments](designers.md#treatments)). |
-| `surface` | `light`, `dark`, `brand-<palette>`, `photo`, `any` | The background an artwork is made for; `brand-<palette>` names a colour of `color.palette`. A surface is no colour context, which sets the colours of text and fills ([colours](colour.md)). |
+| `surface` | `light`, `dark`, `brand-<palette>`, `photo`, `any` | The background an artwork is made for; `brand-<palette>` names a colour of `color.palette` by its name, a nested one with hyphens (`brand-neutral-900`). A surface is no colour context, which sets the colours of text and fills ([colours](colour.md)). |
 | `width` | integer | Raster width in px, only for PNG. |
 
 Examples:

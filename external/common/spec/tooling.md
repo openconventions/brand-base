@@ -46,8 +46,8 @@ command line as `where`.
     {
       "level": "error",
       "where": "handbook.toml",
-      "message": "params.git_autonomy: 'everything' is not one of propose, local, branch, merge",
-      "hint": "Set params.git_autonomy in handbook.toml to one of propose, local, branch, merge."
+      "message": "params.git_autonomy: 'everything' is not one of propose, edit, local, branch, merge",
+      "hint": "Set params.git_autonomy in handbook.toml to one of propose, edit, local, branch, merge."
     },
     {
       "level": "note",
@@ -66,6 +66,7 @@ command line as `where`.
 | `where` | The file, relative to the target where possible (never an absolute path when a relative one exists) and optionally with `:<line>`, or the area the finding is about. |
 | `message` | What is wrong or what happened. |
 | `hint` | How to fix it: one sentence that names the file and the field. Every error that an adopter can fix SHOULD carry one. |
+| `rule` | Optional: the ID of the rule the finding is about, such as a rule that a check implements. |
 
 Reports beyond the findings, such as the conformance report of the handbook's audit, go to files
 named by options, never into stdout next to the findings object. The schema is a versioned
@@ -80,7 +81,11 @@ audit runs. Organisations write them for what the bases do not check themselves,
 shape of a workflow file, a required section of a minutes template, the settings of a repository.
 
 - A check MUST be an executable file, or a Python file (`.py`) that the runner starts with its own
-  Python interpreter; a Python check SHOULD need only the standard library.
+  Python interpreter. A Python check SHOULD need only the standard library; one that needs more
+  MUST declare its requirements where the runner reads them (for the handbook's audit,
+  `requirements` of its kit component). The runner provides them in its own environment, never
+  from a repository it examines, and reports a check whose requirements are missing as one that
+  could not run.
 - The runner starts it as `<check> <repository> --options <JSON object>`, with the absolute path of
   the repository as the only argument before the options, and with the repository as the working
   directory. The JSON object holds the check's options with the values the organisation set in its
@@ -90,11 +95,15 @@ shape of a workflow file, a required section of a minutes template, the settings
   [`findings.schema.json`](../schemas/v1/findings.schema.json), and nothing else: `tool` is its
   ID, `version` its own version or that of the release it ships with (`0.0.0` if it has none),
   `command` is `check`, `target` the repository as given, and `where` is relative to the
-  repository. Diagnostics MAY go to stderr.
+  repository. Diagnostics MAY go to stderr. A finding about one rule SHOULD name it in `rule`, so
+  that the runner can leave out findings of rules from which the repository deviates.
 - It MUST use the exit codes above: 0 for no errors, 1 for errors found, 2 when it could not run.
-- It MUST NOT use the network and MUST NOT write anything, neither into the repository nor into
-  the release it ships with; temporary files go to the system's temporary folder and are removed.
-  It SHOULD finish within seconds; the runner MAY stop it after a time limit.
+- It MUST NOT write anything, neither into the repository nor into the release it ships with;
+  temporary files go to the system's temporary folder and are removed. It MUST NOT use the
+  network unless it declares that it needs it where the runner reads it (for the handbook's audit,
+  `network = true` of its kit component); the runner runs such a check only when the person
+  running it asks for it (`audit --network`) and skips it otherwise. It SHOULD finish within
+  seconds; the runner MAY stop it after a time limit.
 
 The findings object of a check that found an error:
 

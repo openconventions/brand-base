@@ -33,13 +33,33 @@ Open Conventions, each in one registered place:
 | --- | --- |
 | Vocabulary and schema | The name parts ([naming](naming.md)), the brand roles and contexts ([colours](colour.md)), the [schemas](../schemas/v1/) |
 | Selection | The platform profiles in `web.profile`; the placement `separate` or `embedded` and the `relation` of a parent ([architecture](architecture.md)) |
-| Parameters with defaults | `shapes` and `widths` of PNG series; `shortName`; `redistribute` of a font; `licence` and `copyright` of an asset or a collection, defaulting to the brand's ([identity file](identity.md)) |
-| Own additions with `x-` | `vocabulary` values, [collections](assets.md#collections) of own collection kinds, own web sources, [own platform profiles](identity.md#own-platform-profiles) and their `usage` entries, own media of a colour, `x-` fields in the identity file |
+| Parameters with defaults | A stricter contrast minimum per role pair ([colours](colour.md#own-roles-and-stricter-minimums)); `shapes` and `widths` of PNG series; `shortName`; `redistribute` of a font; `licence` and `copyright` of an asset or a collection, defaulting to the brand's ([identity file](identity.md)) |
+| Own additions with `x-` | Own brand roles `x-<name>` with their contrast pair ([colours](colour.md#own-roles-and-stricter-minimums)), `vocabulary` values, [collections](assets.md#collections) of own collection kinds, own web sources, [own platform profiles](identity.md#own-platform-profiles) and their `usage` entries, own media of a colour, `x-` fields in the identity file |
 | Deviation with a reason | `deviations` for a [required variant](assets.md#required-variants) the brand does not have |
 | A built release, referenced | The brand's `dist/` with `usage` and `assets` ([release](release.md)); a child brand vendors its parent's release, and `check` verifies the vendored brand-base |
 
-Deliberately not extensible: the five brand roles and the contexts `light` and `dark` (everything
-else belongs to the design system), the contrast minimums of WCAG 2.2, and the SVG hygiene.
+Deliberately not extensible: the five brand roles (a brand adds own roles `x-<name>` with their
+contrast pair beside them, everything else belongs to the design system), the contexts `light` and
+`dark`, the contrast minimums of WCAG 2.2 (a brand may only raise them), and the SVG hygiene.
+
+## Where to start
+
+This folder travels with every release of brand-base (`external/brand-base/spec/` once vendored),
+so it is the entry point for people and agents who adopt it:
+
+| I want to … | Read |
+| --- | --- |
+| set up a brand and build its release | [release](release.md#tooling): `brand.py init`, `check`, `build` |
+| deliver the artwork as a designer | [for designers](designers.md) |
+| know which assets a brand needs | [assets](assets.md) |
+| name a file or add an own asset kind | [naming](naming.md) |
+| describe my assets | [identity file](identity.md) |
+| define colours, own roles, print values and fonts | [colours and type](colour.md) |
+| understand the release, the manifest and the preview page | [release](release.md) |
+| model a sub-brand or a client brand | [brand architecture](architecture.md) |
+| add an own platform profile | [identity file](identity.md#own-platform-profiles) |
+| put the brand on a website | [release](release.md#on-the-web) |
+| look up a term | the [glossary][glossary] |
 
 ## Documents
 

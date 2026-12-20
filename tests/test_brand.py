@@ -367,6 +367,136 @@ class CheckTest(Case):
                      "color.role.dark.text: alpha must be a number from 0 to 1", "circular reference"):
             self.assertTrue(any(text in p for p in problems), f"{text!r} not in {problems}")
 
+    def test_own_roles_carry_their_contrast_pair(self):
+        rule = "io.github.openconventions.contrast"
+
+        def own(value, **pair):
+            return {"$value": value, "$extensions": {rule: pair}}
+
+        def roles(change):
+            shutil.rmtree(self.tmp / "example-co", ignore_errors=True)
+            root = self.fixture()
+            edit_json(root / "src/tokens.json", lambda d: change(d["color"]["role"]))
+            return root
+
+        # An own role against another own role, in every context; the fixture has x-link.
+        root = roles(lambda r: [r[c].update({"x-highlight": {"$value": "{color.palette.mint}"} | own(
+            "{color.palette.mint}", against="background", minimum=1),
+            "x-on-highlight": own("{color.palette.ink}", against="x-highlight", minimum=7)}) for c in r])
+        self.assertEqual(self.problems(root), [])
+        loaded = brand.check(root)[0]
+        report = brand.contrast_report(loaded["contexts"], loaded["pairs"])
+        self.assertIn({"foreground": "x-on-highlight", "background": "x-highlight", "ratio": 11.82,
+                       "minimum": 7, "pass": True}, report["light"])
+        css = brand.brand_css(loaded["identity"], loaded["palette"], loaded["contexts"])
+        self.assertIn("  --ex-x-on-highlight: #1c1917;", css)
+        cases = {
+            "color.role.light.x-link: an own role needs its contrast pair": lambda r: r["light"]["x-link"].pop("$extensions"),
+            "color.role.dark.x-link: an own role needs its contrast pair": lambda r: r["dark"]["x-link"].update(
+                own("{color.palette.mint}", against="background")),
+            "color.role.light.x-link: against 'x-nothing' is neither the background nor another role":
+                lambda r: r["light"].update({"x-link": own("{color.palette.teal}", against="x-nothing", minimum=3)}),
+            "color.role.light.x-link: against 'x-link' is neither": lambda r: r["light"].update(
+                {"x-link": own("{color.palette.teal}", against="x-link", minimum=3)}),
+            "contrast: light: x-link on background is 1.41:1, needs 4.5:1": lambda r: r["light"].update(
+                {"x-link": own("{color.palette.mint}", against="background", minimum=4.5)}),
+            "contrast: dark: x-link on brand is 1.0:1, needs 3:1": lambda r: r["dark"].update(
+                {"x-link": own("{color.palette.teal}", against="brand", minimum=3)}),
+            "color.role.dark.x-extra is missing; a role of one context is in every context": lambda r: r["light"].update(
+                {"x-extra": own("{color.palette.ink}", against="background", minimum=4.5)}),
+            "color.role.light.surface is not a brand role": lambda r: r["light"].update(surface={"$value": "{color.palette.paper}"}),
+            "color.role.light.X-link is not a brand role": lambda r: r["light"].update({"X-link": r["light"]["x-link"]}),
+        }
+        for message, change in cases.items():
+            with self.subTest(message):
+                self.assertProblem(roles(change), message)
+
+    def test_focus_is_checked_against_what_it_touches(self):
+        def tokens(change):
+            shutil.rmtree(self.tmp / "example-co", ignore_errors=True)
+            root = self.fixture()
+            edit_json(root / "src/tokens.json", lambda d: change(d["color"]["role"]))
+            return root
+
+        # focus needs 3:1 against the background only; focus-on-brand covers the brand fill.
+        root = tokens(lambda r: r["light"]["focus"].update({"$value": "{color.palette.teal}"}))
+        self.assertEqual(self.problems(root), [])
+        self.assertProblem(tokens(lambda r: r["light"]["focus"].update({"$value": "{color.palette.mint}"})),
+                           "contrast: light: focus on background is 1.41:1, needs 3.0:1")
+        self.assertProblem(tokens(lambda r: r["light"]["focus-on-brand"].update({"$value": "{color.palette.teal}"})),
+                           "contrast: light: focus-on-brand on brand is 1.0:1, needs 3.0:1")
+        self.assertProblem(tokens(lambda r: r["dark"].pop("focus-on-brand")),
+                           "color.role.dark.focus-on-brand is missing; a role of one context is in every context")
+        root = tokens(lambda r: [r[c].pop("focus-on-brand") for c in r])
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        warning = [n for n in loaded["notes"] if "focus-on-brand" in n]
+        self.assertEqual([(n.level, n.where) for n in warning], [("warning", "src/tokens.json")], loaded["notes"])
+        self.assertIn("no focus-on-brand: focus shown on the brand fill is not checked", warning[0])
+        self.assertEqual(self.problems(FIXTURES / "example-co"), [])
+        self.assertFalse(any("focus-on-brand" in n for n in brand.check(FIXTURES / "example-co")[0]["notes"]))
+
+    def test_a_brand_may_only_raise_contrast_minima(self):
+        rule = "io.github.openconventions.contrast"
+
+        def minimum(role, value, ctx="light"):
+            shutil.rmtree(self.tmp / "example-co", ignore_errors=True)
+            root = self.fixture()
+            edit_json(root / "src/tokens.json", lambda d: d["color"]["role"][ctx][role].update(
+                {"$extensions": {rule: value}}))
+            return root
+
+        loaded = brand.check(FIXTURES / "example-co")[0]  # the fixture asks 7:1 of light text
+        report = brand.contrast_report(loaded["contexts"], loaded["pairs"])
+        self.assertEqual(report["light"][0]["minimum"], 7)
+        self.assertEqual(report["dark"][0]["minimum"], 4.5)
+        cases = [
+            ("contrast: light: text on background is 16.72:1, needs 20:1", ("text", {"minimum": 20})),
+            ("contrast: dark: on-brand on brand is 5.23:1, needs 7:1", ("on-brand", {"minimum": 7}, "dark")),
+            ("color.role.light.text: the minimum 3 is below 4.5; a brand may only raise it", ("text", {"minimum": 3})),
+            ("color.role.light.focus: the pair of focus is fixed (focus on background)",
+             ("focus", {"against": "brand", "minimum": 3})),
+            ("color.role.light.brand: brand has no contrast pair of its own", ("brand", {"minimum": 3})),
+            ("color.role.light.text: the contrast minimum must be a number from 1 to 21", ("text", {"minimum": "7"})),
+            ("color.role.light.text: the contrast minimum must be a number from 1 to 21", ("text", {"minimum": 22})),
+            ("color.role.light.text: io.github.openconventions.contrast has the unknown field 'level'",
+             ("text", {"level": "AAA"})),
+            ("color.role.light.text: io.github.openconventions.contrast must be an object", ("text", 7)),
+        ]
+        for message, args in cases:
+            with self.subTest(message):
+                self.assertProblem(minimum(*args), message)
+
+    def test_a_nested_palette(self):
+        root = self.fixture()
+
+        def change(d):
+            d["color"]["palette"]["neutral"] = {
+                "100": {"$value": {"colorSpace": "srgb", "components": [0.9, 0.9, 0.9]}},
+                "50": {"$value": {"colorSpace": "srgb", "components": [1, 1, 1]}},
+                "900": {"$value": {"colorSpace": "srgb", "components": [0.1, 0.1, 0.1]},
+                        "$extensions": {"io.github.openconventions.medium": {"ral": "9005"}}},
+            }
+            d["color"]["context"]["light"]["background"]["$value"] = "{color.palette.neutral.50}"
+
+        edit_json(root / "src/tokens.json", change)
+        edit_json(root / "src/identity.json", lambda d: d["assets"][3].update(surface="brand-neutral-900"))
+        self.assertEqual(self.problems(root), [])
+        loaded = brand.check(root)[0]
+        self.assertEqual(list(loaded["palette"])[2:5], ["neutral.50", "neutral.100", "neutral.900"])
+        css = brand.brand_css(loaded["identity"], loaded["palette"], loaded["contexts"])
+        self.assertIn("  --ex-palette-neutral-50: #ffffff;", css)
+        self.assertIn("  --ex-background: #ffffff;", css)
+        edit_json(root / "src/identity.json", lambda d: d["assets"][3].update(surface="brand-neutral"))
+        self.assertProblem(root, "surface 'brand-neutral' names no colour of color.palette")
+        edit_json(root / "src/tokens.json", lambda d: d["color"]["palette"].update(
+            {"neutral-100": d["color"]["palette"]["teal"], "Grey": {"x": d["color"]["palette"]["teal"]}}))
+        self.assertProblem(root, "color.palette.neutral.100 and color.palette.neutral-100 both give the name neutral-100".replace(
+            "neutral.100 and color.palette.neutral-100", "neutral-100 and color.palette.neutral.100"))
+        self.assertProblem(root, "color.palette.Grey: names are lower-case ASCII with hyphens")
+        edit_json(root / "src/tokens.json", lambda d: d["color"]["palette"].update({"empty": {}}))
+        self.assertProblem(root, "color.palette.empty is not a token")
+
     def test_contrast_uses_the_shipped_hex(self):
         tokens = {"color": {"palette": {"grey": {"$type": "color", "$value": {
             "colorSpace": "srgb", "components": [0.5, 0.5, 0.5], "hex": "#7f8080"}}}}}
@@ -780,18 +910,60 @@ class CheckTest(Case):
 
         types = ("[Content_Types].xml", '<Types><Default Extension="xml" ContentType="application/xml"/></Types>')
         opendoc = ("mimetype", "application/vnd.oasis.opendocument.text")
-        content = '<office:document-content xmlns:office="o" xmlns:xlink="x">{}</office:document-content>'
-        rels = '<Relationships><Relationship Id="r1" Type="t" Target="{}"{}/></Relationships>'
+        opendocument = "urn:oasis:names:tc:opendocument:xmlns"
+        content = (f'<office:document-content xmlns:office="{opendocument}:office:1.0" xmlns:text="{opendocument}:text:1.0" '
+                   f'xmlns:draw="{opendocument}:drawing:1.0" xmlns:script="{opendocument}:script:1.0" '
+                   'xmlns:xlink="http://www.w3.org/1999/xlink">{}</office:document-content>')
+        relationship = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+        rels = '<Relationships><Relationship Id="r1" Type="' + relationship + '{2}" Target="{0}"{1}/></Relationships>'
+        external = ' TargetMode="External"'
+        unc = r"\\host\share\a.dotm"  # a file share, which a click would open
+        share = r"\\host\share\x.png"
+
+        def docx(*relationships):
+            return container(types, ("word/document.xml", "<w/>"), *(
+                (f"word/_rels/{n}.xml.rels", r) for n, r in zip(("document", "footer1", "header1"), relationships)))
+
+        namespaces = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+                      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+                      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                      'xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"')
+        link = rels.format("https://example.com/", external, "hyperlink")  # rId r1, a hyperlink
+
+        def word(body, part="document"):
+            """A docx whose part holds body, with the hyperlink r1 in its relationships."""
+            return container(types, (f"word/{part}.xml", f"<w:document {namespaces}>{body}</w:document>"),
+                             (f"word/_rels/{part}.xml.rels", link))
+
+        def field(*instructions):
+            runs = "".join(f"<w:r><w:instrText>{i}</w:instrText></w:r>" for i in instructions)
+            return ('<w:r><w:fldChar w:fldCharType="begin"/></w:r>' + runs
+                    + '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>')
+
         clean = {
-            "docx": container(types, ("word/document.xml", "<w/>"),
-                              ("word/_rels/document.xml.rels", rels.format("media/a.png", ""))),
+            "docx": docx(rels.format("media/a.png", "", "image")),
             "odt": container(opendoc, ("content.xml", content.format(
                 '<draw:image xlink:href="Pictures/a.png"/><text:a xlink:href="#top"/>'))),
             "pdf": b"%PDF-1.7\n1 0 obj << /Type /Annot /A << /S /URI /URI (https://example.com/) >> >> endobj\n",
+            # Ordinary hyperlinks, like /URI in a PDF: https: and mailto:, in OOXML and OpenDocument
+            "docx hyperlinks": docx(rels.format("https://example.com/", external, "hyperlink"),
+                                    rels.format("mailto:info@example.com", ' TargetMode="external"', "hyperlink"),
+                                    rels.format("https://example.com/a", external, "hyperlink").replace(
+                                        relationship, "http://purl.oclc.org/ooxml/officeDocument/relationships/")),
+            # Fields and hyperlinks that load nothing until a reader clicks them
+            "docx fields": word(field("HYPERLINK ", '"https://example.com/link"') + field(" PAGE ")
+                                + '<w:fldSimple w:instr=" DATE \\@ yyyy"/>'
+                                + '<w:hyperlink r:id="r1"/><a:hlinkClick r:id="r1"/><v:shape href="https://example.com/"/>'),
+            "odt paths": container(opendoc, ("content.xml", content.format(
+                '<draw:image xlink:href="./Pictures/a.png"/><draw:image xml:base="Pictures/" xlink:href="a.png"/>'))),
+            "odt hyperlinks": container(opendoc, ("content.xml", content.format(
+                '<text:p><text:a xlink:href="https://example.com/">site</text:a>'
+                '<text:a xlink:href="mailto:info@example.com">mail</text:a></text:p>'
+                '<draw:a xlink:href="https://example.com/"><draw:frame/></draw:a>'))),
         }
-        for kind, data in clean.items():
-            with self.subTest(kind):
-                self.assertIsNone(brand.content_problem(data, kind))
+        for label, data in clean.items():
+            with self.subTest(label):
+                self.assertIsNone(brand.content_problem(data, label.partition(" ")[0]))
         cases = {
             "declares macros or ActiveX in [Content_Types].xml": ("docx", container(
                 ("[Content_Types].xml", '<Types><Override PartName="/word/project.dat" '
@@ -804,7 +976,58 @@ class CheckTest(Case):
                 types, ("word/embeddings/oleObject1.bin", "x"))),
             "word/_rels/settings.xml.rels has an external target": ("dotx", container(
                 types, ("word/_rels/settings.xml.rels", rels.format(
-                    "https://example.com/t.dotm", ' TargetMode="External"')))),
+                    "https://example.com/t.dotm", external, "attachedTemplate")))),
+            # Every external relationship other than a hyperlink stays refused, whatever its target.
+            "word/_rels/document.xml.rels has an external target": ("docx", docx(
+                rels.format("https://example.com/a.png", external, "image"))),
+            "word/_rels/footer1.xml.rels has an external target": ("docx", docx(
+                rels.format("https://example.com/", external, "hyperlink"),
+                rels.format("https://example.com/o.bin", ' TargetMode=" External "', "oleObject"))),
+            "word/_rels/header1.xml.rels has an external target": ("docx", docx(
+                rels.format("https://example.com/", external, "hyperlink"),
+                rels.format("https://example.com/", external, "hyperlink"),
+                '<Relationships><Other TargetMode="External" Target="https://example.com/t"/></Relationships>')),
+            "word/_rels/document.xml.rels has a hyperlink to 'file:///c:/a.dotm'; hyperlinks may use https: "
+            "or mailto:": ("docx", docx(rels.format("file:///c:/a.dotm", external, "hyperlink"))),
+            "word/_rels/document.xml.rels has a hyperlink to 'http://example.com/'; hyperlinks may use https: "
+            "or mailto:": ("docx", docx(rels.format("http://example.com/", external, "hyperlink"))),
+            f"word/_rels/document.xml.rels has a hyperlink to {unc!r}; hyperlinks may use https: or mailto:": (
+                "docx", docx(rels.format(unc, external, "hyperlink"))),
+            "word/_rels/document.xml.rels does not parse as XML": ("docx", docx("<Relationships>")),
+            # Only the un-namespaced TargetMode counts; another spelling is refused, not skipped.
+            "word/_rels/settings.xml.rels has the attribute '{urn:x}TargetMode'; only TargetMode is read": (
+                "dotx", container(types, ("word/_rels/settings.xml.rels", rels.format(
+                    "https://example.com/t.dotm", ' xmlns:x="urn:x" x:TargetMode="Internal" TargetMode="External"',
+                    "attachedTemplate")))),
+            "word/_rels/document.xml.rels has the attribute '{urn:x}TargetMode'; only TargetMode is read": (
+                "docx", docx(rels.format("https://example.com/a.png", ' xmlns:x="urn:x" x:TargetMode="External"', "image"))),
+            "word/_rels/document.xml.rels has the attribute 'targetMode'; only TargetMode is read": (
+                "docx", docx(rels.format("https://example.com/a.png", ' targetMode="External"', "image"))),
+            # Fields that load a file or run a program, also split over runs, nested, or in lower case
+            "word/document.xml has the field INCLUDEPICTURE, which loads a file or runs a program": ("docx", word(
+                field(" INCLUDE", 'PICTURE "https://example.com/a.png" \\d'))),
+            "word/document.xml has the field INCLUDETEXT, which loads a file or runs a program": ("docx", word(
+                field('IF 1 = 1 "', '"') .replace('<w:r><w:fldChar w:fldCharType="separate"/>',
+                                                  field('includetext "//host/share/a.docx"') + '<w:r><w:fldChar w:fldCharType="separate"/>', 1))),
+            "word/document.xml has the field DDEAUTO, which loads a file or runs a program": ("docx", word(
+                '<w:fldSimple w:instr=" DDEAUTO c:\\windows\\cmd.exe &quot;/k calc&quot;"/>')),
+            "word/footer1.xml has the field LINK, which loads a file or runs a program": ("docx", word(
+                field('LINK Excel.Sheet.8 "c:\\a.xls" "Sheet1!R1C1"'), "footer1")),
+            "xl/externalLinks/externalLink1.xml has a <ddeLink>, which loads data from another program or file": (
+                "xlsx", container(types, ("xl/externalLinks/externalLink1.xml",
+                                          '<externalLink><ddeLink ddeService="cmd" ddeTopic="/c calc"/></externalLink>'))),
+            # An external hyperlink used as anything but a click loads its target
+            "word/document.xml uses the hyperlink r1 in <blip link>, which loads it": ("docx", word('<a:blip r:link="r1"/>')),
+            "word/document.xml uses the hyperlink r1 in <blip embed>, which loads it": ("docx", word('<a:blip r:embed="r1"/>')),
+            "word/settings.xml uses the hyperlink r1 in <attachedTemplate id>, which loads it": ("dotx", word(
+                '<w:attachedTemplate r:id="r1"/>', "settings")),
+            "word/document.xml uses the hyperlink r1 in <imagedata relid>, which loads it": ("docx", word(
+                '<v:imagedata o:relid="r1"/>')),
+            "word/document.xml has a VML href outside the file ('//host/share/a.png')": ("docx", word(
+                '<v:imagedata o:href="//host/share/a.png"/>')),
+            "word/document.xml has a VML src outside the file ('https://example.com/a.png')": ("docx", word(
+                '<v:imagedata src="https://example.com/a.png"/>')),
+            "word/document.xml does not parse as XML": ("docx", container(types, ("word/document.xml", "<w:document>"))),
             "has no [Content_Types].xml": ("docx", container(("word/document.xml", "<w/>"))),
             "holds Scripts/python/evil.py, which is a macro or script": ("odt", container(
                 opendoc, ("Scripts/python/evil.py", "import os"))),
@@ -818,6 +1041,39 @@ class CheckTest(Case):
                 opendoc, ("styles.xml", content.format('<a xlink:href="vnd.sun.star.script:Lib.Mod.Run"/>')))),
             "content.xml has an external link (xlink:href=\"file:…)": ("odt", container(
                 opendoc, ("content.xml", content.format('<a xlink:href="file:///etc/passwd"/>')))),
+            "styles.xml has an external link (xlink:href=\"file:…)": ("odt", container(
+                opendoc, ("styles.xml", content.format('<text:a xlink:href="file:///etc/passwd"/>')))),
+            "content.xml has an external link (xlink:href=\"javascript:…)": ("odt", container(
+                opendoc, ("content.xml", content.format('<text:a xlink:href="javascript:alert(1)"/>')))),
+            "content.xml has an external link (xlink:href=\"http:…)": ("odt", container(
+                opendoc, ("content.xml", content.format('<text:a xlink:href="http://example.com/"/>')))),
+            "Object 1/content.xml has an external link (xlink:href=\"https:…)": ("odt", container(
+                opendoc, ("Object 1/content.xml", content.format('<draw:object xlink:href="https://example.com/o"/>')))),
+            "meta.xml has an external link (xlink:href=\"https:…)": ("ott", container(
+                opendoc, ("meta.xml", content.format('<meta:template xmlns:meta="m" xlink:href="https://example.com/t"/>')))),
+            "content.xml has an external base (xml:base=\"https:…)": ("odt", container(
+                opendoc, ("content.xml", content.format(
+                    '<draw:image xml:base="https://example.com/" xlink:href="a.png"/>')))),
+            "content.xml does not parse as XML": ("odt", container(opendoc, ("content.xml", "<text:a>"))),
+            # Paths without a scheme that leave the container: network shares, absolute, climbing out
+            "content.xml has a link outside the file (xlink:href='//host/share/x.png')": ("odt", container(
+                opendoc, ("content.xml", content.format('<draw:image xlink:href="//host/share/x.png"/>')))),
+            f"content.xml has a link outside the file (xlink:href={share!r})": ("odt", container(
+                opendoc, ("content.xml", content.format(f'<draw:image xlink:href="{share}"/>')))),
+            "content.xml has a link outside the file (xlink:href='../../x.png')": ("odt", container(
+                opendoc, ("content.xml", content.format('<draw:image xlink:href="../../x.png"/>')))),
+            "content.xml has a link outside the file (xlink:href='Pictures/%2e%2e/%2e%2e/x.png')": ("odt", container(
+                opendoc, ("content.xml", content.format('<draw:image xlink:href="Pictures/%2e%2e/%2e%2e/x.png"/>')))),
+            "content.xml has a link outside the file (xlink:href='/etc/x.png')": ("odt", container(
+                opendoc, ("content.xml", content.format('<draw:image xlink:href="/etc/x.png"/>')))),
+            "content.xml has a link outside the file (xlink:href='//host/s.odt')": ("odt", container(
+                opendoc, ("content.xml", content.format('<text:section-source xlink:href="//host/s.odt"/>')))),
+            "content.xml has a link outside the file (xlink:href='../other.odt')": ("odt", container(
+                opendoc, ("content.xml", content.format('<text:a xlink:href="../other.odt"/>')))),
+            "content.xml has an external base (xml:base='//host/share/')": ("odt", container(
+                opendoc, ("content.xml", content.format('<draw:image xml:base="//host/share/" xlink:href="x.png"/>')))),
+            "content.xml has an external base (xml:base='../')": ("odt", container(
+                opendoc, ("content.xml", content.format('<draw:image xml:base="../" xlink:href="x.png"/>')))),
             "does not start with the entry mimetype": ("odt", container(("content.xml", "<x/>"), opendoc)),
             "has the entry '../evil.xml' outside the container": ("docx", container(types, ("../evil.xml", "x"))),
             "has the entry '/abs.xml' outside the container": ("docx", container(types, ("/abs.xml", "x"))),
@@ -1091,6 +1347,66 @@ class BuildTest(Case):
         contrast = json.loads((self.dist / "tokens/contrast.json").read_text())
         self.assertEqual(sorted(contrast), ["dark", "light"])
         self.assertTrue(all(row["pass"] for rows in contrast.values() for row in rows))
+
+    def test_own_roles_in_the_release(self):
+        css = (self.dist / "tokens/brand.css").read_text()
+        for line in ("  --ex-x-link: #0f766e;", "  --ex-focus-on-brand: #fafaf7;", "    --ex-x-link: #5eead4;"):
+            self.assertIn(line, css)
+        roles = ["text", "brand", "on-brand", "brand-text", "focus", "focus-on-brand", "x-link"]
+        self.assertEqual(self.manifest["roles"], {"light": roles, "dark": roles})
+        contrast = json.loads((self.dist / "tokens/contrast.json").read_text())
+        pairs = [(r["foreground"], r["background"], r["minimum"]) for r in contrast["light"]]
+        self.assertEqual(pairs, [("text", "background", 7), ("on-brand", "brand", 4.5),
+                                 ("brand-text", "background", 4.5), ("focus", "background", 3.0),
+                                 ("focus-on-brand", "brand", 3.0), ("x-link", "background", 4.5)])
+        tokens = json.loads((self.dist / "tokens/tokens.json").read_text())
+        self.assertEqual(tokens["color"]["role"]["dark"]["x-link"]["$extensions"],
+                         {"io.github.openconventions.contrast": {"against": "background", "minimum": 4.5}})
+
+    def test_the_preview_page_loads_only_files_of_the_release(self):
+        import html.parser
+
+        page = (self.dist / "preview/index.html").read_text()
+        self.assertIn("preview/index.html", self.manifest["files"])
+        found = []
+
+        class Links(html.parser.HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                found.extend(value for name, value in attrs if name in ("src", "href"))
+
+        Links().feed(page)
+        self.assertTrue(found)
+        for link in found:
+            with self.subTest(link):
+                self.assertTrue(link.startswith("../") and "://" not in link, link)
+                self.assertTrue((self.dist / "preview" / link).resolve().is_file(), link)
+        self.assertNotIn("url(", page)
+        self.assertNotIn("<script", page)
+        for shown in ("logo-horizontal-color-on-light", "--ex-palette-teal", "x-link", "focus-on-brand",
+                      "<td>16.72:1</td><td>7:1</td>", "Example Sans", "Collection icons"):
+            self.assertIn(shown, page)
+
+    def test_the_preview_page_escapes_every_value(self):
+        root = Path(shutil.copytree(FIXTURES / "example-co", Path(self._dist.name) / "escaped"))
+        markup = '<script>alert(1)</script>"&'
+
+        def change(d):
+            d["name"] = f"Example {markup}"
+            d["fonts"][0].update(family=f"Sans {markup}", fallback=f"system-ui, {markup}, url(https://example.com/f)")
+
+        edit_json(root / "src/identity.json", change)
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        extra = {"assets": {f"logo-{markup}": {"svg": "logo/svg/a b.svg", "png": {"64": "x"}, "pdf": "logo/pdf/a.pdf",
+                                               "minWidth": 16, "surface": "photo"}},
+                 "usage": {"onLight": "logo/svg/a b.svg"}, "collections": {"icons": {"files": [f"icons/{markup}.svg"]}}}
+        page = brand.preview_html(loaded, extra, brand.contrast_report(loaded["contexts"], loaded["pairs"]))
+        self.assertNotIn("<script", page)
+        # A fallback that looks like CSS stays a quoted family name, which loads nothing.
+        self.assertIn(",&quot;url(https://example.com/f)&quot;,", page)
+        self.assertNotIn("url(", page.replace("&quot;url(https://example.com/f)&quot;", ""))
+        self.assertIn("Example &lt;script&gt;alert(1)&lt;/script&gt;&quot;&amp;", page)
+        self.assertIn('src="../logo/svg/a%20b.svg"', page)
 
     def test_the_build_is_deterministic_and_check_compares(self):
         again = self.tmp / "again"

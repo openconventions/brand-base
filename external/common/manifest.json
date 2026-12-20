@@ -4,8 +4,8 @@
   "executable": [],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "8d4d71df7549c6287ca964b36c506e449a4b57ab313f78f9aacb512cb7d73631",
-      "bytes": 2974
+      "sha256": "eb4773101b2ee1d4f5130df2a8ca10f9d95ef271e2583f12ad319ce1390df3e2",
+      "bytes": 3496
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -24,8 +24,8 @@
       "bytes": 6
     },
     "schemas/v1/findings.schema.json": {
-      "sha256": "b360aee62be33b5efe4c3361d8aa389e6b5f0447f874edb22aa339e7ec5b2b94",
-      "bytes": 2913
+      "sha256": "af97af75926355cec7bd978552b05f4591abeebdbc441190822f7759ad06ed78",
+      "bytes": 3206
     },
     "schemas/v1/manifest.schema.json": {
       "sha256": "c7b2732eff010df167ce577652be2bc81c936f73cffe0fdeae1b66c48597cb8d",
@@ -48,8 +48,8 @@
       "bytes": 6121
     },
     "spec/tooling.md": {
-      "sha256": "de64d037a7b40ca50d227d3139c9ade24ec024d6b7ef24bb0f358a44456db0ad",
-      "bytes": 7242
+      "sha256": "2263773786a19fdfb7a9bc787b97c11ebdb045f08f0ca85d6dc1e6c86b822888",
+      "bytes": 8064
     },
     "tools/oc_release.py": {
       "sha256": "835fd386b41f8598ccf5b0eea655c4786be23483ae8e42beb41865626f8754c9",

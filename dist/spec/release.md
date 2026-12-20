@@ -16,6 +16,7 @@ dist/
 ├── icons/  patterns/  images/  office/  x-<kind>/
 │                   collections, under the names of their sources
 ├── tokens/         tokens.json, brand.css, contrast.json
+├── preview/        index.html, a page of the release for people
 ├── LICENSES/       <licence>.txt of the brand and of every shipped font
 ├── REUSE.toml      copyright and licence of every file (REUSE 3.3)
 ├── manifest.json
@@ -79,6 +80,8 @@ plus
 - `alt` (if any): alternative text per image file, for example of the link preview.
 - `renderer`: the versions of the renderer that wrote the PNG and PDF files, such as
   `{"rsvg-convert": "2.63.4", "cairo": "1.18.6"}`.
+- `roles`: per context the brand roles in the order of `tokens/brand.css`: the five,
+  `focus-on-brand` if the brand has it, and own roles `x-<name>` ([colours](colour.md#in-the-release)).
 
 <!-- validate: manifest.schema.json -->
 ```json
@@ -111,6 +114,15 @@ plus
 
 Consumers SHOULD take the whole `dist/` and find files through `usage` and `assets`, so a renamed
 file never breaks them silently.
+
+## Preview
+
+`preview/index.html` shows the release to people, such as a designer or a reviewer who checks it
+before a tag: every logo on its surface, the palette, the roles of each context with their custom
+properties, every contrast pair with its ratio, minimum and result, the files per purpose, the
+fonts and the collections. It is a static page that loads only files of the release by relative
+paths (no script, nothing from outside) and escapes every value it shows, so it opens from the
+folder or wherever the release is served. It is no interface for tools, which read the manifest.
 
 ## On the web
 
@@ -197,18 +209,42 @@ refuses:
 
 - in every ZIP container: entries with `..`, an absolute path or a drive letter, and an entry
   name twice (in any case);
-- in OOXML files (`docx`, `dotx`, `xlsx`, `xltx`, `pptx`, `potx`): a missing
-  `[Content_Types].xml`, a content type or entry for a VBA project, a macro-enabled part, a macro
-  sheet or ActiveX, binaries in `embeddings/`, and `TargetMode="External"` in any `*.rels` (a
-  remote template or a linked image);
+- in OOXML files (`docx`, `dotx`, `xlsx`, `xltx`, `pptx`, `potx`):
+  - a missing `[Content_Types].xml`, a content type or entry for a VBA project, a macro-enabled
+    part, a macro sheet or ActiveX, and binaries in `embeddings/`;
+  - a `*.rels` that does not parse; a `TargetMode` attribute in a namespace or spelt in another
+    case (only the un-namespaced `TargetMode` is read); and `TargetMode="External"` (in any case,
+    with spaces) except on a `Relationship` of the hyperlink type whose `Target` starts with
+    `https:` or `mailto:`, so an external template, image, OLE object or any other target is
+    refused;
+  - in every `.xml` and `.vml` part, which must parse: an external hyperlink of the part referenced
+    by anything but the elements a reader clicks (`w:hyperlink`, `a:hlinkClick`, `a:hlinkHover`,
+    `a:hlinkMouseOver` and a sheet's `hyperlink`, by `r:id`), such as `r:embed` or `r:link` of an
+    image, `w:attachedTemplate` or a VML `o:relid`; the Word fields `INCLUDEPICTURE`,
+    `INCLUDETEXT`, `IMPORT`, `LINK`, `DDE` and `DDEAUTO` in `w:instrText` (also split over runs,
+    nested or in lower case) and in `w:fldSimple`'s `w:instr`; a workbook's `ddeLink` or
+    `oleLink`; and a VML `src` or `href` that leaves the file (as below), except an un-namespaced
+    `href` of a shape to `https:` or `mailto:`;
 - in OpenDocument files (`odt`, `ott`, `ods`, `ots`, `odp`, `otp`): a first entry other than
-  `mimetype`, the folders `Basic/`, `Scripts/` and `Dialogs/`, `script:event-listener`, and an `xlink:href`
-  with a scheme (`http:`, `https:`, `file:`, `vnd.sun.star.script:` and every other) in any XML
-  entry;
+  `mimetype`, the folders `Basic/`, `Scripts/` and `Dialogs/`, `script:event-listener`, an XML
+  entry that does not parse, an `xml:base` that leaves the file, and an `xlink:href` (on any
+  element, such as an image, an object, a section source or a template) that has a scheme or leaves
+  the file, except on a hyperlink (`<text:a>`, `<draw:a>`) to `https:` or `mailto:`;
 - in PDF files: the names `/JavaScript`, `/JS`, `/Launch`, `/OpenAction`, `/AA`, `/EmbeddedFile`
   and `/SubmitForm`, also written with `#xx` escapes. Links (`/URI`) are allowed, since a brand
   PDF may link to its website. Compressed object streams are not inspected, so a PDF SHOULD come
   from an export without scripts, actions or attachments.
+
+A reference leaves the file when, after percent-decoding, it has a scheme or a drive letter, starts
+with `/` or `\`, contains `//` or `\`, or climbs out of the container with `..`; a `#fragment` and
+a path inside the container, such as `Pictures/a.png`, stay.
+
+Ordinary hyperlinks in office files, like `/URI` in a PDF, are followed only when a reader clicks
+them, so a letterhead or a slide master may link to the website or a mail address. Everything that
+an office application loads by itself on opening or updating, such as an attached template, a
+linked image, an OLE object, a field that includes a file or a DDE link, stays refused, whatever its
+target. Not inspected are formulas in cells, such as a DDE formula `=cmd|…`, which the application
+asks about before it runs.
 
 ## Tooling
 

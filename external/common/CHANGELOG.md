@@ -40,3 +40,9 @@ All notable changes to this repository are documented here. The format follows
   only absolute search-path folders outside it, reads the output while it is written and ends the
   check with every process it started; options come from the release, and check authors run no
   command by a relative path, as the working directory is untrusted input.
+- `spec/tooling.md` and `findings.schema.json`, after the second pilot: a finding MAY name the rule
+  it is about (`rule`), so that a runner leaves out findings of rules the examined repository
+  deviates from; a Python check that needs more than the standard library declares its
+  requirements, which the runner provides in its own environment; a check that needs the network
+  declares it and runs only when the person running the runner asks for it. The example of
+  `--json` names the level `edit` of `git_autonomy`.

@@ -91,8 +91,45 @@ All notable changes to this repository are documented here. The format follows
   with `#xx` escapes. Compressed PDF object streams are not inspected.
 - `brand.py build` without `--out` writes `dist/`, or the product's `dist/brand/` for an embedded
   brand.
+- Own brand roles `x-<name>` per context, each with its contrast pair and minimum in
+  `$extensions.io.github.openconventions.contrast` (`against` the background or another role of the
+  context, `minimum` from 1 to 21), checked like the five and shipped in `tokens.json`, `brand.css`
+  (`--<cssPrefix>-x-<name>`) and `contrast.json`; a role of one context is required in every context
+  (decision 0027 of the project).
+- The optional role `focus-on-brand`, 3:1 against `brand`, for focus shown on the brand fill;
+  without it `check` warns. `brand.py init` writes it.
+- A stricter contrast minimum per role pair: the same extension with only `minimum` on `text`,
+  `on-brand`, `brand-text`, `focus` or `focus-on-brand` raises that pair's minimum in its context; a
+  lower one is an error.
+- A nested palette (`color.palette.neutral.100`): a colour's name is its path with hyphens in
+  `brand.css` (`--<cssPrefix>-palette-neutral-100`) and in surfaces (`brand-neutral-100`); two paths
+  with the same name are an error.
+- `roles` in the release manifest: the roles of each context in the order of `brand.css`.
+- `preview/index.html` in every brand release: a static page of the logos on their surfaces, the
+  palette, the roles, the contrast pairs, the files per purpose, fonts and collections; it loads
+  only files of the release by relative paths and escapes every value. Profiles may not write to
+  `preview/`.
+- `spec/README.md` of the release starts with a table of where to start, the entry point for people
+  and agents who vendor brand-base.
 
 ### Changed
+
+- Office files of collections may keep ordinary hyperlinks, like `/URI` in a PDF: an external
+  hyperlink relationship to `https:` or `mailto:` in OOXML, and `<text:a>` or `<draw:a>` to
+  `https:` or `mailto:` in OpenDocument. Every other external relationship (attached templates,
+  linked images, OLE objects, other schemes) stays refused, as do relationship files and XML
+  parts that do not parse.
+- The office check closes ways around it: only the un-namespaced `TargetMode` is read and any
+  other spelling is refused; an external hyperlink used as anything but a click (`r:embed`,
+  `r:link`, an attached template, a VML `o:relid`) is refused; so are the Word fields
+  `INCLUDEPICTURE`, `INCLUDETEXT`, `IMPORT`, `LINK`, `DDE` and `DDEAUTO` (also split over runs,
+  nested or in lower case), a workbook's `ddeLink` and `oleLink`, a VML `src` or `href` outside
+  the file, and in OpenDocument every `xlink:href` and `xml:base` that leaves the container
+  without a scheme (`//host/share`, `\\host\share`, `/…`, `../…`, also percent-encoded).
+  `spec/release.md` lists precisely what is checked and what is not.
+- `focus` is checked against the context's background only; the pair against `brand` moved to
+  `focus-on-brand` (WCAG 2.2: contrast against the colours the indicator touches). A role that is
+  neither one of the five, `focus-on-brand` nor `x-<name>` stays an error.
 
 - Identity file: required `release`; `web` with the profile and the sources of favicons, app icons
   and the link preview; fonts with `style` `normal` or `italic`, `weight` and `fallback` (required

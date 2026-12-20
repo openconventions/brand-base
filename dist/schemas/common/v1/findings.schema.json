@@ -103,6 +103,11 @@
           "type": "string",
           "minLength": 1,
           "description": "How to fix it, in one sentence that names the file and the field; expected for every error an adopter can fix."
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional: the ID of the rule the finding is about, such as a rule that a check implements; a runner uses it to leave out findings of rules that the examined repository deviates from."
         }
       }
     }

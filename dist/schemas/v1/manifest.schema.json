@@ -257,6 +257,27 @@
         "minLength": 1
       }
     },
+    "roles": {
+      "type": "object",
+      "description": "The brand roles per context, in the order of tokens/brand.css: the five, focus-on-brand if the brand has it, and own roles x-<name>. Each is the token color.role.<context>.<role> and the custom property --<cssPrefix>-<role>; tokens/contrast.json has the checked pairs.",
+      "propertyNames": {
+        "enum": [
+          "light",
+          "dark"
+        ]
+      },
+      "required": [
+        "light"
+      ],
+      "additionalProperties": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^(text|brand|on-brand|brand-text|focus|focus-on-brand|x-[a-z0-9]+(-[a-z0-9]+)*)$"
+        }
+      }
+    },
     "renderer": {
       "type": "object",
       "description": "The versions of the renderer that wrote the PNG and PDF files, e.g. rsvg-convert and cairo; a rebuild with other versions gives other bytes.",

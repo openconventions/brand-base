@@ -58,6 +58,8 @@ places follow the [extension model][extension-model] of Open Conventions
 ([overview](spec/README.md#extension-model)):
 
 - own vocabulary values `x-…` for asset kinds, layouts, additions, treatments and surfaces;
+- [own brand roles](spec/colour.md#own-roles-and-stricter-minimums) `x-<name>` with their contrast
+  pair, and stricter contrast minimums per role pair;
 - [own platform profiles](spec/identity.md#own-platform-profiles) `profiles/x-<name>.json` with own
   web sources and `usage` entries;
 - [collections](spec/assets.md#collections) of icons, patterns, images, office templates and own
@@ -76,7 +78,8 @@ places follow the [extension model][extension-model] of Open Conventions
   colour, black and white.
 - The release carries its licence texts and a `REUSE.toml`; a repository that vendors it copies
   the texts into its own `LICENSES/` (for brand-base: `LICENSES/Apache-2.0.txt`).
-- `brand.py build . --check` compares `dist/` with a rebuild. Consumers vendor `dist/` of a tag and
+- `brand.py build . --check` compares `dist/` with a rebuild; `dist/preview/index.html` shows the
+  release to people. Consumers vendor `dist/` of a tag and
   pick files through `usage` and `assets` in the manifest ([release](spec/release.md)).
 - The placement of a brand is `separate` (a repository of its own) or `embedded`: a brand embedded
   in a product keeps the same files in `design/brand/`, takes its version from `design/VERSION`
@@ -100,7 +103,7 @@ sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/).
 | know which assets a brand needs | [spec/assets.md](spec/assets.md) |
 | name a file or add an own asset kind | [spec/naming.md](spec/naming.md) |
 | describe my assets | [spec/identity.md](spec/identity.md) |
-| define colours, print values and fonts | [spec/colour.md](spec/colour.md) |
+| define colours, own roles, print values and fonts | [spec/colour.md](spec/colour.md) |
 | understand the release and the manifest | [spec/release.md](spec/release.md) |
 | model a sub-brand or a client brand | [spec/architecture.md](spec/architecture.md) |
 | add an own platform profile | [spec/identity.md](spec/identity.md#own-platform-profiles) |
