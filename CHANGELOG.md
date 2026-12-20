@@ -114,6 +114,12 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- `brand.py` uses the shared code of common, `oc_tools.py`, instead of its own copies (decision
+  0031 of the project handbook): the findings model and its text and JSON output, the WCAG
+  contrast ratio (the same as `ds.py` computes), the section of a version in the changelog, the
+  version check, `REUSE.toml`, TOML strings and the comparison of a rebuild. `scripts/build` ships
+  `tools/oc_tools.py` next to `oc_release.py` and writes `REUSE.toml` with it. Commands, findings
+  and outputs are unchanged.
 - The release specification says that a new field in a closed object of the manifest (`brand`,
   `usage`, the entries of `assets` and `collections`) is a breaking change for consumers.
 
@@ -220,3 +226,8 @@ All notable changes to this repository are documented here. The format follows
   last check of written files and the contents of the release of brand-base. `spec/release.md`
   keeps what makes a source or a collection file valid, and its section Tooling says what any
   tool for brands offers. The behaviour of the tool is unchanged.
+
+### Fixed
+
+- A wrong command line of `brand.py` is a finding with exit code 2, also as JSON with `--json`, as
+  the tooling contract of common requires.

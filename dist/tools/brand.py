@@ -28,7 +28,6 @@ if __name__ == "__main__":  # findings, file names and brand names are UTF-8 on 
     for _stream in (sys.stdout, sys.stderr):
         _stream.reconfigure(encoding="utf-8")
 
-import argparse
 import hashlib
 import html
 import io
@@ -74,6 +73,7 @@ for _lib in (TOOLS, BASE / "external" / "common" / "tools"):
         sys.path.insert(0, str(_lib))
         break
 import oc_release  # noqa: E402
+import oc_tools  # noqa: E402
 
 STANDARD = "openconventions/brand-base"
 SCHEMAS = BASE / "schemas" / "v1"
@@ -159,26 +159,13 @@ ANIMATIONS = {"set", "animate", "animateMotion", "animateTransform"}
 URL_ATTRIBUTES = {"href", "src", "srcset", "srcdoc", "data", "action", "formaction", "base", "ping"}
 
 
-LEVELS = ("error", "warning", "note")
+LEVELS = oc_tools.LEVELS
+Finding = oc_tools.Finding  # the findings model of common: "where: message" with level, hint and JSON
 
 
-class Finding(str):
-    """One finding: as text "where: message", as JSON level, where, message and hint (the findings
-    format of Open Conventions)."""
+class Problems(oc_tools.Findings):
+    """The findings of a run, each once, with a file's short name shown as its path in the brand."""
 
-    def __new__(cls, where, message, hint=None, level="error"):
-        finding = super().__new__(cls, f"{where}: {message}")
-        finding.where, finding.message, finding.hint, finding.level = str(where), message, hint, level
-        return finding
-
-    def json(self):
-        entry = {"level": self.level, "where": self.where, "message": self.message}
-        if self.hint:
-            entry["hint"] = self.hint
-        return entry
-
-
-class Problems(list):
     def __init__(self, *findings):
         super().__init__(findings)
         self.paths = {}  # a file's short name, such as tokens.json, to its path relative to the target
@@ -221,8 +208,7 @@ def contrast_hint(ctx, row):
             f"has {row['ratio']}:1 and needs at least {row['minimum']}:1.")
 
 
-def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+read_json = oc_tools.read_json
 
 
 def sha256(path):
@@ -240,9 +226,7 @@ def check_base(problems, root):
 
 def base_version():
     """The version of brand-base: from its release manifest when vendored, else from VERSION."""
-    if (BASE / "manifest.json").is_file():
-        return read_json(BASE / "manifest.json")["version"]
-    return (BASE / "VERSION").read_text(encoding="utf-8").strip()
+    return oc_tools.release_version(BASE)
 
 
 def registry():
@@ -786,18 +770,7 @@ def colour(tokens, dotted, problems, seen=()):
     return (*(int(given[i : i + 2], 16) / 255 for i in (1, 3, 5)), alpha, hex_value)
 
 
-def luminance(c):
-    """Relative luminance of an sRGB colour (WCAG 2.2)."""
-    def channel(v):
-        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-
-    return 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2])
-
-
-def contrast(a, b):
-    """Contrast ratio of two opaque sRGB colours (WCAG 2.2), from 1 to 21."""
-    high, low = sorted((luminance(a), luminance(b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
+contrast = oc_tools.contrast_ratio  # of two opaque sRGB colours (WCAG 2.2), from 1 to 21; shared with ds.py
 
 
 def mapping(value):
@@ -1191,7 +1164,7 @@ def check_collections(brand, problems):
 
 def warn_placeholder(brand, path, rel):
     """A file that brand.py init wrote and nobody replaced yet is a warning, not an error."""
-    if path.is_file() and PLACEHOLDER.encode() in path.read_bytes():
+    if path.is_file() and oc_tools.holds_placeholder(path, PLACEHOLDER):
         brand["notes"].append(Finding(rel, "is a placeholder of brand.py init", level="warning",
                                       hint=f"Replace {rel} with the brand's own content, see {doc('spec/designers.md', brand['root'])}."))
 
@@ -1201,8 +1174,8 @@ def changelog_problem(path, version):
     or None."""
     if not path.is_file():
         return "is missing"
-    heading = re.compile(rf"^##\s+\[?{re.escape(version)}\]?(\s|$)", re.M)
-    return None if heading.search(path.read_text(encoding="utf-8")) else f"has no section for version {version}"
+    found = oc_tools.changelog_section(path.read_text(encoding="utf-8"), version)
+    return None if found is not None else f"has no section for version {version}"
 
 
 def check_variants(brand, problems):
@@ -1284,11 +1257,11 @@ def check(root, release=False):
     # the product's design system shares.
     version = root / ("design/VERSION" if embedded else "VERSION")
     brand["version"] = version.read_text(encoding="utf-8").strip() if version.is_file() else ""
-    if not SEMVER.match(brand["version"]):
+    if not oc_tools.is_version(brand["version"]):
         problems.add(version.relative_to(root).as_posix(), "missing or not a semantic version", hint=f"Write a semantic version without leading zeros, such as 0.1.0, into {version.relative_to(root).as_posix()}.")
     # The changelog lies next to the version source; a release needs its section (Keep a Changelog).
     changelog = version.with_name("CHANGELOG.md")
-    if SEMVER.match(brand["version"]) and (missing := changelog_problem(changelog, brand["version"])):
+    if oc_tools.is_version(brand["version"]) and (missing := changelog_problem(changelog, brand["version"])):
         where, hint = changelog.relative_to(root).as_posix(), (
             f"Add a section ## [{brand['version']}] with the changes of this release to "
             f"{changelog.relative_to(root).as_posix()}, see {doc('spec/release.md#changelog', root)}.")
@@ -1466,9 +1439,7 @@ def fonts_css(fonts):
     return "\n".join(rules)
 
 
-def toml_string(text):
-    """A TOML basic string; JSON's escapes are valid TOML escapes."""
-    return json.dumps(text, ensure_ascii=False)
+toml_string = oc_tools.toml_string
 
 
 def reuse_toml(release, annotations):
@@ -1477,19 +1448,10 @@ def reuse_toml(release, annotations):
     keeps the default precedence `closest`, which leaves the consumer's REUSE.toml out of the
     release; the release stays authoritative because no shipped file states rights of its own
     (rights_marker)."""
-    def value(item):
-        return toml_string(item) if isinstance(item, str) else "[" + ", ".join(map(toml_string, item)) + "]"
-
-    lines = [f"# Licensing of the release {release}, written by brand-base. Do not edit.", "version = 1"]
-    for paths, copyright, licence in annotations:
-        lines += [
-            "",
-            "[[annotations]]",
-            f"path = {value(paths[0] if len(paths) == 1 else paths)}",
-            f"SPDX-FileCopyrightText = {value(copyright)}",
-            f"SPDX-License-Identifier = {toml_string(licence)}",
-        ]
-    return "\n".join(lines) + "\n"
+    return oc_tools.reuse_toml(
+        [oc_tools.reuse_annotation(paths[0] if len(paths) == 1 else list(paths), licence, copyright)
+         for paths, copyright, licence in annotations],
+        f"Licensing of the release {release}, written by brand-base. Do not edit.")
 
 
 PREVIEW = "preview/index.html"
@@ -1814,17 +1776,11 @@ def write_release(brand, root, out, tmp):
 
 def compare_trees(current, rebuilt):
     """Differences of a folder from its rebuild, file by file and byte for byte."""
-    def listing(folder):
-        folder = Path(folder)
-        found = folder.rglob("*") if folder.is_dir() else []
-        return {p.relative_to(folder).as_posix(): p for p in found if p.is_file()}
-
-    old, new = listing(current), listing(rebuilt)
+    missing, stray, differing = oc_tools.compare_trees(rebuilt, current)
     return sorted(
-        [f"{rel}: missing, the rebuild has it" for rel in set(new) - set(old)]
-        + [f"{rel}: stray, the rebuild does not have it" for rel in set(old) - set(new)]
-        + [f"{rel}: differs from the rebuild" for rel in set(old) & set(new)
-           if old[rel].read_bytes() != new[rel].read_bytes()]
+        [f"{rel}: missing, the rebuild has it" for rel in missing]
+        + [f"{rel}: stray, the rebuild does not have it" for rel in stray]
+        + [f"{rel}: differs from the rebuild" for rel in differing]
     )
 
 
@@ -1957,13 +1913,13 @@ def init_files(args):
     terms = (f"the terms in `LICENSES/{licence}.txt` and " if not known.is_file() and not kept else "")
     if known.is_file():
         licence_text = known.read_text(encoding="utf-8")
-    elif licence.startswith("LicenseRef-"):
+    elif oc_tools.own_terms(licence):
         licence_text = (f"{PLACEHOLDER}: the terms of {licence}.\n\nReplace this text with the terms under "
                         f"which others may use the files of the release of {name}, for example\n"
                         f"\"All rights reserved. The files may be used unchanged to refer to {name}.\"\n")
     else:
         licence_text = (f"{PLACEHOLDER}: put the full text of {licence} here, from\n"
-                        f"https://spdx.org/licenses/{licence}.html\n")
+                        f"{oc_tools.spdx_url(licence)}\n")
     scope = "`design/` of this product, its brand and its design system if it has one," if args.embedded \
         else f"the brand {name}"
     files = {
@@ -2008,12 +1964,8 @@ def init_files(args):
 def reuse_toml_of_init(home, written, copyright, licence):
     """REUSE.toml of a new brand: its sources and the files init writes in this run."""
     paths = [f"{home}/**", *sorted(p for p in written if not p.startswith((f"{home}/", "LICENSES/"))), "REUSE.toml"]
-    return "\n".join([
-        "version = 1", "", "[[annotations]]",
-        "path = [" + ", ".join(toml_string(p) for p in dict.fromkeys(paths)) + "]",
-        'precedence = "closest"',
-        f"SPDX-FileCopyrightText = {toml_string(copyright)}",
-        f"SPDX-License-Identifier = {toml_string(licence)}", ""])
+    return oc_tools.reuse_toml([oc_tools.reuse_annotation(list(dict.fromkeys(paths)), licence, copyright,
+                                                          precedence="closest")])
 
 
 def add_commands(path, embedded, findings):
@@ -2074,14 +2026,9 @@ def report(args, findings, code):
     target = args.dir if args.command == "init" else args.brand_dir
     errors = [f for f in findings if f.level == "error"]
     if args.json:
-        print(json.dumps({
-            "tool": "brand.py", "version": base_version(), "command": args.command, "target": str(target),
-            "ok": not errors, "findings": [f.json() for f in findings],
-        }, indent=2, ensure_ascii=False))
+        print(oc_tools.findings_json("brand.py", base_version(), args.command, target, findings), end="")
     else:  # the text form of the tooling contract: findings to stderr, the summary to stdout
-        for finding in findings:
-            print(f"{finding.level}: {finding}" + (f"\n  hint: {finding.hint}" if finding.hint else ""),
-                  file=sys.stderr)
+        oc_tools.print_findings(findings)
         print(f"{args.command}: {target}: {'ok' if not errors else f'{len(errors)} problem(s)'}")
     return code
 
@@ -2113,7 +2060,7 @@ def run_build(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="brand.py", description=__doc__.splitlines()[0])
+    parser = oc_tools.ArgumentParser(prog="brand.py", description=__doc__.splitlines()[0])  # raises UsageError
     commands = parser.add_subparsers(dest="command", required=True)
     check_parser = commands.add_parser("check", help="check a brand")
     check_parser.add_argument("brand_dir", type=Path)
@@ -2137,7 +2084,18 @@ def main(argv=None):
     init_parser.add_argument("--force", action="store_true", help="add only the missing files to a non-empty folder")
     for sub in (check_parser, build_parser, init_parser):
         sub.add_argument("--json", action="store_true", help="print the findings as one JSON object")
-    args = parser.parse_args(argv)
+    argv = [str(a) for a in (sys.argv[1:] if argv is None else argv)]
+    try:
+        args = parser.parse_args(argv)
+    except oc_tools.UsageError as error:  # exit code 2 with a finding, also with --json (spec/tooling.md of common)
+        where = error.where or "brand.py"
+        usage = Finding(where, error.message, level="error", hint=f"Run `{where} --help`.")
+        command = next((a for a in argv if a in ("check", "build", "init")), "")
+        if "--json" in argv:
+            print(oc_tools.findings_json("brand.py", base_version(), command, "", [usage]), end="")
+        else:
+            oc_tools.print_findings([usage])
+        return 2
     if args.command == "build" and args.out is None:
         args.out = default_out(args.brand_dir)
     try:

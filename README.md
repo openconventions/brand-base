@@ -92,7 +92,7 @@ sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/).
 
 - `scripts/check`: the check gate, including the tests in `tests/` and the freshness of `dist/`.
 - `scripts/build`: builds `dist/`, the release of brand-base (`tools/brand.py`,
-  `tools/oc_release.py`, `schemas/`, `profiles/`, `VERSION`, `CHANGELOG.md`, `spec/`,
+  `tools/oc_release.py`, `tools/oc_tools.py`, `schemas/`, `profiles/`, `VERSION`, `CHANGELOG.md`, `spec/`,
   `docs/reference-tool.md`, `LICENSES/`, `REUSE.toml`, `manifest.json`, `SHA256SUMS`).
 
 ## Documentation
@@ -116,13 +116,14 @@ sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/).
 
 ## Shared parts
 
-The release library `oc_release.py`, the manifest and findings schemas and the specifications shared
-by every base live in [common](https://github.com/openconventions/common). This repository vendors
-its release with vendir into `external/common/` (`vendir sync`), and `scripts/check` verifies it
-against its manifest and, while `vendir.yml` names the directory `../common/dist`, against that
-folder; the comparison ends when the source becomes a git tag. Until common is published,
-`vendir.yml` names the directory `../common/dist`; after its first release the source becomes a
-`git` source pinned to a tag `vX.Y.Z`. Every release of brand-base ships `tools/oc_release.py`, the
+The release library `oc_release.py`, the code the tools share `oc_tools.py`, the manifest and
+findings schemas and the specifications shared by every base live in
+[common](https://github.com/openconventions/common). This repository vendors its release with vendir
+into `external/common/` (`vendir sync`), and `scripts/check` verifies it against its manifest and,
+while `vendir.yml` names the directory `../common/dist`, against that folder; the comparison ends
+when the source becomes a git tag. Until common is published, `vendir.yml` names the directory
+`../common/dist`; after its first release the source becomes a `git` source pinned to a tag
+`vX.Y.Z`. Every release of brand-base ships `tools/oc_release.py` and `tools/oc_tools.py`, the
 schemas of common in `schemas/common/v1/` and its specification in `spec/common/`, so a vendored
 brand-base needs nothing else.
 

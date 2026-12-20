@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds dist/ of brand-base, the release organisations vendor: the pipeline (tools/brand.py and
-the shared release library tools/oc_release.py of common), the schemas (with the manifest and
+"""Builds dist/ of brand-base, the release organisations vendor: the pipeline (tools/brand.py with
+the shared release library tools/oc_release.py and the shared code tools/oc_tools.py of common), the schemas (with the manifest and
 findings schemas of common in schemas/common/), the platform profiles and the documentation of
 the release (VERSION, CHANGELOG.md, spec/ with the specification of common in spec/common/, and
 docs/reference-tool.md, the documentation of brand.py), with
@@ -19,11 +19,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import brand  # noqa: E402  (brand.py puts the vendored oc_release on the path)
 import oc_release  # noqa: E402
+import oc_tools  # noqa: E402
 
 NAME = "openconventions/brand-base"
 SOURCES = {
     "tools/brand.py": ROOT / "tools/brand.py",
     "tools/oc_release.py": ROOT / "external/common/tools/oc_release.py",
+    "tools/oc_tools.py": ROOT / "external/common/tools/oc_tools.py",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "schemas").rglob("*.json"))},
     # The brand manifest schema references it; shipped so a brand manifest validates offline
     "schemas/common/v1/manifest.schema.json": ROOT / "external/common/schemas/v1/manifest.schema.json",
@@ -79,13 +81,9 @@ def licensing():
 def reuse_toml(code, documentation):
     """REUSE.toml of dist/, so the vendored release is REUSE-compliant on its own: the code's
     licence for every file, then the documentation's (the last match wins)."""
-    lines = [f"# Licensing of the release {NAME}, written by scripts/build. Do not edit.", "version = 1"]
-    for paths, (copyright, licence) in (('"**"', code),
-                                        ("[" + ", ".join(map(brand.toml_string, DOCUMENTATION)) + "]", documentation)):
-        lines += ["", "[[annotations]]", f"path = {paths}",
-                  f"SPDX-FileCopyrightText = {brand.toml_string(copyright)}",
-                  f"SPDX-License-Identifier = {brand.toml_string(licence)}"]
-    return "\n".join(lines) + "\n"
+    annotations = [oc_tools.reuse_annotation(paths, licence, copyright)
+                   for paths, (copyright, licence) in (("**", code), (DOCUMENTATION, documentation))]
+    return oc_tools.reuse_toml(annotations, f"Licensing of the release {NAME}, written by scripts/build. Do not edit.")
 
 
 def build(out):

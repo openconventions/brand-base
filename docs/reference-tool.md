@@ -65,7 +65,9 @@ of other namespaces, such as an editor's, are dropped, and so are SPDX tags and 
 ## The release of brand-base
 
 The release of brand-base itself (`openconventions/brand-base`) contains `tools/brand.py`,
-`tools/oc_release.py` (the release library of common), `schemas/`, `profiles/`, its
+`tools/oc_release.py` (the release library of common), `tools/oc_tools.py` (the code the tools
+of the bases share: findings and their output, `REUSE.toml`, versions and changelogs, contrast),
+`schemas/`, `profiles/`, its
 documentation (`VERSION`, `CHANGELOG.md`, `spec/` and this document), the licence texts
 `LICENSES/Apache-2.0.txt` (code) and `LICENSES/CC-BY-4.0.txt` (documentation) and a `REUSE.toml`.
 `schemas/common/v1/manifest.schema.json` and `findings.schema.json` are the schemas of common

@@ -10,9 +10,9 @@ Tools come from the Nix dev shell (`nix develop` or direnv).
 - `scripts/check` – the check gate: licences (REUSE), EditorConfig, Markdown, links and anchors,
   typos, JSON Schemas. Green before every commit.
 - `vendir sync` – vendors the release of common (`../common/dist` until it is published) into
-  `external/common/`, where the tool and the build take `oc_release.py` and the manifest and
-  findings schemas from; never edit it. `scripts/check` compares it with `../common/dist` only
-  while `vendir.yml` names that directory, not once the source is a git tag.
+  `external/common/`, where the tool and the build take `oc_release.py`, `oc_tools.py` and the
+  manifest and findings schemas from; never edit it. `scripts/check` compares it with
+  `../common/dist` only while `vendir.yml` names that directory, not once the source is a git tag.
 
 ## Hard rules
 

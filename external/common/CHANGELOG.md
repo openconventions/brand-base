@@ -8,6 +8,15 @@ All notable changes to this repository are documented here. The format follows
 
 ### Added
 
+- `tools/oc_tools.py`, shipped in `dist/tools/` next to `oc_release.py` (decision 0031 of the
+  project handbook): the code that the tools of the bases shared as copies, with its tests. It holds
+  the findings model (`Finding`, `Findings`) and its text and JSON output with the exit codes of
+  `spec/tooling.md`, `UsageError` and an `ArgumentParser` that raises it, `read_json`,
+  `write_text`, `release_version` and `compare_trees`, the writing of TOML strings and of
+  `REUSE.toml`, SemVer helpers and the section of a version in a changelog, licence identifiers,
+  SPDX links and placeholders, and the relative luminance and contrast ratio of WCAG 2.2.
+  `scripts/build` writes `REUSE.toml` and compares `dist/` with it.
+
 - Repository scaffold: dev shell, check gate, licences (REUSE), agent instructions.
 - The shared parts of every base, moved from handbook-base (decision 0026 of the project
   handbook): the specifications `spec/releases.md`, `spec/tooling.md`,

@@ -1587,9 +1587,12 @@ class FindingsTest(Case):
             code, result = run_json("build", FIXTURES / "example-co", "--out", self.tmp / "other")
         self.assertEqual((code, result["ok"]), (2, False))
         self.assertIn("rsvg-convert not found", result["findings"][0]["message"])
-        with self.assertRaises(SystemExit) as usage, contextlib.redirect_stderr(io.StringIO()):
-            run("check")
-        self.assertEqual(usage.exception.code, 2)
+        code, out = run("check")  # a usage error is a finding with exit code 2, also with --json
+        self.assertEqual(code, 2)
+        self.assertIn("brand.py check: the following arguments are required: brand_dir", out)
+        code, result = run_json("check")
+        self.assertEqual((code, result["ok"], result["command"]), (2, False, "check"))
+        self.assertIn("required: brand_dir", result["findings"][0]["message"])
 
 
 class InitTest(Case):
@@ -1692,10 +1695,9 @@ class InitTest(Case):
             with self.subTest(missing):
                 options = list(self.CHOICE)
                 del options[options.index(missing): options.index(missing) + 2]
-                with self.assertRaises(SystemExit) as usage, contextlib.redirect_stderr(io.StringIO()) as err:
-                    brand.main(["init", str(self.tmp / "brand"), *options])
-                self.assertEqual(usage.exception.code, 2)
-                self.assertIn(f"the following arguments are required: {missing}", err.getvalue())
+                code, out = run("init", self.tmp / "brand", *options)
+                self.assertEqual(code, 2)
+                self.assertIn(f"the following arguments are required: {missing}", out)
         self.assertFalse((self.tmp / "brand").exists())
 
     def test_init_refuses_invalid_options(self):
@@ -1730,8 +1732,7 @@ class InitTest(Case):
                 manifest = self.assertBuilds(root, root / "dist")
                 self.assertEqual(manifest["assets"][name]["aspect"], aspect)
                 self.assertNotIn("logo-horizontal-color-on-light", manifest["assets"])
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-            run("init", self.tmp / "other", *self.CHOICE, "--layout", "round")
+        self.assertEqual(run("init", self.tmp / "other", *self.CHOICE, "--layout", "round")[0], 2)
 
     def test_init_adds_the_commands_to_an_existing_agents_md(self):
         cases = {

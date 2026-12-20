@@ -1,4 +1,4 @@
-# The reference tool: oc_release.py
+# The reference tools: oc_release.py and oc_tools.py
 
 `tools/oc_release.py` is the reference implementation of the [release contract](../spec/releases.md)
 and of the exit codes of the [tooling contract](../spec/tooling.md). It uses the Python standard
@@ -38,3 +38,29 @@ python3 oc_release.py --help
   everywhere.
 - On Windows, which has no executable bit, `verify` checks only that every file under
   `executable` is a file of the release.
+
+## Shared code of the tools: oc_tools.py
+
+`tools/oc_tools.py` holds the code that two or more tools of the bases (`handbook.py`, `brand.py`,
+`ds.py`) share, so that they read and write findings, `REUSE.toml`, versions and contrast in one way.
+It uses the Python standard library only, imports `oc_release` from its own folder and ships next to
+it in `tools/` of every base release. It has no command line.
+
+| Name | What it does |
+| --- | --- |
+| `Finding(where, message, hint=None, level="error", rule=None)` | One finding: a string `<where>: <message>` with its fields; `as_text()` gives `<level>: <where>: <message>` and an indented `hint:` line, `as_json()` the object of `findings.schema.json` (with `hint` and `rule` only when set), `replace(**changes)` a copy of the same class. A tool may subclass it for fields of its own. |
+| `Findings` | A list of findings with `add(where, message, hint=None, level="error", rule=None)`, `count_of(level)`, `print_text(stream)` and `as_json(levels)`. |
+| `exit_code(findings)`, `print_findings(findings, stream=None)` | 1 when a finding is an error, else 0; the text form of each finding, to stderr by default. |
+| `findings_object(tool, version, command, target, findings)`, `findings_json(…)` | The findings object of `--json`, with `ok` true when no finding is an error; as text indented by two spaces, UTF-8 without escapes and with a closing line ending. |
+| `utf8_output()` | Writes stdout and stderr as UTF-8 on every system. |
+| `UsageError(message, hint=None, where=None)`, `ArgumentParser` | A wrong command line (exit code 2); the parser raises it with the command as `where` instead of exiting, so that a tool reports it as a finding, also with `--json`. |
+| `read_json(path)`, `write_text(path, text)` | Reads UTF-8 JSON; writes UTF-8 text with `\n` line endings and creates the folders above it. |
+| `release_version(base)` | The version of a base: from `manifest.json` when it is a vendored release, else from `VERSION`. |
+| `compare_trees(expected, actual)` | The files that `actual` lacks, has in addition or holds with other bytes than `expected`, each as sorted relative paths. |
+| `toml_string(text, ascii=False)`, `toml_value(value, ascii=False)` | A TOML basic string (JSON's escapes); a boolean, number, array or string. `ascii` also escapes every character outside ASCII. |
+| `reuse_annotation(path, licence, copyright=None, precedence=None, comment=None, ascii=False)`, `reuse_toml(annotations, comment=None)` | One `[[annotations]]` table of `REUSE.toml`, and the file from such tables in order (the last match wins) with a comment above `version = 1`. |
+| `is_version(text)`, `version_tuple(version)`, `version_key(version)` | Whether a text is a version `X.Y.Z[-pre-release]` without leading zeros; its major, minor and patch; a key in the order of Semantic Versioning, a pre-release before its release. |
+| `breaking(previous, version)`, `next_breaking(version)` | Whether a version may break an earlier one (a higher major, or a higher minor below 1.0.0), and the first version that may. |
+| `changelog_section(text, version)` | The text below the heading `## [X.Y.Z]` (brackets optional) of a changelog up to the next second-level heading, or nothing. |
+| `LICENCE_ID`, `own_terms(licence)`, `spdx_url(licence)`, `holds_placeholder(path, marker, at_start=False)` | One SPDX identifier or `LicenseRef-…`; whether a licence is own terms; the link of an official text; whether a file holds the placeholder an `init` wrote. |
+| `relative_luminance(rgb)`, `contrast_ratio(a, b)` | The relative luminance and the contrast ratio of WCAG 2.2, from sRGB components between 0 and 1. |
