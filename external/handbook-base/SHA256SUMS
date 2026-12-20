@@ -1,2 +1,3 @@
 db2c9a30f58195a5c7c21a1d6b92aeb6c8c0babac2ca61ce58233720a2ad4304  tools/oc_release.py
 8ec65137a77c732b191d8454f87281589aa05f4976d72c5dc55203d9c97ad673  schemas/v1/manifest.schema.json
+5bc5c723634c2e7318779fe02d5358323bfe5a42252db586402194c1568ab1c5  schemas/v1/findings.schema.json

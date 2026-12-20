@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/findings.schema.json",
+  "title": "Findings of a tool",
+  "description": "The one JSON object that a command of a tool of Open Conventions prints to stdout with --json (spec/tooling.md). ok is false exactly when a finding is an error.",
+  "type": "object",
+  "required": [
+    "tool",
+    "version",
+    "command",
+    "target",
+    "ok",
+    "findings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "description": "File name of the tool, such as handbook.py, brand.py or ds.py."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$",
+      "description": "Version of the base release the tool belongs to."
+    },
+    "command": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9-]*)?$",
+      "description": "The command that ran, such as check; empty when the command line named none."
+    },
+    "target": {
+      "type": "string",
+      "description": "The folder the command worked on, as given; empty when the command line named none."
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "True when no finding is an error, which is when the exit code is 0."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "findings": {
+        "contains": {
+          "properties": {
+            "level": {
+              "const": "error"
+            }
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "ok": {
+        "const": false
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "ok": {
+        "const": true
+      }
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": [
+        "level",
+        "where",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "enum": [
+            "error",
+            "warning",
+            "note"
+          ],
+          "description": "error: must be fixed, the command fails; warning: should be looked at; note: information."
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file, relative to the target where possible and optionally with :line, or the area the finding is about."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What is wrong or what happened."
+        },
+        "hint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How to fix it, in one sentence that names the file and the field; expected for every error an adopter can fix."
+        }
+      }
+    }
+  }
+}

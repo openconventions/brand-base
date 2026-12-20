@@ -176,11 +176,25 @@ refuses:
 The reference tooling is `tools/brand.py` of this repository, vendored from its release:
 
 ```sh
-python3 tools/brand.py check <brand root>
+python3 tools/brand.py init <brand root> --licence <id> --copyright "<holder line>"
+python3 tools/brand.py check <brand root> --json    # findings as one JSON object
 python3 tools/brand.py build <brand root>           # into dist/, or dist/brand/ when embedded
 python3 tools/brand.py build <brand root> --check   # the release is up to date
 python3 tools/brand.py build <brand root> --out <folder>
 ```
+
+`init` makes no licence choice: `--licence` and `--copyright` are required. It writes the identity
+file, tokens (`--dark` adds a dark context), placeholder SVGs of the required variants and a
+favicon, `VERSION` (`design/VERSION` with `--embedded`), a `RIGHTS.md` stub, the licence text, a
+`REUSE.toml` and a README naming the placeholders; it never overwrites a file and refuses a
+non-empty folder unless `--force` adds the missing files. A text of a
+`LicenseRef-…` licence, or of an SPDX licence that brand-base does not carry, is a placeholder too.
+
+With `--json`, every command prints the findings format of Open Conventions (`level` `error`,
+`warning` or `note`, `where`, `message`, `hint`); exit code 0 means no error, 1 errors, 2 a usage
+error or a tool that could not run. Every error an adopter can fix has a hint. The output follows
+`findings.schema.json` of the handbook base, which the release ships as
+`schemas/handbook-base/v1/findings.schema.json`.
 
 Run from a vendored release, `check` first verifies that release against its manifest and refuses
 to check anything with a changed copy of brand-base.
@@ -188,6 +202,7 @@ to check anything with a changed copy of brand-base.
 The release of brand-base itself (`openconventions/brand-base`) contains `tools/brand.py`,
 `tools/oc_release.py` (the release library of the handbook base), `schemas/`, `profiles/`, the
 licence text `LICENSES/Apache-2.0.txt` and a `REUSE.toml`.
-`schemas/handbook-base/v1/manifest.schema.json` is the handbook base's manifest schema with its
-`$id` unchanged, so a brand manifest validates offline from the release; `build` validates the
+`schemas/handbook-base/v1/manifest.schema.json` and `findings.schema.json` are the handbook base's
+schemas with their `$id` unchanged, so a brand manifest and the `--json` output validate offline
+from the release; `build` validates the
 manifest it writes.

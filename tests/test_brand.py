@@ -50,6 +50,11 @@ sys.path.insert(0, str(ROOT / "tools"))
 import brand  # noqa: E402
 import oc_release  # noqa: E402
 
+# The findings format of Open Conventions, vendored from handbook-base and resolved offline.
+FINDINGS = Draft202012Validator(
+    json.loads((ROOT / "external/handbook-base/schemas/v1/findings.schema.json").read_text()),
+    registry=brand.registry())
+
 
 def png_size(data):
     return struct.unpack(">II", data[16:24])
@@ -59,6 +64,13 @@ def edit_json(path, change):
     data = json.loads(path.read_text(encoding="utf-8"))
     change(data)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def run_json(*argv):
+    code, out = run(*argv, "--json")
+    result = json.loads(out)
+    FINDINGS.validate(result)
+    return code, result
 
 
 def run(*argv):
@@ -79,7 +91,10 @@ class Case(unittest.TestCase):
         return Path(shutil.copytree(FIXTURES / name, self.tmp / name))
 
     def problems(self, root):
-        return brand.check(root)[1]
+        problems = brand.check(root)[1]
+        for problem in problems:  # every error an adopter can fix says how
+            self.assertTrue(getattr(problem, "hint", None), f"no hint: {problem}")
+        return problems
 
     def assertProblem(self, root, text):
         problems = self.problems(root)
@@ -1008,19 +1023,20 @@ class BuildTest(Case):
         out = self.tmp / "notes"
         out.mkdir()
         (out / "keep.txt").write_text("keep\n")
-        with self.assertRaises(SystemExit):
-            run("build", FIXTURES / "example-co", "--out", out)
+        def refused(target, text):
+            code, output = run("build", FIXTURES / "example-co", "--out", target)
+            self.assertEqual(code, 1, output)
+            self.assertIn(text, output)
+
+        refused(out, "is not empty and holds no release")
         self.assertTrue((out / "keep.txt").is_file())
         (out / "manifest.json").write_text('{"name": "example-co/other", "version": "1.0.0", "files": {}}\n')
-        with self.assertRaisesRegex(SystemExit, "holds the release 'example-co/other'"):
-            run("build", FIXTURES / "example-co", "--out", out)
+        refused(out, "holds the release 'example-co/other'")
         self.assertTrue((out / "keep.txt").is_file())
         (self.tmp / "file").write_text("keep\n")
-        with self.assertRaisesRegex(SystemExit, "is not a folder"):
-            run("build", FIXTURES / "example-co", "--out", self.tmp / "file")
+        refused(self.tmp / "file", "is not a folder")
         (self.tmp / "link").symlink_to(out)
-        with self.assertRaisesRegex(SystemExit, "symbolic link"):
-            run("build", FIXTURES / "example-co", "--out", self.tmp / "link")
+        refused(self.tmp / "link", "symbolic link")
         self.assertTrue((out / "keep.txt").is_file())
 
     def test_build_replaces_an_earlier_release_of_the_same_brand(self):
@@ -1095,6 +1111,151 @@ class BuildTest(Case):
         self.assertProblem(root, "manifest.json: (root): 'brand' is a required property")
 
 
+class FindingsTest(Case):
+    def test_check_reports_findings_as_json_with_hints(self):
+        code, result = run_json("check", FIXTURES / "example-co")
+        self.assertEqual((code, result["ok"], result["command"], result["tool"]), (0, True, "check", "brand.py"))
+        self.assertEqual(result["version"], brand.base_version())
+        self.assertEqual(result["findings"], [])
+        root = self.fixture()
+        edit_json(root / "src/tokens.json", lambda d: d["color"]["role"]["light"]["brand-text"]
+                  .update({"$value": "{color.palette.mint}"}))
+        (root / "src/logo/symbol.svg").write_text((root / "src/logo/symbol.svg").read_text()
+                                                  .replace("</svg>", "<script>alert(1)</script></svg>"))
+        code, result = run_json("check", root)
+        self.assertEqual((code, result["ok"]), (1, False))
+        errors = [f for f in result["findings"] if f["level"] == "error"]
+        self.assertTrue(errors and all(f.get("hint") for f in errors), errors)
+        contrast = next(f for f in errors if f["where"] == "contrast")
+        self.assertIn("color.role.light.brand-text", contrast["hint"])
+        self.assertIn("has 1.41:1 and needs at least 4.5:1", contrast["hint"])
+        script = next(f for f in errors if "script" in f["message"])
+        self.assertEqual(script["where"], "src/logo/symbol.svg")
+        self.assertIn("Remove the <script> from src/logo/symbol.svg, or export it again as plain SVG", script["hint"])
+
+    def test_notes_and_text_output(self):
+        root = self.fixture("example-pay")
+        shutil.copytree(FIXTURES / "example-co", self.tmp / "co")
+        self.assertEqual(run("build", self.tmp / "co", "--out", root / "external/brand-example")[0], 0)
+        code, result = run_json("check", root)
+        self.assertEqual(code, 0)
+        self.assertEqual(result["findings"], [{"level": "note", "where": "deviations.symbol",
+                                               "message": "Example Pay shows the symbol of its parent brand Example Co."}])
+        code, out = run("check", root)
+        self.assertIn("note: deviations.symbol: Example Pay shows", out)
+        self.assertTrue(out.endswith(f"check: {root}: ok\n"))
+
+    def test_build_reports_json_and_exit_codes(self):
+        code, result = run_json("build", FIXTURES / "example-co", "--out", self.tmp / "dist")
+        self.assertEqual((code, result["ok"], result["command"]), (0, True, "build"))
+        code, result = run_json("build", FIXTURES / "example-co", "--out", self.tmp / "dist", "--check")
+        self.assertEqual((code, result["findings"]), (0, []))
+        (self.tmp / "dist/tokens/brand.css").write_text("changed\n")
+        code, result = run_json("build", FIXTURES / "example-co", "--out", self.tmp / "dist", "--check")
+        self.assertEqual(code, 1)
+        self.assertEqual(result["findings"][0]["where"], f"{self.tmp / 'dist'}/tokens/brand.css")
+        self.assertIn("brand.py build", result["findings"][0]["hint"])
+        with mock.patch.object(brand.shutil, "which", return_value=None):  # the tool cannot run: 2
+            code, result = run_json("build", FIXTURES / "example-co", "--out", self.tmp / "other")
+        self.assertEqual((code, result["ok"]), (2, False))
+        self.assertIn("rsvg-convert not found", result["findings"][0]["message"])
+        with self.assertRaises(SystemExit) as usage, contextlib.redirect_stderr(io.StringIO()):
+            run("check")
+        self.assertEqual(usage.exception.code, 2)
+
+
+class InitTest(Case):
+    CHOICE = ("--licence", "LicenseRef-Example-Brand", "--copyright", "2026 Example Co")
+
+    def init(self, *options, target=None):
+        target = target or self.tmp / "brand"
+        code, result = run_json("init", target, *self.CHOICE, *options)
+        self.assertEqual(code, 0, result)
+        return target
+
+    def assertBuilds(self, root, out):
+        code, result = run_json("check", root)
+        self.assertEqual((code, result["ok"]), (0, True), result)
+        warnings = [f for f in result["findings"] if f["level"] == "warning"]
+        self.assertTrue(warnings and all("placeholder" in f["message"] and f["hint"] for f in warnings))
+        self.assertFalse([f for f in result["findings"] if f["level"] == "error"])
+        code, result = run_json("build", root)
+        self.assertEqual(code, 0, result)
+        manifest = json.loads((out / "manifest.json").read_text())
+        self.assertEqual(oc_release.verify(out), [])
+        return manifest
+
+    def test_a_new_brand_checks_and_builds_at_once(self):
+        root = self.init("--name", "Example Field", "--slug", "example-field")
+        manifest = self.assertBuilds(root, root / "dist")
+        self.assertEqual(manifest["brand"], {"slug": "example-field", "name": "Example Field", "cssPrefix": "ef"})
+        self.assertEqual(manifest["version"], "0.1.0")
+        self.assertEqual((manifest["licence"], manifest["copyright"]), ("LicenseRef-Example-Brand", "2026 Example Co"))
+        for name in ("logo-horizontal-color-on-light", "logo-horizontal-black-on-light",
+                     "logo-horizontal-white-on-dark", "symbol-color-on-light", "symbol-white-on-dark"):
+            self.assertIn(name, manifest["assets"])
+        self.assertIn("favicon/favicon.ico", manifest["files"])
+        self.assertNotIn("dark", json.loads((root / "dist/tokens/contrast.json").read_text()))
+        for svg in (root / "src").rglob("*.svg"):
+            self.assertIn("<title>Placeholder of brand.py init", svg.read_text())
+        self.assertIn("Placeholder of brand.py init", (root / "README.md").read_text())
+        self.assertIn('precedence = "closest"', (root / "REUSE.toml").read_text())
+        self.assertReuseCompliant(root)
+
+    def test_a_dark_context_and_a_known_licence(self):
+        root = self.init("--dark", "--licence", "Apache-2.0", "--copyright", "2026 Example Co")
+        self.assertBuilds(root, root / "dist")
+        self.assertIn("dark", json.loads((root / "dist/tokens/contrast.json").read_text()))
+        self.assertEqual((root / "LICENSES/Apache-2.0.txt").read_bytes(),
+                         (brand.BASE / "LICENSES/Apache-2.0.txt").read_bytes())
+        other = self.init("--licence", "MIT", target=self.tmp / "other")
+        self.assertIn("https://spdx.org/licenses/MIT.html", (other / "LICENSES/MIT.txt").read_text())
+
+    def test_an_embedded_brand(self):
+        product = self.tmp / "website"
+        product.mkdir()
+        (product / "index.html").write_text("<!doctype html>\n")
+        (product / "RIGHTS.md").write_text("# Rights of the website\n")
+        root = self.init("--embedded", "--slug", "example-web", target=product)
+        self.assertEqual((product / "RIGHTS.md").read_text(), "# Rights of the website\n", "never overwritten")
+        self.assertEqual((product / "design/VERSION").read_text(), "0.1.0\n")
+        self.assertFalse((product / "VERSION").exists())
+        self.assertTrue((product / "design/brand/identity.json").is_file())
+        manifest = self.assertBuilds(root, product / "dist/brand")
+        self.assertIn("logo/svg/example-web-logo-horizontal-color-on-light.svg", manifest["files"])
+
+    def test_init_never_overwrites(self):
+        root = self.init()
+        code, result = run_json("init", root, *self.CHOICE)
+        self.assertEqual(code, 1)
+        self.assertIn("--force", result["findings"][0]["hint"])
+        (root / "src/web/favicon.svg").unlink()
+        (root / "VERSION").write_text("2.0.0\n")
+        code, result = run_json("init", root, *self.CHOICE, "--force")
+        self.assertEqual(code, 0)
+        self.assertTrue((root / "src/web/favicon.svg").is_file())
+        self.assertEqual((root / "VERSION").read_text(), "2.0.0\n")
+        self.assertIn({"level": "note", "where": "VERSION", "message": "exists and was kept"}, result["findings"])
+
+    def test_init_makes_no_licence_choice(self):
+        for missing in ("--licence", "--copyright"):
+            with self.subTest(missing):
+                options = list(self.CHOICE)
+                del options[options.index(missing): options.index(missing) + 2]
+                with self.assertRaises(SystemExit) as usage, contextlib.redirect_stderr(io.StringIO()) as err:
+                    run("init", self.tmp / "brand", *options)
+                self.assertEqual(usage.exception.code, 2)
+                self.assertIn(f"the following arguments are required: {missing}", err.getvalue())
+        self.assertFalse((self.tmp / "brand").exists())
+
+    def test_init_refuses_invalid_options(self):
+        code, result = run_json("init", self.tmp / "brand", "--slug", "Not A Slug", "--licence", "two words",
+                                "--copyright", "2026 Example Co")
+        self.assertEqual(code, 1)
+        self.assertTrue(all(f["hint"] for f in result["findings"]))
+        self.assertFalse((self.tmp / "brand").exists())
+
+
 class BaseReleaseTest(unittest.TestCase):
     def test_the_vendored_pipeline_runs_and_stays_intact(self):
         dist = ROOT / "dist"
@@ -1131,6 +1292,17 @@ class BaseReleaseTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("profiles/web-2026.json: content differs from the manifest", result.stdout)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_the_release_validates_findings_offline(self):
+        dist = ROOT / "dist"
+        shipped = dist / "schemas/handbook-base/v1/findings.schema.json"
+        self.assertEqual(shipped.read_bytes(),
+                         (ROOT / "external/handbook-base/schemas/v1/findings.schema.json").read_bytes())
+        result = subprocess.run([sys.executable, dist / "tools/brand.py", "check", FIXTURES / "example-co", "--json"],
+                                capture_output=True, text=True)
+        schema = json.loads(shipped.read_text())
+        Draft202012Validator(schema, registry=Registry().with_resources([(schema["$id"], Resource.from_contents(schema))])
+                             ).validate(json.loads(result.stdout))
 
     def test_the_release_validates_brand_manifests_offline(self):
         dist = ROOT / "dist"

@@ -2,8 +2,10 @@
 """The brand pipeline of Open Conventions: checks a brand and builds its release.
 
 Usage:
-    brand.py check <brand-dir>
-    brand.py build <brand-dir> [--out <dist>] [--check]
+    brand.py init <brand-dir> --licence L --copyright C [--slug S] [--name N] [--css-prefix P]
+                              [--dark] [--embedded] [--force] [--json]
+    brand.py check <brand-dir> [--json]
+    brand.py build <brand-dir> [--out <dist>] [--check] [--json]
 
 <brand-dir> is the root of a brand. It holds src/identity.json with tokens.json next to it,
 VERSION, RIGHTS.md, LICENSES/<licence>.txt and own platform profiles in profiles/x-<name>.json. A
@@ -13,7 +15,9 @@ the identity file are relative to <brand-dir>. `build` writes to <brand-dir>/dis
 product's dist/brand/ for an embedded brand, unless --out names another folder. `build --check`
 rebuilds into a temporary folder and compares it with <dist> byte for byte.
 
-Needs Python 3.11+, jsonschema and rsvg-convert (librsvg). Exit codes: 0 ok, 1 problems found.
+With --json a command prints its findings as one JSON object (level, where, message, hint).
+Needs Python 3.11+, jsonschema and rsvg-convert (librsvg). Exit codes: 0 no error, 1 errors,
+2 a usage error or the tool could not run.
 """
 
 import argparse
@@ -34,8 +38,24 @@ import xml.parsers.expat
 import zipfile
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
-from referencing import Registry, Resource
+try:
+    from jsonschema import Draft202012Validator, FormatChecker
+    from referencing import Registry, Resource
+except ImportError as missing:  # the tool cannot run: exit code 2, in the findings format with --json
+    message = f"{missing.name} not found; brand.py needs Python 3.11+ with jsonschema"
+    _base = Path(__file__).resolve().parent.parent
+    try:
+        _version = json.loads((_base / "manifest.json").read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError):
+        _version = (_base / "VERSION").read_text(encoding="utf-8").strip()
+    hint = "Install jsonschema (for example from the dev shell or `pip install jsonschema`)."
+    if "--json" in sys.argv:
+        print(json.dumps({"tool": "brand.py", "version": _version, "command": next(iter(sys.argv[1:2]), ""),
+                          "target": next(iter(sys.argv[2:3]), ""), "ok": False,
+                          "findings": [{"level": "error", "where": "brand.py", "message": message, "hint": hint}]}))
+    else:
+        print(f"brand.py: {message}. {hint}", file=sys.stderr)
+    sys.exit(2)
 
 TOOLS = Path(__file__).resolve().parent
 BASE = TOOLS.parent
@@ -122,11 +142,48 @@ ANIMATIONS = {"set", "animate", "animateMotion", "animateTransform"}
 URL_ATTRIBUTES = {"href", "src", "srcset", "srcdoc", "data", "action", "formaction", "base", "ping"}
 
 
+LEVELS = ("error", "warning", "note")
+
+
+class Finding(str):
+    """One finding: as text "where: message", as JSON level, where, message and hint (the findings
+    format of Open Conventions)."""
+
+    def __new__(cls, where, message, hint=None, level="error"):
+        finding = super().__new__(cls, f"{where}: {message}")
+        finding.where, finding.message, finding.hint, finding.level = str(where), message, hint, level
+        return finding
+
+    def json(self):
+        entry = {"level": self.level, "where": self.where, "message": self.message}
+        if self.hint:
+            entry["hint"] = self.hint
+        return entry
+
+
 class Problems(list):
-    def add(self, where, message):
-        """Adds a problem once, however often a shared token or source runs into it."""
-        if f"{where}: {message}" not in self:
-            self.append(f"{where}: {message}")
+    def add(self, where, message, hint=None, level="error"):
+        """Adds a finding once, however often a shared token or source runs into it."""
+        finding = Finding(where, message, hint, level)
+        if finding not in self:
+            self.append(finding)
+
+
+class ToolError(Exception):
+    """The tool could not run (exit code 2), for example without rsvg-convert."""
+
+
+def export_hint(where, what):
+    return f"Remove {what} from {where}, or export it again as plain SVG with text as paths and nothing linked."
+
+
+def contrast_hint(ctx, row):
+    """Which tokens to change for a missed contrast pair, with the ratio it has and needs."""
+    def field(name):
+        return f"color.context.{ctx}.background" if name == "background" else f"color.role.{ctx}.{name}"
+
+    return (f"Change {field(row['foreground'])} or {field(row['background'])} in tokens.json: the pair "
+            f"has {row['ratio']}:1 and needs at least {row['minimum']}:1.")
 
 
 def read_json(path):
@@ -142,7 +199,7 @@ def check_base(problems):
     checks anything; in its own repository there is nothing to verify."""
     if (BASE / oc_release.MANIFEST).is_file():
         for problem in oc_release.verify(BASE):
-            problems.add(f"brand-base {BASE}", problem)
+            problems.add(f"brand-base {BASE}", problem, hint=f"Vendor brand-base into {BASE} again, unchanged from its release; never edit the vendored copy.")
 
 
 def base_version():
@@ -166,7 +223,7 @@ def schema_problems(instance, schema_file, where, problems):
     )
     for error in sorted(validator.iter_errors(instance), key=lambda e: list(e.absolute_path)):
         path = "/".join(map(str, error.absolute_path)) or "(root)"
-        problems.add(where, f"{path}: {error.message}")
+        problems.add(where, f"{path}: {error.message}", hint=f"Correct {path} in {where} so that it follows {schema_file}.")
 
 
 # SVG hygiene ------------------------------------------------------------------------------------
@@ -239,36 +296,36 @@ def check_svg(path, where, problems):
             raise UnicodeError
         text = data.decode("utf-8")
     except UnicodeError:
-        problems.add(where, "is not UTF-8")
+        problems.add(where, "is not UTF-8", hint=f"Save {where} as UTF-8, or export it again as plain SVG.")
         return None
     declared = re.match(r"""\ufeff?<\?xml[^>]*?\sencoding\s*=\s*["']([^"']*)""", text)
     if declared and declared[1].lower() not in ("utf-8", "utf8"):
-        problems.add(where, f"declares the encoding {declared[1]}; only UTF-8 is allowed")
+        problems.add(where, f"declares the encoding {declared[1]}; only UTF-8 is allowed", hint=f"Save {where} as UTF-8 and drop the encoding {declared[1]!r} from its XML declaration.")
         return None
     for marker in ("<!DOCTYPE", "<!ENTITY"):
         if marker.lower() in text.lower():
-            problems.add(where, f"contains {marker}")
+            problems.add(where, f"contains {marker}", hint=export_hint(where, marker))
             return None
     for target in re.findall(r"<\?([^\s?>]*)", text):
         if target.lower() != "xml":
-            problems.add(where, f"contains the processing instruction <?{target}")
+            problems.add(where, f"contains the processing instruction <?{target}", hint=export_hint(where, f"the processing instruction <?{target}"))
             return None
     # An HTML parser ends <!--> early and reads <![CDATA[ as a comment up to the first > outside
     # SVG, so markup in either would run once the SVG is inlined.
     if any(re.search("[<>]", body) for body in re.findall(r"<!--(.*?)-->", text, re.S)):
-        problems.add(where, "has a comment with < or >")
+        problems.add(where, "has a comment with < or >", hint=export_hint(where, "the comment, or the < and > in it"))
     if any(re.search("[<>]", body) for body in re.findall(r"<!\[CDATA\[(.*?)\]\]>", text, re.S)):
-        problems.add(where, "has a CDATA section with < or >")
+        problems.add(where, "has a CDATA section with < or >", hint=export_hint(where, "the CDATA section, or the < and > in it"))
     for namespace in re.findall(r"""\sxmlns\s*=\s*["']([^"']*)""", text):
         if namespace != SVG_NS:
-            problems.add(where, f"declares the default namespace {namespace!r}; use a prefix outside SVG")
+            problems.add(where, f"declares the default namespace {namespace!r}; use a prefix outside SVG", hint=f"Bind {namespace!r} to a prefix in {where}, or export it again as plain SVG.")
     try:
         svg = ET.fromstring(data)
     except ET.ParseError as error:
-        problems.add(where, f"is not well-formed XML: {error}")
+        problems.add(where, f"is not well-formed XML: {error}", hint=f"Repair {where} so that it parses as XML, or export it again as plain SVG.")
         return None
     if svg.tag != f"{SVG}svg":
-        problems.add(where, "the root element is not an SVG <svg>")
+        problems.add(where, "the root element is not an SVG <svg>", hint=f"Make {where} an SVG file whose root element is <svg> in the SVG namespace.")
         return None
     level, depth = [(svg, 1)], 1
     while level:
@@ -276,53 +333,53 @@ def check_svg(path, where, problems):
         depth = max(depth, d)
         level += [(child, d + 1) for child in element]
     if depth > MAX_DEPTH:
-        problems.add(where, f"nests elements {depth} deep; at most {MAX_DEPTH} levels are allowed")
+        problems.add(where, f"nests elements {depth} deep; at most {MAX_DEPTH} levels are allowed", hint=f"Flatten the groups of {where} to at most {MAX_DEPTH} levels, or export it again as plain SVG.")
         return None
     # An HTML parser knows no prefixes: <s:svg> would be no SVG there, and its content HTML.
     for prefixed in sorted(prefixed_svg_elements(data)):
-        problems.add(where, f"writes <{prefixed}> with a prefix; SVG elements are unprefixed")
+        problems.add(where, f"writes <{prefixed}> with a prefix; SVG elements are unprefixed", hint=f"Write the SVG elements of {where} without a prefix, or export it again as plain SVG.")
     if svg.get("role") != "img":
-        problems.add(where, 'has no role="img" on <svg>')
+        problems.add(where, 'has no role="img" on <svg>', hint=f'Add role="img" to the <svg> element of {where}.')
     title = svg.find(f"{SVG}title")
     if title is None or not (title.text or "").strip():
-        problems.add(where, "has no <title>")
+        problems.add(where, "has no <title>", hint=f"Add a <title> naming what the image shows as the first child of <svg> in {where}.")
     for element in svg.iter():
         namespace, _, tag = element.tag.lstrip("{").rpartition("}")
         if tag.lower() == "script":
-            problems.add(where, "contains a <script>")
+            problems.add(where, "contains a <script>", hint=export_hint(where, "the <script>"))
         elif tag.lower() == "foreignobject":
-            problems.add(where, "contains a <foreignObject>")
+            problems.add(where, "contains a <foreignObject>", hint=export_hint(where, "the <foreignObject>"))
         elif tag.lower() in ("text", "tspan", "textpath"):
             problems.add(where, f"contains <{tag}>; convert text to paths, the font that renders it "
-                         "differs from host to host")
+                         "differs from host to host", hint=f"Convert the text of {where} to paths (outlines) in the editor and export it again.")
         elif namespace == SVG_NS and tag not in SVG_ELEMENTS:
-            problems.add(where, f"contains <{tag}>, which is not an SVG element a logo may use")
+            problems.add(where, f"contains <{tag}>, which is not an SVG element a logo may use", hint=export_hint(where, f"<{tag}>"))
         elif namespace in (XHTML_NS, MATHML_NS):
-            problems.add(where, f"contains <{element.tag}>; HTML and MathML are not allowed in a logo")
+            problems.add(where, f"contains <{element.tag}>; HTML and MathML are not allowed in a logo", hint=export_hint(where, f"<{element.tag}>"))
         if namespace == SVG_NS and tag in TEXT_ONLY and len(element):
-            problems.add(where, f"<{tag}> holds an element; it may hold only text")
+            problems.add(where, f"<{tag}> holds an element; it may hold only text", hint=f"Leave only text in the <{tag}> of {where}.")
         css = [("".join(element.itertext()), None)] if tag == "style" else []
         for qualified, value in element.attrib.items():
             name = qualified.rpartition("}")[2].lower()
             if name.startswith("on"):
-                problems.add(where, f"has the event attribute {name} on <{tag}>")
+                problems.add(where, f"has the event attribute {name} on <{tag}>", hint=export_hint(where, f"the attribute {name}"))
             if tag == "image" and name == "href" and value.strip().startswith("#"):
-                problems.add(where, "<image> takes only an embedded data: image; use <use> for #id")
+                problems.add(where, "<image> takes only an embedded data: image; use <use> for #id", hint=f"Embed the image of {where} as a data: PNG or JPEG, or repeat an element with <use>.")
             if name in URL_ATTRIBUTES and not local(value.strip()):
                 prefix = PREFIXES.get(qualified.lstrip("{").rpartition("}")[0], "")
-                problems.add(where, f"references {value!r} in {prefix}{name}")
+                problems.add(where, f"references {value!r} in {prefix}{name}", hint=f"Embed what {where} references in {prefix}{name} as data, or remove the reference.")
             if name == "attributename" and tag in ANIMATIONS:
                 target = value.rpartition(":")[2].strip().lower()
                 if target in URL_ATTRIBUTES or target.startswith("on"):
-                    problems.add(where, f"<{tag}> animates {value}")
+                    problems.add(where, f"<{tag}> animates {value}", hint=export_hint(where, f"the animation of {value}"))
             if not qualified.startswith("{") and not name.startswith(("aria-", "data-")):
                 declarations = name in ("style", "to", "from", "by", "values")
                 css.append((value, None if declarations else name))
         for problem in (p for value, prop in css for p in css_problems(value, prop)):
-            problems.add(where, problem)
+            problems.add(where, problem, hint=f"Remove the CSS of {where} that loads a resource or uses an escape; keep url(#id) only in fill, stroke, clip-path, mask, filter and marker.")
     aspect = svg_aspect(svg)
     if aspect is None:
-        problems.add(where, "has no usable viewBox or width and height")
+        problems.add(where, "has no usable viewBox or width and height", hint=f'Give the <svg> of {where} a viewBox such as viewBox="0 0 256 64".')
     rights_problem(sanitise_svg(data), "logo.svg", where, problems)  # a notice survives the serialisation
     return aspect
 
@@ -438,7 +495,7 @@ def rights_marker(data, rel):
 def rights_problem(data, rel, where, problems):
     if marker := rights_marker(data, rel):
         problems.add(where, f"carries {marker!r}, which REUSE would read as the file's own rights; "
-                     "the release states them from identity.json")
+                     "the release states them from identity.json", hint=f"Remove {marker!r} from {where}; state licence and copyright in identity.json instead.")
 
 
 def escape(text, attribute=False):
@@ -509,40 +566,40 @@ def colour(tokens, dotted, problems, seen=()):
     where = "tokens.json"
     node, kind = lookup(tokens, dotted)
     if not isinstance(node, dict) or "$value" not in node:
-        problems.add(where, f"{dotted} is not a token")
+        problems.add(where, f"{dotted} is not a token", hint=f"Add the token {dotted} to tokens.json, or correct the reference to it.")
         return None
     value = node["$value"]
     if isinstance(value, str):
         match = REF.match(value)
         if not match:
-            problems.add(where, f"{dotted}: {value!r} is neither a colour nor a {{reference}}")
+            problems.add(where, f"{dotted}: {value!r} is neither a colour nor a {{reference}}", hint=f"Give {dotted} in tokens.json an sRGB colour object or a reference such as {{color.palette.<name>}}.")
             return None
         if match[1] in seen + (dotted,):
-            problems.add(where, f"{dotted}: circular reference")
+            problems.add(where, f"{dotted}: circular reference", hint=f"Give one of the tokens that refer to each other at {dotted} in tokens.json a colour value.")
             return None
         return colour(tokens, match[1], problems, seen + (dotted,))
     if kind != "color":
-        problems.add(where, f"{dotted} is not of $type color")
+        problems.add(where, f"{dotted} is not of $type color", hint=f"Set $type color on {dotted} or on its group in tokens.json.")
         return None
     if not isinstance(value, dict) or value.get("colorSpace") != "srgb":
-        problems.add(where, f"{dotted} is not an sRGB colour object")
+        problems.add(where, f"{dotted} is not an sRGB colour object", hint=f"Give {dotted} in tokens.json a $value with colorSpace srgb and components.")
         return None
     components = value.get("components")
     rgb = [0 if c == "none" else c for c in components] if isinstance(components, list) else []
     if len(rgb) != 3 or not all(isinstance(c, (int, float)) and 0 <= c <= 1 for c in rgb):
-        problems.add(where, f"{dotted}: components must be three numbers from 0 to 1")
+        problems.add(where, f"{dotted}: components must be three numbers from 0 to 1", hint=f"Write the components of {dotted} in tokens.json as three numbers from 0 to 1.")
         return None
     alpha = value.get("alpha", 1)
     if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not 0 <= alpha <= 1:
-        problems.add(where, f"{dotted}: alpha must be a number from 0 to 1")
+        problems.add(where, f"{dotted}: alpha must be a number from 0 to 1", hint=f"Write the alpha of {dotted} in tokens.json as a number from 0 to 1, or leave it out.")
         return None
     computed = "#" + "".join(f"{round(c * 255):02x}" for c in rgb)
     given = value.get("hex", computed)
     if not isinstance(given, str) or not HEX.match(given):
-        problems.add(where, f"{dotted}: hex must be #rrggbb")
+        problems.add(where, f"{dotted}: hex must be #rrggbb", hint=f"Write the hex of {dotted} in tokens.json as #rrggbb, or leave it out.")
         return None
     if any(abs(int(given[i : i + 2], 16) - int(computed[i : i + 2], 16)) > 1 for i in (1, 3, 5)):
-        problems.add(where, f"{dotted}: hex {given} does not match the components ({computed})")
+        problems.add(where, f"{dotted}: hex {given} does not match the components ({computed})", hint=f"Set the hex of {dotted} in tokens.json to {computed}, or correct its components.")
     hex_value = given.lower() + (f"{round(alpha * 255):02x}" if alpha < 1 else "")
     # Contrast is computed from the value brand.css and the web app manifest ship, not the components.
     return (*(int(given[i : i + 2], 16) / 255 for i in (1, 3, 5)), alpha, hex_value)
@@ -574,37 +631,37 @@ def check_tokens(tokens, problems):
     palette = {}
     for name in sorted(k for k in palette_group if not k.startswith("$")):
         if not NAME.match(name):
-            problems.add(where, f"color.palette.{name}: names are lower-case ASCII with hyphens")
+            problems.add(where, f"color.palette.{name}: names are lower-case ASCII with hyphens", hint=f"Rename color.palette.{name} in tokens.json to lower-case ASCII with hyphens.")
         palette[name] = colour(tokens, f"color.palette.{name}", problems)
         medium = mapping(mapping(palette_group[name]).get("$extensions")).get(MEDIUM)
         for key in sorted(k for k in set(mapping(medium)) - MEDIUM_KEYS if not OWN.match(k)):
-            problems.add(where, f"color.palette.{name}: unknown medium {key!r}; own media start with x-")
+            problems.add(where, f"color.palette.{name}: unknown medium {key!r}; own media start with x-", hint=f"Use a known medium in color.palette.{name} of tokens.json, or name an own one x-<name>.")
     if not palette:
-        problems.add(where, "color.palette is missing or empty")
+        problems.add(where, "color.palette is missing or empty", hint="Add the named colours of the brand under color.palette in tokens.json.")
     groups = {g: mapping(color.get(g)) for g in ("context", "role")}
     names = {k for group in groups.values() for k in group if not k.startswith("$")}
     if "light" not in names:
-        problems.add(where, "the light context is missing")
+        problems.add(where, "the light context is missing", hint="Add color.context.light.background and the five roles under color.role.light to tokens.json.")
     for name in sorted(names - set(CONTEXTS)):
-        problems.add(where, f"unknown context {name!r}; contexts are light and dark")
+        problems.add(where, f"unknown context {name!r}; contexts are light and dark", hint=f"Remove the context {name!r} from tokens.json; only light and dark exist.")
     contexts = {}
     for ctx in (c for c in CONTEXTS if c in names):
         background = mapping(mapping(groups["context"].get(ctx)).get("background"))
         match = REF.match(str(background.get("$value", "")))
         if not match or not match[1].startswith("color.palette.") or match[1][14:] not in palette:
-            problems.add(where, f"color.context.{ctx}.background must reference a colour of color.palette")
+            problems.add(where, f"color.context.{ctx}.background must reference a colour of color.palette", hint=f"Set color.context.{ctx}.background in tokens.json to a reference such as {{color.palette.paper}}.")
         values = {"background": colour(tokens, f"color.context.{ctx}.background", problems)}
         roles = mapping(groups["role"].get(ctx))
         for role in sorted(k for k in roles if not k.startswith("$") and k not in ROLES):
-            problems.add(where, f"color.role.{ctx}.{role} is not a brand role")
+            problems.add(where, f"color.role.{ctx}.{role} is not a brand role", hint=f"Remove color.role.{ctx}.{role} from tokens.json; other roles belong in the design system.")
         for role in ROLES:
             if role not in roles:
-                problems.add(where, f"color.role.{ctx}.{role} is missing")
+                problems.add(where, f"color.role.{ctx}.{role} is missing", hint=f"Add color.role.{ctx}.{role} to tokens.json, for example as a reference to a palette colour.")
             else:
                 values[role] = colour(tokens, f"color.role.{ctx}.{role}", problems)
         for name, value in values.items():
             if value and value[3] < 1:
-                problems.add(where, f"{ctx} {name} is translucent; contrast needs opaque colours")
+                problems.add(where, f"{ctx} {name} is translucent; contrast needs opaque colours", hint=f"Make the {ctx} {name} colour in tokens.json opaque (alpha 1).")
                 values[name] = None
         contexts[ctx] = values
     return palette, contexts
@@ -673,10 +730,10 @@ def check_parent(brand, problems):
     where = f"parent {parent['source']}"
     folder = brand["root"] / parent["source"]
     if not (folder / oc_release.MANIFEST).is_file():
-        problems.add(where, "no vendored release (manifest.json is missing)")
+        problems.add(where, "no vendored release (manifest.json is missing)", hint=f"Vendor the release of the parent brand into {parent['source']}, or correct parent.source in identity.json.")
         return
     for problem in oc_release.verify(folder):
-        problems.add(where, problem)
+        problems.add(where, problem, hint=f"Vendor the parent release into {parent['source']} again, unchanged.")
     try:
         manifest = read_json(folder / oc_release.MANIFEST)
     except ValueError:
@@ -688,12 +745,12 @@ def check_parent(brand, problems):
     info = manifest["brand"]
     if manifest.get("version") != parent["version"]:
         problems.add(where, f"is version {manifest.get('version')}, "
-                     f"the identity file pins {parent['version']}")
+                     f"the identity file pins {parent['version']}", hint=f"Vendor version {parent['version']} of the parent into {parent['source']}, or set parent.version in identity.json to {manifest.get('version')}.")
     if info.get("slug") != parent["brand"]:
-        problems.add(where, f"is the brand {info.get('slug')!r}, not {parent['brand']!r}")
+        problems.add(where, f"is the brand {info.get('slug')!r}, not {parent['brand']!r}", hint=f"Vendor the release of {parent['brand']!r} into {parent['source']}, or correct parent.brand in identity.json.")
     identity = brand["identity"]
     if info.get("slug") == identity["slug"] or info.get("cssPrefix") == identity["cssPrefix"]:
-        problems.add(where, "a child brand keeps its own slug and cssPrefix")
+        problems.add(where, "a child brand keeps its own slug and cssPrefix", hint="Give the child brand a slug and a cssPrefix of its own in identity.json.")
     brand["parent"] = {"dir": folder, "relation": parent["relation"], "manifest": manifest}
 
 
@@ -710,22 +767,22 @@ def check_fonts(brand, problems):
         where = f"fonts[{i}] {font['family']} {font['style']}"
         path = base / font["file"]
         if not path.is_file():
-            problems.add(where, f"{font['file']} is missing")
+            problems.add(where, f"{font['file']} is missing", hint=f"Add {font['file']} next to the identity file, or remove fonts[{i}] from identity.json.")
         elif sha256(path) != font["sha256"]:
-            problems.add(where, f"the SHA-256 of {font['file']} does not match")
+            problems.add(where, f"the SHA-256 of {font['file']} does not match", hint=f"Set fonts[{i}].sha256 in identity.json to the SHA-256 of {font['file']} (sha256sum).")
         if not (base / "fonts" / f"{font['licence']}.txt").is_file():
-            problems.add(where, f"the licence text fonts/{font['licence']}.txt is missing")
+            problems.add(where, f"the licence text fonts/{font['licence']}.txt is missing", hint=f"Add the licence text of {font['licence']} as fonts/{font['licence']}.txt next to the identity file.")
         else:
             licence = f"fonts/{font['licence']}.txt"
             rights_problem((base / licence).read_bytes(), licence, licence, problems)
         if not font.get("copyright"):  # a parent release built before fonts had one
-            problems.add(where, "has no copyright, which a shipped font's REUSE.toml entry needs")
+            problems.add(where, "has no copyright, which a shipped font's REUSE.toml entry needs", hint=f"Add fonts[{i}].copyright to identity.json, or vendor a parent release built with this brand-base.")
     if own and (base / "fonts").is_dir():
         listed = {font.get("file") for font in brand["fonts"]}
         for path in sorted((base / "fonts").rglob("*")):
             rel = path.relative_to(base).as_posix()
             if path.suffix in (".woff2", ".ttf") and rel not in listed:
-                problems.add("fonts", f"{rel} is not listed in the identity file")
+                problems.add("fonts", f"{rel} is not listed in the identity file", hint=f"List {rel} under fonts in identity.json, or remove the file.")
 
 
 def load_profile(path, where, problems):
@@ -733,14 +790,14 @@ def load_profile(path, where, problems):
     try:
         profile = read_json(path)
     except ValueError as error:
-        problems.add(where, f"does not parse: {error}")
+        problems.add(where, f"does not parse: {error}", hint=f"Repair the JSON of {where}.")
         return None
     before = len(problems)
     schema_problems(profile, "profile.schema.json", where, problems)
     if len(problems) > before:
         return None
     if profile["name"] != path.stem:
-        problems.add(where, f"is named {profile['name']!r}; a profile is named like its file")
+        problems.add(where, f"is named {profile['name']!r}; a profile is named like its file", hint=f"Set name in {where} to {path.stem!r}, or rename the file.")
         return None
     return profile
 
@@ -755,7 +812,7 @@ def own_profiles(brand, problems):
         where = path.relative_to(brand["root"]).as_posix()
         if not OWN.match(path.stem):
             problems.add(where, "own platform profiles are named x-<name>; the names of brand-base "
-                         "profiles stay theirs")
+                         "profiles stay theirs", hint=f"Rename {where} to profiles/x-<name>.json and set its name to match.")
             continue
         found[path.stem] = load_profile(path, where, problems)
     return found
@@ -772,11 +829,11 @@ def check_web(brand, problems):
         if name.startswith("x-"):
             profile = own.get(name)  # None if broken, and then reported already
             if name not in own:
-                problems.add("web.profile", f"no own platform profile {name!r} in the brand's profiles/")
+                problems.add("web.profile", f"no own platform profile {name!r} in the brand's profiles/", hint=f"Add profiles/{name}.json to the brand, or remove {name!r} from web.profile in identity.json.")
         elif (PROFILES / f"{name}.json").is_file():
             profile = load_profile(PROFILES / f"{name}.json", f"profiles/{name}.json", problems)
         else:
-            problems.add("web.profile", f"unknown platform profile {name!r}; own profiles start with x-")
+            problems.add("web.profile", f"unknown platform profile {name!r}; own profiles start with x-", hint=f"Name a profile of brand-base such as web-2026, or an own x-<name>, in web.profile of identity.json.")
             profile = None
         if profile:
             profiles.append(profile)
@@ -788,7 +845,7 @@ def check_web(brand, problems):
             key = next((k for k in output["source"] if k in sources), None)
             if key is None:
                 if output.get("required"):
-                    problems.add("web", f"{output['path']} needs one of {', '.join(output['source'])}")
+                    problems.add("web", f"{output['path']} needs one of {', '.join(output['source'])}", hint=f"Declare one of {', '.join(output['source'])} under web in identity.json.")
                 continue
             path = output["path"].replace("{slug}", brand["identity"]["slug"])
             written.setdefault(path, []).append(profile["name"])
@@ -797,27 +854,27 @@ def check_web(brand, problems):
             aspect = brand["aspects"].get(sources[key])
             target = output["width"] / output["height"] if "width" in output else 1
             if aspect and abs(aspect / target - 1) > 0.01:
-                problems.add(f"web.{key}", f"aspect {aspect:.3f} does not fit {output['path']} ({target:.3f})")
+                problems.add(f"web.{key}", f"aspect {aspect:.3f} does not fit {output['path']} ({target:.3f})", hint=f"Give the source of web.{key} in identity.json the aspect ratio {target:.3f} (width divided by height).")
     reserved = RESERVED_DIRS | {c["kind"] for c in brand["identity"].get("collections", [])}
     for path, names in written.items():
         if path.lower() in RESERVED_FILES or path.split("/")[0].lower() in reserved:
-            problems.add(f"profile {names[0]}", f"{path} is a file the build writes itself")
+            problems.add(f"profile {names[0]}", f"{path} is a file the build writes itself", hint=f"Move {path} in profile {names[0]} to a folder the build does not write itself, such as social/.")
         elif len(names) > 1:
-            problems.add(f"profile {names[-1]}", f"{path} is written by {' and '.join(names)}")
+            problems.add(f"profile {names[-1]}", f"{path} is written by {' and '.join(names)}", hint=f"Keep {path} in only one of the profiles {' and '.join(names)}.")
         # The schema keeps paths normalised, so a file below another one shares its prefix.
         for other in sorted(o for o in written if o.startswith(path + "/")):
             problems.add(f"profile {written[other][0]}", f"{other} lies below the file {path} "
-                         f"of profile {names[0]}")
+                         f"of profile {names[0]}", hint=f"Rename {other} or {path} in the profiles so that no file lies below another.")
     for usage, names in filled.items():
         if len(names) > 1:
-            problems.add(f"profile {names[-1]}", f"usage {usage} is filled by {' and '.join(names)}")
+            problems.add(f"profile {names[-1]}", f"usage {usage} is filled by {' and '.join(names)}", hint=f"Fill usage {usage} in only one of the profiles {' and '.join(names)}.")
     brand["profiles"] = profiles
 
 
 def check_rights(brand, entry, where, problems):
     """An own licence of an asset or a collection needs its text in the brand's LICENSES/."""
     if "licence" in entry and not (brand["root"] / "LICENSES" / f"{entry['licence']}.txt").is_file():
-        problems.add(where, f"the licence text LICENSES/{entry['licence']}.txt is missing")
+        problems.add(where, f"the licence text LICENSES/{entry['licence']}.txt is missing", hint=f"Add the licence text as LICENSES/{entry['licence']}.txt at the brand root.")
 
 
 def check_collections(brand, problems):
@@ -828,12 +885,12 @@ def check_collections(brand, problems):
     for i, collection in enumerate(brand["identity"].get("collections", [])):
         kind, where = collection["kind"], f"collections[{i}] {collection['kind']}"
         if kind in kinds:
-            problems.add(where, "a kind has one collection; use subfolders inside it")
+            problems.add(where, "a kind has one collection; use subfolders inside it", hint=f"Merge the collections of kind {kind} in identity.json into one and use subfolders.")
         kinds.add(kind)
         check_rights(brand, collection, where, problems)
         folder = (root / collection["source"]).resolve()
         if not folder.is_relative_to(root) or not folder.is_dir():
-            problems.add(where, f"{collection['source']} is missing or outside the brand")
+            problems.add(where, f"{collection['source']} is missing or outside the brand", hint=f"Create {collection['source']} inside the brand, or correct collections[{i}].source in identity.json.")
             continue
         files = []
         for path in sorted(folder.rglob("*")):
@@ -842,25 +899,32 @@ def check_collections(brand, problems):
                 continue
             label = f"{collection['source']}/{rel}"
             if not path.resolve().is_relative_to(root) or not path.is_file():
-                problems.add(label, "is not a file inside the brand")
+                problems.add(label, "is not a file inside the brand", hint=f"Replace {label} with a regular file inside the brand.")
                 continue
             if not all(COLLECTION_NAME.match(part) for part in rel.split("/")):
-                problems.add(label, "names are lower-case ASCII with hyphens, like every file of a release")
+                problems.add(label, "names are lower-case ASCII with hyphens, like every file of a release", hint=f"Rename {label} to lower-case ASCII with hyphens, for example arrow-right.svg.")
                 continue
             ext = rel.rpartition(".")[2] if "." in rel.rpartition("/")[2] else ""
             if ext not in collection["types"]:
-                problems.add(label, f"is not of a type of the collection ({', '.join(collection['types'])})")
+                problems.add(label, f"is not of a type of the collection ({', '.join(collection['types'])})", hint=f"Remove {label}, or add its type to collections[{i}].types in identity.json.")
                 continue
             if ext == "svg":
                 check_svg(path, label, problems)
             elif problem := content_problem(path.read_bytes(), ext):
-                problems.add(label, problem)
+                problems.add(label, problem, hint=f"Export {label} again as a plain {ext} file without macros, scripts, actions, attachments or external links.")
             else:
                 rights_problem(path.read_bytes(), f"{kind}/{rel}", label, problems)
             files.append(rel)
         if not files and not any(p.startswith(f"{collection['source']}/") for p in problems):
-            problems.add(where, f"{collection['source']} holds no file")
+            problems.add(where, f"{collection['source']} holds no file", hint=f"Add files to {collection['source']}, or remove collections[{i}] from identity.json.")
         brand["collections"].append((collection, files))
+
+
+def warn_placeholder(brand, path, rel):
+    """A file that brand.py init wrote and nobody replaced yet is a warning, not an error."""
+    if path.is_file() and PLACEHOLDER.encode() in path.read_bytes():
+        brand["notes"].append(Finding(rel, "is a placeholder of brand.py init", level="warning",
+                                      hint=f"Replace {rel} with the brand's own content (see the README of init)."))
 
 
 def check_variants(brand, problems):
@@ -877,14 +941,14 @@ def check_variants(brand, problems):
             key = next((k for k in (f"{kind}-{treatment}", kind) if k in deviations), None)
             if key is None:
                 problems.add("assets", f"no {kind} in the treatment {treatment}; add it, or state the "
-                             f"reason in deviations.{kind}-{treatment}")
+                             f"reason in deviations.{kind}-{treatment}", hint=f"Add an asset of kind {kind} in the treatment {treatment} to identity.json, or state the reason under deviations.{kind}-{treatment}.")
             else:
                 used.add(key)
     for key in sorted(deviations):
         if key in used:
-            brand["notes"].append(f"deviations.{key}: {deviations[key]}")
+            brand["notes"].append(Finding(f"deviations.{key}", deviations[key], level="note"))
         else:
-            problems.add(f"deviations.{key}", "the brand has this variant; remove the deviation")
+            problems.add(f"deviations.{key}", "the brand has this variant; remove the deviation", hint=f"Remove deviations.{key} from identity.json.")
 
 
 def check(root):
@@ -897,12 +961,12 @@ def check(root):
         return brand, problems
     found = next((root / f for f in IDENTITY_FILES if (root / f).is_file()), None)
     if found is None:
-        problems.add(root, f"no identity file ({' or '.join(IDENTITY_FILES)})")
+        problems.add(root, f"no identity file ({' or '.join(IDENTITY_FILES)})", hint=f"Create {IDENTITY_FILES[0]} (brand.py init {root} writes a skeleton), or {IDENTITY_FILES[1]} for an embedded brand.")
         return brand, problems
     try:
         identity = read_json(found)
     except json.JSONDecodeError as error:
-        problems.add(found.relative_to(root), f"does not parse: {error}")
+        problems.add(found.relative_to(root), f"does not parse: {error}", hint=f"Repair the JSON of {found.relative_to(root)}.")
         return brand, problems
     schema_problems(identity, "identity.schema.json", "identity.json", problems)
     if problems:
@@ -915,15 +979,15 @@ def check(root):
     version = root / ("design/VERSION" if embedded else "VERSION")
     brand["version"] = version.read_text(encoding="utf-8").strip() if version.is_file() else ""
     if not SEMVER.match(brand["version"]):
-        problems.add(version.relative_to(root).as_posix(), "missing or not a semantic version")
+        problems.add(version.relative_to(root).as_posix(), "missing or not a semantic version", hint=f"Write a semantic version such as 0.1.0 into {version.relative_to(root).as_posix()}.")
     if not (root / "RIGHTS.md").is_file():
-        problems.add("RIGHTS.md", "is missing")
+        problems.add("RIGHTS.md", "is missing", hint="Add RIGHTS.md at the brand root: who holds the rights, what consumers may do and whom to ask.")
     else:
         rights_problem((root / "RIGHTS.md").read_bytes(), "RIGHTS.md", "RIGHTS.md", problems)
     # Its strings end up in the manifest, the CSS and the web app manifest.
     rights_problem(json.dumps(identity, ensure_ascii=False).encode(), "manifest.json", "identity.json", problems)
     if not (root / "LICENSES" / f"{identity['licence']}.txt").is_file():
-        problems.add("licence", f"the licence text LICENSES/{identity['licence']}.txt is missing")
+        problems.add("licence", f"the licence text LICENSES/{identity['licence']}.txt is missing", hint=f"Add the text of {identity['licence']} as LICENSES/{identity['licence']}.txt at the brand root.")
 
     check_parent(brand, problems)
     parent = brand.get("parent")
@@ -931,17 +995,17 @@ def check(root):
     try:
         tokens = read_json(tokens_path) if tokens_path.is_file() else None
     except json.JSONDecodeError as error:
-        problems.add("tokens.json", f"does not parse: {error}")
+        problems.add("tokens.json", f"does not parse: {error}", hint="Repair the JSON of tokens.json.")
         return brand, problems
     brand["tokens_merged"] = bool(parent and parent["relation"] == "sub")
     if brand["tokens_merged"]:
         try:
             tokens = merge(read_json(parent["dir"] / "tokens" / "tokens.json"), tokens or {})
         except (OSError, ValueError) as error:
-            problems.add(f"parent {identity['parent']['source']}", f"tokens/tokens.json: {error}")
+            problems.add(f"parent {identity['parent']['source']}", f"tokens/tokens.json: {error}", hint=f"Vendor the parent release into {identity['parent']['source']} again, unchanged.")
             return brand, problems
     if tokens is None:
-        problems.add("tokens.json", f"is missing next to {found.relative_to(root)}")
+        problems.add("tokens.json", f"is missing next to {found.relative_to(root)}", hint=f"Add tokens.json next to {found.relative_to(root)} with the palette and the five roles.")
         tokens = {}
     brand["tokens"], brand["tokens_path"] = tokens, tokens_path
     rights_problem(json.dumps(tokens, ensure_ascii=False).encode(), "tokens/tokens.json", "tokens.json", problems)
@@ -950,7 +1014,7 @@ def check(root):
         for row in rows:
             if not row["pass"]:
                 problems.add("contrast", f"{ctx}: {row['foreground']} on {row['background']} is "
-                             f"{row['ratio']}:1, needs {row['minimum']}:1")
+                             f"{row['ratio']}:1, needs {row['minimum']}:1", hint=contrast_hint(ctx, row))
 
     names = {}
     for i, asset in enumerate(identity["assets"]):
@@ -958,17 +1022,17 @@ def check(root):
         for part in NAME_PARTS:
             value = asset.get(part)
             if value and value.startswith("x-") and value not in identity.get("vocabulary", {}).get(part, []):
-                problems.add(where, f"{part} {value!r} is not declared in vocabulary.{part}")
+                problems.add(where, f"{part} {value!r} is not declared in vocabulary.{part}", hint=f"Add {value!r} to vocabulary.{part} in identity.json, or use a registered value.")
         surface = asset["surface"]
         if surface.startswith("brand-") and surface[6:] not in brand["palette"]:
-            problems.add(where, f"surface {surface!r} names no colour of color.palette")
+            problems.add(where, f"surface {surface!r} names no colour of color.palette", hint=f"Add the colour {surface[6:]!r} to color.palette in tokens.json, or change the surface of the asset.")
         name = asset_name(asset)
         if name in names:
             problems.add(where, f"gives the same file name as assets[{names[name]}]: "
-                         f"{identity['slug']}-{name}")
+                         f"{identity['slug']}-{name}", hint="Give one of the two assets in identity.json another layout, addition, treatment or surface.")
         names.setdefault(name, i)
     if not any(a["surface"] == "light" for a in identity["assets"]):
-        problems.add("assets", "no asset on the surface light (usage.onLight)")
+        problems.add("assets", "no asset on the surface light (usage.onLight)", hint="Add an asset on the surface light to identity.json, usually the primary logo in colour.")
     check_variants(brand, problems)
     for i, asset in enumerate(identity["assets"]):
         check_rights(brand, asset, f"assets[{i}] {asset['source']}", problems)
@@ -978,9 +1042,13 @@ def check(root):
     for source in dict.fromkeys(sources):
         path = (root / source).resolve()
         if not path.is_relative_to(root.resolve()) or not path.is_file():
-            problems.add(source, "is missing or outside the brand")
+            problems.add(source, "is missing or outside the brand", hint=f"Add {source} to the brand, or correct the path in identity.json.")
             continue
         brand["aspects"][source] = check_svg(path, source, problems)
+        warn_placeholder(brand, path, source)
+    for rel in ("RIGHTS.md", f"LICENSES/{identity['licence']}.txt", found.relative_to(root).as_posix(),
+                (found.parent / "tokens.json").relative_to(root).as_posix()):
+        warn_placeholder(brand, root / rel, rel)
     check_web(brand, problems)
     check_fonts(brand, problems)
     return brand, problems
@@ -1076,19 +1144,24 @@ def reuse_toml(release, annotations):
     return "\n".join(lines) + "\n"
 
 
-def build(root, out):
-    """Builds the release of a brand into out (a new or empty folder); returns the problems."""
+def build(root, out, notes=None):
+    """Builds the release of a brand into out (a new or empty folder); returns the problems and adds
+    the notes and warnings of the check to notes. Raises ToolError if rsvg-convert cannot run."""
     root, out = Path(root), Path(out)
     brand, problems = check(root)
+    if notes is not None:
+        notes.extend(brand["notes"])
     if problems:
         return problems
     if not shutil.which("rsvg-convert"):
-        return ["rsvg-convert: not found; it comes with librsvg in the dev shell"]
+        raise ToolError("rsvg-convert not found; it comes with librsvg, for example in the dev shell")
     with tempfile.TemporaryDirectory() as tmp:
         try:
             return write_release(brand, root, out, Path(tmp))
         except ValueError as error:
-            return [str(error)]
+            return [Finding("release", str(error), hint="Report this: a path of the release left its folder.")]
+        except subprocess.CalledProcessError as error:
+            raise ToolError(f"rsvg-convert failed: {error.stderr.decode(errors='replace').strip()}") from error
 
 
 def write_release(brand, root, out, tmp):
@@ -1290,37 +1363,223 @@ def replace_dir(fresh, out):
     shutil.copytree(fresh, out)
 
 
+# Init -------------------------------------------------------------------------------------------
+
+PLACEHOLDER = "Placeholder of brand.py init"
+TEAL, INK, PAPER, MINT = "#0f766e", "#1c1917", "#fafaf7", "#5eead4"
+
+
+def placeholder_svg(name, what, width, colours):
+    """A simple placeholder artwork without text: a rounded square with a dot, and bars beside it
+    for a horizontal logo. colours: (mark, dot, bars)."""
+    mark, dot, bars = colours
+    title = escape(f"{PLACEHOLDER}: {what} of {name}; replace it")
+    lines = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 {width} 64" width="{width}" height="64" role="img">',
+             f"  <title>{title}</title>",
+             f'  <rect x="4" y="4" width="56" height="56" rx="12" fill="{mark}"/>',
+             f'  <circle cx="32" cy="32" r="14" fill="{dot}"/>']
+    if width > 64:
+        lines += [f'  <rect x="76" y="14" width="160" height="10" rx="5" fill="{bars}"/>',
+                  f'  <rect x="76" y="30" width="120" height="10" rx="5" fill="{bars}"/>']
+    return "\n".join(lines + ["</svg>", ""])
+
+
+def colour_token(hex_value):
+    rgb = [round(int(hex_value[i : i + 2], 16) / 255, 3) for i in (1, 3, 5)]
+    return {"$value": {"colorSpace": "srgb", "components": rgb, "hex": hex_value}}
+
+
+def init_tokens(dark):
+    roles = {"text": "ink", "brand": "teal", "on-brand": "paper", "brand-text": "teal", "focus": "ink"}
+    color = {
+        "$type": "color",
+        "$description": f"{PLACEHOLDER}: replace these colours with the brand's.",
+        "palette": {n: colour_token(h) for n, h in (("paper", PAPER), ("ink", INK), ("teal", TEAL), ("mint", MINT))},
+        "context": {"light": {"background": {"$value": "{color.palette.paper}"}}},
+        "role": {"light": {r: {"$value": f"{{color.palette.{n}}}"} for r, n in roles.items()}},
+    }
+    if dark:
+        roles = {"text": "paper", "brand": "teal", "on-brand": "paper", "brand-text": "mint", "focus": "paper"}
+        color["context"]["dark"] = {"background": {"$value": "{color.palette.ink}"}}
+        color["role"]["dark"] = {r: {"$value": f"{{color.palette.{n}}}"} for r, n in roles.items()}
+    return {"color": color}
+
+
+def init_files(args):
+    """The files of a new brand by path relative to the target root, and its identity."""
+    slug = args.slug or re.sub(r"[^a-z0-9]+", "-", args.dir.resolve().name.lower()).strip("-") or "brand"
+    name = args.name or " ".join(part.capitalize() for part in slug.split("-"))
+    prefix = args.css_prefix or "".join(part[0] for part in slug.split("-") if part)
+    if not re.match(r"^[a-z]", prefix):
+        prefix = "b" + prefix
+    licence, copyright = args.licence, args.copyright  # the owner's choice, never a default
+    home = "design/brand" if args.embedded else "src"
+    readme = f"{home}/README.md" if args.embedded else "README.md"
+    black, white = ("#000000", "#ffffff", "#000000"), ("#ffffff", "#000000", "#ffffff")
+    artwork = {
+        f"{home}/logo/logo-color.svg": ("logo", 256, (TEAL, PAPER, INK)),
+        f"{home}/logo/logo-black.svg": ("logo in black", 256, black),
+        f"{home}/logo/logo-white.svg": ("logo in white", 256, white),
+        f"{home}/logo/symbol-color.svg": ("symbol", 64, (TEAL, PAPER, INK)),
+        f"{home}/logo/symbol-black.svg": ("symbol in black", 64, black),
+        f"{home}/logo/symbol-white.svg": ("symbol in white", 64, white),
+        f"{home}/web/favicon.svg": ("favicon", 64, (TEAL, PAPER, INK)),
+    }
+    assets = []
+    for kind in ("logo", "symbol"):
+        for treatment, surface in (("color", "light"), ("black", "light"), ("white", "dark")):
+            asset = {"source": f"{home}/logo/{kind}-{treatment}.svg", "kind": kind}
+            if kind == "logo":
+                asset["layout"] = "horizontal"
+            asset.update(treatment=treatment, surface=surface,
+                         minWidth={"px": 96 if kind == "logo" else 16}, clearSpace=0.5 if kind == "logo" else 0.25)
+            assets.append(asset)
+    identity = {
+        "$schema": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
+        "slug": slug, "name": name, "cssPrefix": prefix, "release": f"{slug}/brand",
+        "licence": licence, "copyright": copyright, "assets": assets,
+        "web": {"profile": "web-2026", "favicon": f"{home}/web/favicon.svg"},
+    }
+    known = BASE / "LICENSES" / f"{licence}.txt"
+    if known.is_file():
+        licence_text = known.read_text(encoding="utf-8")
+    elif licence.startswith("LicenseRef-"):
+        licence_text = (f"{PLACEHOLDER}: the terms of {licence}.\n\nReplace this text with the terms under "
+                        f"which others may use the files of the release of {name}, for example\n"
+                        f"\"All rights reserved. The files may be used unchanged to refer to {name}.\"\n")
+    else:
+        licence_text = (f"{PLACEHOLDER}: put the full text of {licence} here, from\n"
+                        f"https://spdx.org/licenses/{licence}.html\n")
+    files = {
+        f"{home}/identity.json": json.dumps(identity, indent=2, ensure_ascii=False) + "\n",
+        f"{home}/tokens.json": json.dumps(init_tokens(args.dark), indent=2) + "\n",
+        **{path: placeholder_svg(name, what, width, colours) for path, (what, width, colours) in artwork.items()},
+        "design/VERSION" if args.embedded else "VERSION": "0.1.0\n",
+        "RIGHTS.md": (f"# Rights\n\n{PLACEHOLDER}: replace this summary.\n\n"
+                      f"- The rights to the artwork of {name} are held by {copyright}.\n"
+                      f"- Licence of the release: `{licence}`, see `LICENSES/{licence}.txt`.\n"
+                      "- What consumers may do: ...\n- Contact: ...\n"),
+        f"LICENSES/{licence}.txt": licence_text,
+        "REUSE.toml": "\n".join([
+            "version = 1", "", "[[annotations]]",
+            "path = [" + ", ".join(toml_string(p) for p in (f"{home}/**", "design/VERSION" if args.embedded else "VERSION",
+                                                              "RIGHTS.md", "REUSE.toml", readme)) + "]",
+            'precedence = "closest"',
+            f"SPDX-FileCopyrightText = {toml_string(copyright)}",
+            f"SPDX-License-Identifier = {toml_string(licence)}", ""]),
+        readme: (
+            f"# {name}: brand sources\n\n"
+            f"Written by `brand.py init` of brand-base. Everything marked \"{PLACEHOLDER}\" is a placeholder:\n\n"
+            f"1. Replace the SVGs in `{home}/logo/` and `{home}/web/favicon.svg` with the brand's artwork: "
+            "text as paths, a `<title>` naming the brand, `role=\"img\"`.\n"
+            f"2. Replace the colours in `{home}/tokens.json` with the brand's palette and roles.\n"
+            f"3. Replace the terms in `LICENSES/{licence}.txt` and the summary in `RIGHTS.md`.\n\n"
+            "Then check and build; `check` warns about every placeholder that is left:\n\n"
+            "```sh\npython3 external/brand-base/tools/brand.py check . --json\n"
+            "python3 external/brand-base/tools/brand.py build .\n```\n"),
+    }
+    return identity, files
+
+
+def init(args):
+    """Writes a minimal brand that checks and builds at once; returns its findings."""
+    findings = Problems()
+    identity, files = init_files(args)
+    schema_problems(identity, "identity.schema.json", "identity.json", findings)
+    for finding in findings:
+        finding.hint = "Choose --slug, --name, --css-prefix, --licence and --copyright that follow the identity schema."
+    if findings:
+        return findings
+    root = args.dir
+    target = root / "design/brand" if args.embedded else root
+    if target.is_dir() and any(target.iterdir()) and not args.force:
+        findings.add(target, "is not empty", hint="Choose an empty folder, or pass --force to add only the missing files.")
+        return findings
+    for rel, text in files.items():
+        path = root / rel
+        if path.exists() or path.is_symlink():
+            findings.add(rel, "exists and was kept", level="note")
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        findings.add(rel, "written", level="note")
+    return findings
+
+
+def report(args, findings, code):
+    """Prints the findings, as one JSON object with --json, and returns the exit code."""
+    target = args.dir if args.command == "init" else args.brand_dir
+    errors = [f for f in findings if f.level == "error"]
+    if args.json:
+        print(json.dumps({
+            "tool": "brand.py", "version": base_version(), "command": args.command, "target": str(target),
+            "ok": not errors, "findings": [f.json() for f in findings],
+        }, indent=2, ensure_ascii=False))
+    else:
+        for finding in findings:
+            print(finding if finding.level == "error" else f"{finding.level}: {finding}")
+        print(f"{args.command}: {target}: {'ok' if not errors else f'{len(errors)} problem(s)'}")
+    return code
+
+
+def run_build(args):
+    findings = Problems()
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh, notes = Path(tmp) / "dist", []
+        problems = build(args.brand_dir, fresh, notes)
+        findings.extend(notes + problems)
+        if problems:
+            return findings
+        if args.check:
+            for difference in compare_trees(args.out, fresh):
+                rel, _, message = difference.partition(": ")
+                findings.add(f"{args.out}/{rel}", message, hint=f"Run brand.py build {args.brand_dir} --out "
+                             f"{args.out} and commit the rebuilt release.")
+            return findings
+        try:
+            replace_dir(fresh, args.out)
+        except SystemExit as refusal:
+            findings.add(args.out, str(refusal), hint="Give --out an empty folder or an earlier release of this brand.")
+    return findings
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="brand.py", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("check", help="check a brand").add_argument("brand_dir", type=Path)
+    check_parser = commands.add_parser("check", help="check a brand")
+    check_parser.add_argument("brand_dir", type=Path)
     build_parser = commands.add_parser("build", help="build the release of a brand")
     build_parser.add_argument("brand_dir", type=Path)
     build_parser.add_argument("--out", type=Path, help="default: dist/, dist/brand/ for an embedded brand")
     build_parser.add_argument("--check", action="store_true", help="compare a rebuild with --out")
+    init_parser = commands.add_parser("init", help="write a minimal brand that checks and builds at once")
+    init_parser.add_argument("dir", type=Path)
+    init_parser.add_argument("--slug", help="default: the folder's name")
+    init_parser.add_argument("--name", help="default: the slug in words")
+    init_parser.add_argument("--css-prefix", help="default: the initials of the slug")
+    init_parser.add_argument("--licence", required=True,
+                             help="SPDX identifier or LicenseRef-<name> for own terms; the owner chooses it")
+    init_parser.add_argument("--copyright", required=True, help="the holder line, such as 2026 Example Co")
+    init_parser.add_argument("--dark", action="store_true", help="add a dark context to the tokens")
+    init_parser.add_argument("--embedded", action="store_true", help="write into design/brand/ of a product")
+    init_parser.add_argument("--force", action="store_true", help="add only the missing files to a non-empty folder")
+    for sub in (check_parser, build_parser, init_parser):
+        sub.add_argument("--json", action="store_true", help="print the findings as one JSON object")
     args = parser.parse_args(argv)
     if args.command == "build" and args.out is None:
         args.out = default_out(args.brand_dir)
-
-    if args.command == "check":
-        loaded, problems = check(args.brand_dir)
-        for note in loaded["notes"]:  # deviations with their reasons, which are no problems
-            print(f"note: {note}")
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            fresh = Path(tmp) / "dist"
-            try:
-                problems = build(args.brand_dir, fresh)
-            except subprocess.CalledProcessError as error:
-                problems = [f"rsvg-convert: {error.stderr.decode(errors='replace').strip()}"]
-            if not problems and args.check:
-                problems = [f"{args.out}/{p}" for p in compare_trees(args.out, fresh)]
-            elif not problems:
-                replace_dir(fresh, args.out)
-    for problem in problems:
-        print(problem)
-    print(f"{args.command}: {args.brand_dir}: {'ok' if not problems else f'{len(problems)} problem(s)'}")
-    return 1 if problems else 0
+    try:
+        if args.command == "check":
+            loaded, problems = check(args.brand_dir)
+            findings = loaded["notes"] + problems
+        elif args.command == "build":
+            findings = run_build(args)
+        else:
+            findings = init(args)
+    except ToolError as error:
+        return report(args, [Finding("brand.py", str(error), level="error",
+                                     hint="Install librsvg (rsvg-convert), for example by entering the dev shell.")], 2)
+    return report(args, findings, 1 if any(f.level == "error" for f in findings) else 0)
 
 
 if __name__ == "__main__":

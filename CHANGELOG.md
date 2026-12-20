@@ -38,6 +38,23 @@ All notable changes to this repository are documented here. The format follows
 - `check` verifies a vendored brand-base against its manifest before it checks anything.
 - Own media keys `x-<name>` in colour values; `x-` fields in the identity file and its assets.
 - Specification: the extension model of Open Conventions and where a brand extends the base.
+- Adoption by agents: `--json` for `check` and `build` (also `--check`) with the findings format of
+  Open Conventions (`tool`, `version`, `command`, `target`, `ok`, `findings` with `level`, `where`,
+  `message`, `hint`) and exit codes 0, 1 and 2 (usage error, or the tool could not run, such as
+  without `rsvg-convert` or `jsonschema`); a hint for every error an adopter can fix, naming the
+  file and the field, for contrast the pair with its ratio and the minimum, for SVG hygiene what to
+  remove and how to export.
+- The release of brand-base ships `schemas/handbook-base/v1/findings.schema.json`, the findings
+  format of the handbook base, so the `--json` output validates offline; the tests validate against
+  the vendored schema.
+- `brand.py init --licence <id> --copyright <holder>` (both required, so no tool chooses a licence)
+  writes a minimal brand that checks and builds at once (identity file, tokens with
+  an optional dark context, placeholder SVGs of the required variants and a favicon, `VERSION`,
+  `RIGHTS.md`, the licence text, `REUSE.toml`, a README); `--embedded` writes into
+  `design/brand/` with `design/VERSION`; it never overwrites and needs `--force` for a non-empty
+  folder. `check` warns about every placeholder that is left.
+- README: the minimal path first, then the extension points as optional; a link to the adoption
+  skill `adopt-open-conventions`.
 - Collections: icons, patterns, images, office templates and own kinds `x-…` under `collections`
   in the identity file (kind, source folder, allowed types, own licence or copyright), shipped in
   `<kind>/` and listed under `collections` in the manifest; SVGs pass the logo hygiene and ship

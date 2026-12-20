@@ -26,6 +26,9 @@ SOURCES = {
     # The brand manifest schema references it; shipped so a brand manifest validates offline
     "schemas/handbook-base/v1/manifest.schema.json":
         ROOT / "external/handbook-base/schemas/v1/manifest.schema.json",
+    # The findings format of --json, so the output of brand.py validates offline from the release
+    "schemas/handbook-base/v1/findings.schema.json":
+        ROOT / "external/handbook-base/schemas/v1/findings.schema.json",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "profiles").glob("*.json"))},
 }
 EXECUTABLE = ["tools/brand.py"]
