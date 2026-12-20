@@ -25,5 +25,7 @@ Tools come from the Nix dev shell (`nix develop` or direnv).
   version. `$id` URLs never change.
 - Never derive print or signage colours from screen colours; missing values stay missing.
 - Platform sizes belong in versioned tooling profiles, not in the specification.
+- How `brand.py` behaves (its limits, mechanics and command lines) goes into
+  `docs/reference-tool.md`, not into `spec/` (decision 0031 of the project handbook).
 - Every change goes into `CHANGELOG.md` under "Unreleased".
 - Commit, push, tag and publish only on the operator's explicit instruction.

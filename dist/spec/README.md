@@ -49,7 +49,7 @@ so it is the entry point for people and agents who adopt it:
 
 | I want to … | Read |
 | --- | --- |
-| set up a brand and build its release | [release](release.md#tooling): `brand.py init`, `check`, `build` |
+| set up a brand and build its release | [release](release.md#tooling), and [the reference tool](../docs/reference-tool.md): `brand.py init`, `check`, `build` |
 | deliver the artwork as a designer | [for designers](designers.md) |
 | know which assets a brand needs | [assets](assets.md) |
 | name a file or add an own asset kind | [naming](naming.md) |
@@ -74,3 +74,8 @@ so it is the entry point for people and agents who adopt it:
    and guidelines.
 
 Schemas live in [`schemas/v1/`](../schemas/v1/).
+
+## Reference implementation
+
+The reference tooling is `tools/brand.py`; how it behaves, with its command lines, limits and
+mechanics, is in [its documentation](../docs/reference-tool.md), shipped with every release.

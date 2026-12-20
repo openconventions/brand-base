@@ -133,12 +133,13 @@ its own copy: it runs checks from its own release, such as the organisation's ha
 never from files of a repository it examines, also not from a release that lies inside such a
 repository, since whoever can change those files can also rewrite their manifest. The examined
 repository is input that the check reads; it only selects which checks apply to it, and the
-options come from the release. The runner starts a check with a small environment (a search path
-of absolute folders outside the repository, the home and temporary folders, the language
-settings), not with its own secrets, starts a Python check isolated from the repository's and the
-user's modules, reads at most 1 MiB of each output stream while it is written, and ends the check
-together with every process it started. A check MUST NOT run commands by a relative path or look
-for them in its working directory: that directory is the repository, untrusted input.
+options come from the release. The runner starts a check with a small environment, not with its
+own secrets, and with a search path of only absolute folders outside the repository; it starts a
+Python check isolated from the repository's and the user's modules, bounds the output it reads and
+the time a check runs, and ends the check together with the processes it started. A check MUST
+NOT run commands by a relative path or look for them in its working directory: that directory is
+the repository, untrusted input. The limits and the environment of a runner are its own; those of
+the handbook's audit are in the documentation of its tool.
 
 The runner MUST NOT fail because of a check. It names the check in each of its findings and puts the
 repository in front of `where`, so that findings of several repositories stay apart. A check that

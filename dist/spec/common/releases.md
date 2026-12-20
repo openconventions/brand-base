@@ -94,8 +94,8 @@ version before a major removes it.
 `CHANGELOG.md` SHOULD follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) with
 the categories Added, Changed, Deprecated, Removed, Fixed and Security. Organisations MAY translate
 the headings and MAY use category names of their own below a version. The release notes of a
-version are its section of the changelog, `## [X.Y.Z]`, and every release MUST have one: the
-handbook's `check` and `build` report a `VERSION` without its section. Every major version MUST
-come with migration notes in a subsection `### Migration` of its section: what consumers change
-when they update; `build --since` reports a major version without it. These two headings are all
-that the tools check.
+version are its section of the changelog, `## [X.Y.Z]`, and every release MUST have one. Every
+major version MUST come with migration notes in a subsection `### Migration` of its section: what
+consumers change when they update. These two headings are all that tools check: a tool that
+checks or builds a release reports a `VERSION` without its section, and one that compares a
+release with the previous one reports a major version without `### Migration`.

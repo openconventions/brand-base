@@ -49,7 +49,7 @@ in `tokens.json`, in the strings of the identity file (so a `copyright` line nam
 `2026 Example Co`), and in a collection file that REUSE reads as text, such as a PDF without binary
 data at its start.
 `RIGHTS.md` and the licence texts of fonts may carry notices, which is what they are for, but no
-tags. The build checks every file it wrote once more.
+tags.
 
 `RIGHTS.md` stays the summary for people: who holds the rights, what consumers may do, whom to ask.
 REUSE looks for licence texts only in the `LICENSES/` folder at the root of a repository, so a
@@ -169,10 +169,7 @@ version. `build` fails if the version in `VERSION` has no section; `check` warns
 
 - A release MUST be reproducible: building the same tag twice with the pinned toolchain gives
   byte-identical files. The bytes of PNG and PDF files depend on the renderer, so the manifest
-  records its versions under `renderer`, and `build --check` names a different version as the
-  cause of a difference. PDFs carry the fixed date 1980-01-01, the date of the release archive,
-  whatever `SOURCE_DATE_EPOCH` the environment sets, so a CI that sets it to the commit date
-  still matches `dist/`.
+  records its versions under `renderer`.
 - The release archive, if any, MUST contain exactly the files of `dist/`.
 - Every SVG in `dist/` MUST contain no scripts, no event attributes, no external references and
   no editor metadata, MUST carry `<title>` and `role="img"`, and MUST stay safe when a page inlines
@@ -183,13 +180,10 @@ version. `build` fails if the version in `VERSION` has no section; `check` warns
 - The sources of a brand come from its owner. The check and the canonical serialisation keep a
   careless export or a copied snippet from shipping scripts or external references; they are a
   safeguard, not a sandbox for SVGs from strangers, which a page shows through `<img>`.
-- The reference tooling fails the check on anything dangerous in a source, then writes every SVG
-  it ships as a canonical serialisation of the checked tree and renders PNG and PDF from that
-  serialisation. It holds only the SVG
-  elements and attributes the check allows, SVG elements unprefixed in the default namespace,
-  `xlink:` declared only where used, all text escaped, attributes in a fixed order; no comments,
-  CDATA sections, processing instructions, DOCTYPE or `<metadata>`. Elements and attributes of
-  other namespaces, such as an editor's, are dropped. The check allows only what a logo needs:
+- The check fails on anything dangerous in a source; elements and attributes of other namespaces,
+  such as an editor's, are not shipped. The reference tooling ships every SVG as a
+  [canonical serialisation](../docs/reference-tool.md#svg-files) of the checked tree. The check
+  allows only what a logo needs:
   - UTF-8 only; no DOCTYPE or ENTITY declarations, no processing instructions (such as
     `xml-stylesheet`) and no `<` or `>` in comments or CDATA sections;
   - only SVG elements a logo uses: no `<script>` or `<foreignObject>`, no XHTML or MathML
@@ -254,42 +248,12 @@ asks about before it runs.
 
 ## Tooling
 
-The reference tooling is `tools/brand.py` of this repository, vendored from its release:
+A tool for brands offers the commands of the [tooling contract][tooling] of common: `init` writes
+a brand that checks and builds at once, `check` runs every check of this specification, and
+`build` runs them and writes the release. Run from a vendored release, it first verifies that
+release against its manifest and refuses to check anything with a changed copy of brand-base.
 
-```sh
-python3 tools/brand.py init <brand root> --licence <id> --copyright "<holder line>"
-python3 tools/brand.py check <brand root> --json    # findings as one JSON object
-python3 tools/brand.py build <brand root>           # into dist/, or dist/brand/ when embedded
-python3 tools/brand.py build <brand root> --check   # the release is up to date
-python3 tools/brand.py build <brand root> --out <folder>
-```
-
-`init` makes no licence choice: `--licence` and `--copyright` are required. It writes the identity
-file (`--release` names the release, `--layout stacked` or `none` gives a primary logo that is no
-horizontal logo, such as a crest), tokens (`--dark` adds a dark context), placeholder SVGs of the
-required variants and a favicon, `VERSION` and `CHANGELOG.md` (in `design/` with `--embedded`), a
-`RIGHTS.md` stub, the licence text, a `REUSE.toml` for the files it writes, a `.gitattributes`
-with LF line endings, an `AGENTS.md` with a section Commands and a README naming the placeholders.
-It never overwrites a file and refuses a non-empty folder unless `--force` adds the missing files;
-to an `AGENTS.md` that does not name `brand.py` yet it adds the brand's commands, at the end of its
-section Commands or as a new one. A text of a `LicenseRef-…` licence, or of an SPDX licence that
-brand-base does not carry, is a placeholder too. Every text file it writes is UTF-8 with LF line
-endings, on every platform.
-
-Findings, `--json` and exit codes follow the [tooling contract][tooling] of common;
-`where` is relative to the brand root where possible, and hints point into the vendored release,
-such as `external/brand-base/spec/assets.md`. The release ships the schema of the findings as
-`schemas/common/v1/findings.schema.json`.
+The reference tooling is `tools/brand.py` of this repository, vendored from its release; its
+command lines, options and behaviour are in [its documentation](../docs/reference-tool.md).
 
 [tooling]: common/tooling.md
-
-Run from a vendored release, `check` first verifies that release against its manifest and refuses
-to check anything with a changed copy of brand-base.
-
-The release of brand-base itself (`openconventions/brand-base`) contains `tools/brand.py`,
-`tools/oc_release.py` (the release library of common), `schemas/`, `profiles/`, its
-documentation (`VERSION`, `CHANGELOG.md` and `spec/`), the licence texts `LICENSES/Apache-2.0.txt`
-(code) and `LICENSES/CC-BY-4.0.txt` (documentation) and a `REUSE.toml`.
-`schemas/common/v1/manifest.schema.json` and `findings.schema.json` are the schemas of common
-with their `$id` unchanged, so a brand manifest and the `--json` output validate offline from the
-release; `build` validates the manifest it writes.

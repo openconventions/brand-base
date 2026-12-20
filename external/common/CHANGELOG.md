@@ -46,3 +46,8 @@ All notable changes to this repository are documented here. The format follows
   requirements, which the runner provides in its own environment; a check that needs the network
   declares it and runs only when the person running the runner asks for it. The example of
   `--json` names the level `edit` of `git_autonomy`.
+- `docs/reference-tool.md`, shipped in `dist/docs/`: how the reference tool `oc_release.py`
+  behaves (its command line, functions and limits), separate from the specification (decision 0031
+  of the project handbook). `spec/tooling.md` keeps the trust model of checks and leaves the limits
+  and the environment of a runner to the documentation of its tool; `spec/releases.md` says which
+  changelog headings any tool checks instead of naming the commands of one.

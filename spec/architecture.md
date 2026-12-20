@@ -72,6 +72,6 @@ The placement says where a brand lives; it is no platform profile:
 
 An embedded brand has one version source: `design/VERSION`, with its changelog next to it; a
 `VERSION` or `CHANGELOG.md` at the product's root is the product's own and is not read for the
-brand. `brand.py` tells the placement by where the identity file is.
+brand. A tool tells the placement by where the identity file is.
 
 A brand moves from embedded to separate when a second product needs it.

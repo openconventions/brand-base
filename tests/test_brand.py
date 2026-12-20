@@ -1782,7 +1782,7 @@ class BaseReleaseTest(unittest.TestCase):
         holder = "2026 Open Conventions contributors"
         self.assertEqual(reuse["annotations"], [
             {"path": "**", "SPDX-FileCopyrightText": holder, "SPDX-License-Identifier": "Apache-2.0"},
-            {"path": ["CHANGELOG.md", "spec/**"], "SPDX-FileCopyrightText": holder,
+            {"path": ["CHANGELOG.md", "spec/**", "docs/**"], "SPDX-FileCopyrightText": holder,
              "SPDX-License-Identifier": "CC-BY-4.0"}])
         Case.assertReuseCompliant(self, dist)
 
@@ -1794,6 +1794,10 @@ class BaseReleaseTest(unittest.TestCase):
             self.assertEqual((dist / rel).read_bytes(), source, rel)
         for rel in ("spec/common/releases.md", "spec/common/tooling.md"):
             self.assertIn(b"> Copy of `spec/", (dist / rel).read_bytes(), rel)
+        # The documentation of the reference tool, with its links to common into spec/common/.
+        source = (ROOT / "docs/reference-tool.md").read_bytes()
+        self.assertEqual((dist / "docs/reference-tool.md").read_bytes(),
+                         source.replace(b"../external/common/spec/", b"../spec/common/"))
         self.assertEqual((dist / "VERSION").read_text().strip(), json.loads((dist / "manifest.json").read_text())["version"])
 
     def test_no_file_of_the_release_states_rights_of_its_own(self):

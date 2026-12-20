@@ -7,6 +7,6 @@ SPDX-FileCopyrightText = "2026 Open Conventions contributors"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = ["CHANGELOG.md", "spec/**"]
+path = ["CHANGELOG.md", "spec/**", "docs/**"]
 SPDX-FileCopyrightText = "2026 Open Conventions contributors"
 SPDX-License-Identifier = "CC-BY-4.0"

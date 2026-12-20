@@ -213,3 +213,10 @@ All notable changes to this repository are documented here. The format follows
 - The vendored release of common has the interface of checks with its trust model,
   `oc_release.py --help`, `verify` of several folders and `verify` reporting symbolic links in a
   release.
+- The specification keeps formats, meaning and interfaces; how `brand.py` behaves moves to
+  `docs/reference-tool.md`, shipped in `dist/docs/` and linked from `spec/README.md` and the README
+  (decision 0031 of the project handbook): the command lines, what `init` writes, the canonical
+  serialisation of SVG files, the renderer and its pinned versions, the fixed date of PDFs, the
+  last check of written files and the contents of the release of brand-base. `spec/release.md`
+  keeps what makes a source or a collection file valid, and its section Tooling says what any
+  tool for brands offers. The behaviour of the tool is unchanged.

@@ -4,8 +4,8 @@
   "executable": [],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "eb4773101b2ee1d4f5130df2a8ca10f9d95ef271e2583f12ad319ce1390df3e2",
-      "bytes": 3496
+      "sha256": "f01d7f593ca41d7161a2fe9b306adc29a29ec7e6aeb9e271c365f2e98d31928b",
+      "bytes": 3961
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -16,12 +16,16 @@
       "bytes": 17023
     },
     "REUSE.toml": {
-      "sha256": "e2705c7e5f610b570cd8c77ff2879c633e3563428c5a402a46c34d0053ef8a42",
-      "bytes": 384
+      "sha256": "d5e0107ab6dce044ee885b6ab491586047c01b87b1cc0772d30cab0795eb1d34",
+      "bytes": 395
     },
     "VERSION": {
       "sha256": "e9dd8507f4bf0c6f42458e41aea833ad0bd3f6127272335eee9bf4d58541ed67",
       "bytes": 6
+    },
+    "docs/reference-tool.md": {
+      "sha256": "90a96c19dc2523b3a8273a64973553cfff9c8d65633dbb0de11eddce611dc75a",
+      "bytes": 3022
     },
     "schemas/v1/findings.schema.json": {
       "sha256": "af97af75926355cec7bd978552b05f4591abeebdbc441190822f7759ad06ed78",
@@ -32,8 +36,8 @@
       "bytes": 2333
     },
     "spec/README.md": {
-      "sha256": "bf679660a57a137f954d1220837f697cb187cfe368043280cc77d94b7885622e",
-      "bytes": 1271
+      "sha256": "71906399085122e02ef1516437cb6e8130da8fe8da297b3941d2bc07a3f5630e",
+      "bytes": 1604
     },
     "spec/extension-model.md": {
       "sha256": "2b20afc414611c946503aeb1d7f736e24ada3c642461e11d0ead1f1575707f3e",
@@ -44,12 +48,12 @@
       "bytes": 13446
     },
     "spec/releases.md": {
-      "sha256": "54f87b132f268af2f99b22641bb0044a180bef2a40455ecd0c732c9b9d1c94b1",
-      "bytes": 6121
+      "sha256": "c93b0a283cf0991540267042cc6ed8d32551f3ac3351ca9af194e421eefb3848",
+      "bytes": 6173
     },
     "spec/tooling.md": {
-      "sha256": "2263773786a19fdfb7a9bc787b97c11ebdb045f08f0ca85d6dc1e6c86b822888",
-      "bytes": 8064
+      "sha256": "d28a80422f32c7799a201e3039dc5908dd65193d16344f2d7c6efef26199f7c3",
+      "bytes": 8140
     },
     "tools/oc_release.py": {
       "sha256": "835fd386b41f8598ccf5b0eea655c4786be23483ae8e42beb41865626f8754c9",

@@ -2,7 +2,8 @@
 """Builds dist/ of brand-base, the release organisations vendor: the pipeline (tools/brand.py and
 the shared release library tools/oc_release.py of common), the schemas (with the manifest and
 findings schemas of common in schemas/common/), the platform profiles and the documentation of
-the release (VERSION, CHANGELOG.md, spec/ with the specification of common in spec/common/), with
+the release (VERSION, CHANGELOG.md, spec/ with the specification of common in spec/common/, and
+docs/reference-tool.md, the documentation of brand.py), with
 their licence texts in LICENSES/, a REUSE.toml, manifest.json and SHA256SUMS.
 
     scripts/build            writes dist/
@@ -33,19 +34,20 @@ SOURCES = {
     "VERSION": ROOT / "VERSION",
     "CHANGELOG.md": ROOT / "CHANGELOG.md",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "spec").glob("*.md"))},
+    "docs/reference-tool.md": ROOT / "docs/reference-tool.md",
     # The specification of common, in the version of the shipped oc_release.py and schemas, so that
     # hints and the specification point into the release (shipped_spec).
     **{f"spec/common/{p.name}": p for p in sorted((ROOT / "external/common/spec").glob("*.md"))},
 }
 
-DOCUMENTATION = ["CHANGELOG.md", "spec/**"]
+DOCUMENTATION = ["CHANGELOG.md", "spec/**", "docs/**"]
 EXECUTABLE = ["tools/brand.py"]
 
 
 def shipped_spec(rel, data):
     """The text of a specification file as the release ships it: the copies of the specification of
     common in spec/common/ say what they are and link the schemas of common in schemas/common/v1/;
-    links of spec/ into external/common/spec/ of this repository go to spec/common/."""
+    links of spec/ and docs/ into external/common/spec/ of this repository go to spec/common/."""
     if rel.startswith("spec/common/"):
         version = (ROOT / "external/common/VERSION").read_text(encoding="utf-8").strip()
         title, _, rest = data.decode("utf-8").partition("\n")
@@ -57,6 +59,8 @@ def shipped_spec(rel, data):
         return f"{title}\n{note}{rest}".encode("utf-8")
     if rel.startswith("spec/"):
         return data.replace(b"../external/common/spec/", b"common/")
+    if rel.startswith("docs/"):
+        return data.replace(b"../external/common/spec/", b"../spec/common/")
     return data
 
 

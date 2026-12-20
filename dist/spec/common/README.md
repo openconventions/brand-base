@@ -26,3 +26,11 @@ capitals, as shown here.
 4. [Glossary](glossary.md): the terms of every base, one meaning per word.
 
 Machine-readable schemas live in [`schemas/common/v1/`](../../schemas/common/v1/).
+
+## Reference implementation
+
+The release library `oc_release.py` writes and verifies releases as this specification describes;
+how it behaves is in [its documentation][reference-tool], `docs/reference-tool.md` of every
+release of common.
+
+[reference-tool]: https://github.com/openconventions/common/blob/main/docs/reference-tool.md

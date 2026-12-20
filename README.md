@@ -92,8 +92,8 @@ sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/).
 
 - `scripts/check`: the check gate, including the tests in `tests/` and the freshness of `dist/`.
 - `scripts/build`: builds `dist/`, the release of brand-base (`tools/brand.py`,
-  `tools/oc_release.py`, `schemas/`, `profiles/`, `VERSION`, `CHANGELOG.md`, `spec/`, `LICENSES/`,
-  `REUSE.toml`, `manifest.json`, `SHA256SUMS`).
+  `tools/oc_release.py`, `schemas/`, `profiles/`, `VERSION`, `CHANGELOG.md`, `spec/`,
+  `docs/reference-tool.md`, `LICENSES/`, `REUSE.toml`, `manifest.json`, `SHA256SUMS`).
 
 ## Documentation
 
@@ -105,6 +105,7 @@ sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/).
 | describe my assets | [spec/identity.md](spec/identity.md) |
 | define colours, own roles, print values and fonts | [spec/colour.md](spec/colour.md) |
 | understand the release and the manifest | [spec/release.md](spec/release.md) |
+| look up the commands, options and mechanics of `brand.py` | [docs/reference-tool.md](docs/reference-tool.md) |
 | model a sub-brand or a client brand | [spec/architecture.md](spec/architecture.md) |
 | add an own platform profile | [spec/identity.md](spec/identity.md#own-platform-profiles) |
 | see where a brand extends the base | [spec/README.md](spec/README.md#extension-model) |
