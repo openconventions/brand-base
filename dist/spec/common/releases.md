@@ -1,0 +1,95 @@
+# Releases
+
+> Copy of `spec/releases.md` of the release openconventions/common 0.1.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+
+This contract is shared by every base repository of Open Conventions, by the repository `common`
+that holds it and by every release an organisation builds from them (handbook, brand, design
+system).
+
+## The `dist/` contract
+
+- A release MUST be a tag `vX.Y.Z` (a pre-release `vX.Y.Z-<label>` is allowed) whose `dist/` folder
+  is the only contract with consumers. Versions follow SemVer without leading zeros (`1.10.0`,
+  never `1.010.0`), in the manifest, in `VERSION` and in every schema.
+- `dist/manifest.json` MUST validate against [`manifest.schema.json`](../../schemas/common/v1/manifest.schema.json)
+  and list every file of `dist/` with its SHA-256 and size, except itself and `SHA256SUMS`,
+  which is derived from it.
+- Files that must be executable MUST be listed under `executable`; the list MAY be empty but MUST
+  be present.
+- `dist/SHA256SUMS` SHOULD repeat the hashes in the format of `sha256sum`, including
+  `manifest.json`, so anyone can verify a release without tooling; if present, it MUST match.
+- A consumer SHOULD verify the vendored files against the manifest offline, without access to the
+  source repository.
+- A release of a base carries its documentation: `dist/` of every base holds its `VERSION`, its
+  `CHANGELOG.md` and its `spec/`, so that the hints of its tools and the adoption skill point into
+  the vendored release, in the version that is in use, instead of to a moving branch.
+
+### Line endings and executable files
+
+- Every text file of a release is written with `\n` line endings on every system, and every
+  repository that vendors or builds releases keeps them in its checkouts with a `.gitattributes`
+  of `* text=auto eol=lf`, which every `init` writes; otherwise a checkout on Windows changes the
+  bytes and the release no longer verifies.
+- Windows file systems have no executable bit: there, verification checks only that the files
+  listed under `executable` are files of the release. The bit is set again where the release is
+  checked out or unpacked on a system that has it.
+- Tools write their output in UTF-8 on every system.
+
+## Licences
+
+A release MUST carry the licence texts of its files in `dist/LICENSES/<SPDX identifier>.txt` and a
+`dist/REUSE.toml` that gives every file of the release its copyright and licence, following the
+[REUSE specification 3.3](https://reuse.software/spec-3.3/), so that a vendored release is
+compliant on its own. A release built from a base names the base, its version and its licence in
+the copyright text (attribution), for example "Open Conventions contributors: catalogue
+openconventions/handbook-base 0.1.0, …, CC-BY-4.0, adapted by Example Co". Every licence that a
+file of the release uses has its text in the release.
+
+REUSE reads licence texts only from `LICENSES/` at the root of a project, while the release's
+`REUSE.toml` applies to the vendored folder as it is. A consuming repository that follows REUSE
+therefore keeps the licence texts of its vendored releases in its own `LICENSES/`; the handbook's
+`apply` copies the missing ones and never overwrites one, and the audit reports missing ones
+([kit][kit] of handbook-base).
+
+[kit]: https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#in-the-build-and-in-repositories
+
+- The repository's root `REUSE.toml` MUST NOT cover the vendored release with an annotation of
+  `precedence = "aggregate"` or `"override"`: `aggregate` silently adds the repository's licence
+  to every file of the release, and `override` ignores the release's `REUSE.toml`. A pattern such
+  as `src/**` that leaves the folder out, or the default `closest`, keeps the release's data. The
+  audit warns about such an annotation.
+- `apply` never removes a licence text. When the handbook changes a licence, the old text stays
+  in `LICENSES/`, and `reuse lint` fails with an unused licence until it is removed; the audit
+  warns about texts that the vendored release does not ship and that nothing else in the
+  repository names.
+
+## Version source
+
+The version of the next release MUST come from one file `VERSION` next to the sources of the
+release; no other file repeats it. handbook-base ships its `VERSION` in `dist/`, where it is the
+catalogue's version; an organisation's handbook keeps its own `VERSION` next to `handbook.toml`.
+
+## Versioning
+
+Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+
+| Change | Version |
+| --- | --- |
+| Removing or renaming a file, a token, a rule ID or a parameter | major |
+| A new `MUST` rule, or a rule raised to `MUST` | major, announced one minor version earlier as `SHOULD` |
+| A new `revision` of a `MUST` rule that tightens it; a rule moved to another pack | major |
+| A new `revision` that refines or loosens a rule; a rule lowered from `MUST` to `SHOULD` | minor |
+| A new `SHOULD` or `MAY` rule, a new pack, a wider `applies_to`, a new parameter with a default, a new file | minor |
+| Wording, translations, fixes that keep the meaning | patch |
+
+Deprecation comes first: a rule, file or token MUST be marked deprecated for at least one minor
+version before a major removes it.
+
+## Changelog
+
+`CHANGELOG.md` MUST follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) with the
+categories Added, Changed, Deprecated, Removed, Fixed and Security. Organisations MAY translate the
+headings. The release notes of a version are its section of the changelog, `## [X.Y.Z]`, and every
+release MUST have one: the handbook's `check` and `build` report a `VERSION` without its section.
+Every major version MUST come with migration notes in a subsection `### Migration` of its section:
+what consumers change when they update; `build --since` reports a major version without it.

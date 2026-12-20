@@ -47,7 +47,7 @@ python3 external/brand-base/tools/brand.py build .
 Findings, `--json` and exit codes follow the [tooling contract][tooling] of Open Conventions.
 
 [skill]: https://github.com/openconventions/handbook-base/tree/main/skills/adopt-open-conventions
-[tooling]: https://github.com/openconventions/handbook-base/blob/main/spec/tooling.md
+[tooling]: https://github.com/openconventions/common/blob/main/spec/tooling.md
 
 ## Extension points (optional)
 
@@ -66,7 +66,7 @@ places follow the [extension model][extension-model] of Open Conventions
 - `deviations` for a [required variant](spec/assets.md#required-variants) the brand does not have;
 - a parent brand ([brand architecture](spec/architecture.md)).
 
-[extension-model]: https://github.com/openconventions/handbook-base/blob/main/spec/extension-model.md
+[extension-model]: https://github.com/openconventions/common/blob/main/spec/extension-model.md
 
 ## A brand in detail
 
@@ -108,7 +108,19 @@ sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/).
 | put the brand on a website | [spec/release.md](spec/release.md#on-the-web) |
 | look up a term | the [glossary][glossary] of Open Conventions |
 
-[glossary]: https://github.com/openconventions/handbook-base/blob/main/spec/glossary.md
+[glossary]: https://github.com/openconventions/common/blob/main/spec/glossary.md
+
+## Shared parts
+
+The release library `oc_release.py`, the manifest and findings schemas and the specifications shared
+by every base live in [common](https://github.com/openconventions/common). This repository vendors
+its release with vendir into `external/common/` (`vendir sync`), and `scripts/check` verifies it
+against its manifest and, while `vendir.yml` names the directory `../common/dist`, against that
+folder; the comparison ends when the source becomes a git tag. Until common is published,
+`vendir.yml` names the directory `../common/dist`; after its first release the source becomes a
+`git` source pinned to a tag `vX.Y.Z`. Every release of brand-base ships `tools/oc_release.py`, the
+schemas of common in `schemas/common/v1/` and its specification in `spec/common/`, so a vendored
+brand-base needs nothing else.
 
 ## Licence
 

@@ -1,9 +1,9 @@
 # Release
 
-A brand release follows the [release contract][releases] of the handbook base. Its `dist/` has
+A brand release follows the [release contract][releases] of common. Its `dist/` has
 this layout; a folder exists only if it has content.
 
-[releases]: https://github.com/openconventions/handbook-base/blob/main/spec/releases.md
+[releases]: ../external/common/spec/releases.md
 
 ```text
 dist/
@@ -57,8 +57,8 @@ repository that vendors a release keeps a copy of the release's licence texts th
 ## Manifest
 
 `dist/manifest.json` MUST validate against
-[`manifest.schema.json`](../schemas/v1/manifest.schema.json): the release manifest of the handbook
-base plus
+[`manifest.schema.json`](../schemas/v1/manifest.schema.json): the release manifest of common
+plus
 
 - `brand`: slug, name and `cssPrefix` of the brand, so a child brand can check its parent.
 - `licence` and `copyright`: those of the identity file, so a consumer that copies files of the
@@ -141,11 +141,11 @@ The release carries what belongs to the brand; a product adds what belongs to th
 ## Changelog
 
 A brand release has a `CHANGELOG.md` next to its version source (`design/CHANGELOG.md` for an
-embedded brand) that follows the [changelog rules][releases-changelog] of the handbook base: a
+embedded brand) that follows the [changelog rules][releases-changelog] of common: a
 section per version such as `## [1.2.0] - 2026-05-01`, and a section Migration for every major
 version. `build` fails if the version in `VERSION` has no section; `check` warns.
 
-[releases-changelog]: https://github.com/openconventions/handbook-base/blob/main/spec/releases.md#changelog
+[releases-changelog]: ../external/common/spec/releases.md#changelog
 
 ## Build
 
@@ -234,20 +234,20 @@ section Commands or as a new one. A text of a `LicenseRef-…` licence, or of an
 brand-base does not carry, is a placeholder too. Every text file it writes is UTF-8 with LF line
 endings, on every platform.
 
-Findings, `--json` and exit codes follow the [tooling contract][tooling] of the handbook base;
+Findings, `--json` and exit codes follow the [tooling contract][tooling] of common;
 `where` is relative to the brand root where possible, and hints point into the vendored release,
 such as `external/brand-base/spec/assets.md`. The release ships the schema of the findings as
-`schemas/handbook-base/v1/findings.schema.json`.
+`schemas/common/v1/findings.schema.json`.
 
-[tooling]: https://github.com/openconventions/handbook-base/blob/main/spec/tooling.md
+[tooling]: ../external/common/spec/tooling.md
 
 Run from a vendored release, `check` first verifies that release against its manifest and refuses
 to check anything with a changed copy of brand-base.
 
 The release of brand-base itself (`openconventions/brand-base`) contains `tools/brand.py`,
-`tools/oc_release.py` (the release library of the handbook base), `schemas/`, `profiles/`, its
+`tools/oc_release.py` (the release library of common), `schemas/`, `profiles/`, its
 documentation (`VERSION`, `CHANGELOG.md` and `spec/`), the licence texts `LICENSES/Apache-2.0.txt`
 (code) and `LICENSES/CC-BY-4.0.txt` (documentation) and a `REUSE.toml`.
-`schemas/handbook-base/v1/manifest.schema.json` and `findings.schema.json` are the handbook base's
-schemas with their `$id` unchanged, so a brand manifest and the `--json` output validate offline
-from the release; `build` validates the manifest it writes.
+`schemas/common/v1/manifest.schema.json` and `findings.schema.json` are the schemas of common
+with their `$id` unchanged, so a brand manifest and the `--json` output validate offline from the
+release; `build` validates the manifest it writes.

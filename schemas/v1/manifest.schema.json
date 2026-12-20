@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openconventions.github.io/brand-base/schemas/v1/manifest.schema.json",
   "title": "Brand release manifest",
-  "description": "dist/manifest.json of a brand release: the release manifest of the handbook base plus usage and assets.",
+  "description": "dist/manifest.json of a brand release: the release manifest of common plus usage and assets.",
   "allOf": [
     {
-      "$ref": "https://openconventions.github.io/handbook-base/schemas/v1/manifest.schema.json"
+      "$ref": "https://openconventions.github.io/common/schemas/v1/manifest.schema.json"
     }
   ],
   "type": "object",

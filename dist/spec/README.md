@@ -4,13 +4,13 @@ Version 0.1.0 (draft). This specification defines how a brand is kept as version
 sources, the names and formats of its exports, its colours and the release that websites, apps,
 documents and print use.
 
-The conformance language of the [handbook specification][handbook-spec] applies: BCP 14 key words
+The conformance language of the [shared specification][common-spec] applies: BCP 14 key words
 in capitals are normative. Terms such as placement, asset kind, collection kind, surface, context
 and variant have one meaning across Open Conventions, defined in the [glossary][glossary].
 
-[handbook-spec]: https://github.com/openconventions/handbook-base/blob/main/spec/README.md
-[glossary]: https://github.com/openconventions/handbook-base/blob/main/spec/glossary.md
-[extension-model]: https://github.com/openconventions/handbook-base/blob/main/spec/extension-model.md
+[common-spec]: common/README.md
+[glossary]: common/glossary.md
+[extension-model]: common/extension-model.md
 
 ## Principles
 

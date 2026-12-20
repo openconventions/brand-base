@@ -5,8 +5,17 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# The vendored part of handbook-base is unchanged since it was copied.
-(cd external/handbook-base && sha256sum --check --quiet SHA256SUMS)
+export PYTHONDONTWRITEBYTECODE=1
+
+# The vendored release of common is unchanged. While vendir.yml vendors it from the directory
+# ../common/dist (until common is published), it also equals that folder where it exists; once the
+# source is a git tag, the manifest is the only check.
+python3 external/common/tools/oc_release.py verify external/common
+if grep -qE '^[[:space:]]+path: \.\./common/dist[[:space:]]*$' vendir.yml && [ -d ../common/dist ] &&
+  ! diff -r ../common/dist external/common; then
+  echo "external/common differs from ../common/dist: run vendir sync" >&2
+  exit 1
+fi
 
 python3 scripts/validate_examples.py
 nixfmt --check flake.nix

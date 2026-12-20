@@ -1,8 +1,10 @@
+# dist/ and the vendored external/common/ carry their own REUSE.toml, which stays in charge of
+# their files (precedence "closest", spec/releases.md of common).
 version = 1
 
 [[annotations]]
 path = ["**/*.md", "spec/**", "docs/**"]
-precedence = "aggregate"
+precedence = "closest"
 SPDX-FileCopyrightText = "2026 Open Conventions contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
@@ -16,6 +18,8 @@ path = [
   "profiles/**",
   "dist/**",
   "tests/**",
+  "vendir.yml",
+  "vendir.lock.yml",
   "flake.nix",
   "flake.lock",
   "VERSION",
@@ -28,6 +32,6 @@ path = [
   ".claude/**",
   "REUSE.toml",
 ]
-precedence = "aggregate"
+precedence = "closest"
 SPDX-FileCopyrightText = "2026 Open Conventions contributors"
 SPDX-License-Identifier = "Apache-2.0"

@@ -19,6 +19,8 @@
           packages = [
             pkgs.git
             pkgs.gh
+            # Vendoring the release of common (vendir sync)
+            pkgs.vendir
             (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
             # The brand pipeline (tools/brand.py) renders PNG and PDF with rsvg-convert
             pkgs.librsvg

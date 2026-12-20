@@ -1,0 +1,12 @@
+# Licensing of the release openconventions/common, written by scripts/build. Do not edit.
+version = 1
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Open Conventions contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["spec/**", "CHANGELOG.md"]
+SPDX-FileCopyrightText = "2026 Open Conventions contributors"
+SPDX-License-Identifier = "CC-BY-4.0"

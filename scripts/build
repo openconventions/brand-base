@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Builds dist/ of brand-base, the release organisations vendor: the pipeline (tools/brand.py and
-the shared release library tools/oc_release.py), the schemas (with the handbook-base manifest
-schema in schemas/handbook-base/), the platform profiles and the documentation of the release
-(VERSION, CHANGELOG.md, spec/), with their licence texts in LICENSES/, a REUSE.toml, manifest.json
-and SHA256SUMS.
+the shared release library tools/oc_release.py of common), the schemas (with the manifest and
+findings schemas of common in schemas/common/), the platform profiles and the documentation of
+the release (VERSION, CHANGELOG.md, spec/ with the specification of common in spec/common/), with
+their licence texts in LICENSES/, a REUSE.toml, manifest.json and SHA256SUMS.
 
     scripts/build            writes dist/
     scripts/build --check    rebuilds into a temporary folder and compares it with dist/
@@ -22,22 +22,42 @@ import oc_release  # noqa: E402
 NAME = "openconventions/brand-base"
 SOURCES = {
     "tools/brand.py": ROOT / "tools/brand.py",
-    "tools/oc_release.py": ROOT / "external/handbook-base/tools/oc_release.py",
+    "tools/oc_release.py": ROOT / "external/common/tools/oc_release.py",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "schemas").rglob("*.json"))},
     # The brand manifest schema references it; shipped so a brand manifest validates offline
-    "schemas/handbook-base/v1/manifest.schema.json":
-        ROOT / "external/handbook-base/schemas/v1/manifest.schema.json",
+    "schemas/common/v1/manifest.schema.json": ROOT / "external/common/schemas/v1/manifest.schema.json",
     # The findings format of --json, so the output of brand.py validates offline from the release
-    "schemas/handbook-base/v1/findings.schema.json":
-        ROOT / "external/handbook-base/schemas/v1/findings.schema.json",
+    "schemas/common/v1/findings.schema.json": ROOT / "external/common/schemas/v1/findings.schema.json",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "profiles").glob("*.json"))},
     # The documentation travels with the release, so tools and agents link into the vendored copy.
     "VERSION": ROOT / "VERSION",
     "CHANGELOG.md": ROOT / "CHANGELOG.md",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "spec").glob("*.md"))},
+    # The specification of common, in the version of the shipped oc_release.py and schemas, so that
+    # hints and the specification point into the release (shipped_spec).
+    **{f"spec/common/{p.name}": p for p in sorted((ROOT / "external/common/spec").glob("*.md"))},
 }
+
 DOCUMENTATION = ["CHANGELOG.md", "spec/**"]
 EXECUTABLE = ["tools/brand.py"]
+
+
+def shipped_spec(rel, data):
+    """The text of a specification file as the release ships it: the copies of the specification of
+    common in spec/common/ say what they are and link the schemas of common in schemas/common/v1/;
+    links of spec/ into external/common/spec/ of this repository go to spec/common/."""
+    if rel.startswith("spec/common/"):
+        version = (ROOT / "external/common/VERSION").read_text(encoding="utf-8").strip()
+        title, _, rest = data.decode("utf-8").partition("\n")
+        rest = rest.replace("[`schemas/v1/`](../schemas/v1/)", "[`schemas/common/v1/`](../../schemas/common/v1/)")
+        rest = rest.replace("](../schemas/v1/", "](../../schemas/common/v1/")
+        note = (f"\n> Copy of `spec/{Path(rel).name}` of the release openconventions/common {version}, "
+                "shipped with this release; do not edit it. The source is the repository "
+                "openconventions/common.\n")
+        return f"{title}\n{note}{rest}".encode("utf-8")
+    if rel.startswith("spec/"):
+        return data.replace(b"../external/common/spec/", b"common/")
+    return data
 
 
 def licensing():
@@ -67,6 +87,7 @@ def reuse_toml(code, documentation):
 def build(out):
     code, documentation = licensing()
     files = {rel: source.read_bytes() for rel, source in SOURCES.items()}
+    files = {rel: shipped_spec(rel, data) for rel, data in files.items()}
     for _, licence in (code, documentation):
         files[f"LICENSES/{licence}.txt"] = (ROOT / "LICENSES" / f"{licence}.txt").read_bytes()
     files["REUSE.toml"] = reuse_toml(code, documentation).encode("utf-8")

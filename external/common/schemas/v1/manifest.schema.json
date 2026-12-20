@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/manifest.schema.json",
+  "$id": "https://openconventions.github.io/common/schemas/v1/manifest.schema.json",
   "title": "Release manifest",
   "description": "dist/manifest.json of any release built on Open Conventions. Other bases extend it with their own properties.",
   "type": "object",

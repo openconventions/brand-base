@@ -50,9 +50,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 import brand  # noqa: E402
 import oc_release  # noqa: E402
 
-# The findings format of Open Conventions, vendored from handbook-base and resolved offline.
+# The findings format of Open Conventions, vendored from common and resolved offline.
 FINDINGS = Draft202012Validator(
-    json.loads((ROOT / "external/handbook-base/schemas/v1/findings.schema.json").read_text()),
+    json.loads((ROOT / "external/common/schemas/v1/findings.schema.json").read_text()),
     registry=brand.registry())
 
 
@@ -1451,7 +1451,11 @@ class BaseReleaseTest(unittest.TestCase):
     def test_the_release_carries_its_documentation(self):
         dist = ROOT / "dist"
         for rel in ("VERSION", "CHANGELOG.md", "spec/README.md", "spec/designers.md", "spec/release.md"):
-            self.assertEqual((dist / rel).read_bytes(), (ROOT / rel).read_bytes(), rel)
+            # The links into external/common/spec/ of the repository go to spec/common/ of the release.
+            source = (ROOT / rel).read_bytes().replace(b"../external/common/spec/", b"common/")
+            self.assertEqual((dist / rel).read_bytes(), source, rel)
+        for rel in ("spec/common/releases.md", "spec/common/tooling.md"):
+            self.assertIn(b"> Copy of `spec/", (dist / rel).read_bytes(), rel)
         self.assertEqual((dist / "VERSION").read_text().strip(), json.loads((dist / "manifest.json").read_text())["version"])
 
     def test_no_file_of_the_release_states_rights_of_its_own(self):
@@ -1474,9 +1478,9 @@ class BaseReleaseTest(unittest.TestCase):
 
     def test_the_release_validates_findings_offline(self):
         dist = ROOT / "dist"
-        shipped = dist / "schemas/handbook-base/v1/findings.schema.json"
+        shipped = dist / "schemas/common/v1/findings.schema.json"
         self.assertEqual(shipped.read_bytes(),
-                         (ROOT / "external/handbook-base/schemas/v1/findings.schema.json").read_bytes())
+                         (ROOT / "external/common/schemas/v1/findings.schema.json").read_bytes())
         result = subprocess.run([sys.executable, dist / "tools/brand.py", "check", FIXTURES / "example-co", "--json"],
                                 capture_output=True, text=True)
         schema = json.loads(shipped.read_text())
@@ -1485,10 +1489,10 @@ class BaseReleaseTest(unittest.TestCase):
 
     def test_the_release_validates_brand_manifests_offline(self):
         dist = ROOT / "dist"
-        shipped = json.loads((dist / "schemas/handbook-base/v1/manifest.schema.json").read_text())
-        vendored = json.loads((ROOT / "external/handbook-base/schemas/v1/manifest.schema.json").read_text())
+        shipped = json.loads((dist / "schemas/common/v1/manifest.schema.json").read_text())
+        vendored = json.loads((ROOT / "external/common/schemas/v1/manifest.schema.json").read_text())
         self.assertEqual(shipped, vendored)
-        self.assertEqual(shipped["$id"], "https://openconventions.github.io/handbook-base/schemas/v1/manifest.schema.json")
+        self.assertEqual(shipped["$id"], "https://openconventions.github.io/common/schemas/v1/manifest.schema.json")
         with tempfile.TemporaryDirectory() as tmp:  # the build validates the manifest it writes
             result = subprocess.run(
                 [sys.executable, dist / "tools/brand.py", "build", FIXTURES / "example-co", "--out", Path(tmp) / "d"],

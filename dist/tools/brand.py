@@ -17,7 +17,7 @@ are relative to <brand-dir>. `build` writes to <brand-dir>/dist/, or to the
 product's dist/brand/ for an embedded brand, unless --out names another folder. `build --check`
 rebuilds into a temporary folder and compares it with <dist> byte for byte.
 
-Findings and exit codes follow the tooling contract of the handbook base (spec/tooling.md); with
+Findings and exit codes follow the tooling contract of common (spec/tooling.md); with
 --json a command prints them as one JSON object. Needs Python 3.11+ with jsonschema 4.18+ and
 rsvg-convert (librsvg).
 """
@@ -67,7 +67,7 @@ except ImportError as missing:  # the tool cannot run: exit code 2, in the findi
 TOOLS = Path(__file__).resolve().parent
 BASE = TOOLS.parent
 sys.dont_write_bytecode = True  # a vendored release must stay exactly as its manifest lists it
-for _lib in (TOOLS, BASE / "external" / "handbook-base" / "tools"):
+for _lib in (TOOLS, BASE / "external" / "common" / "tools"):
     if (_lib / "oc_release.py").is_file():
         sys.path.insert(0, str(_lib))
         break
@@ -239,9 +239,9 @@ def base_version():
 
 
 def registry():
-    """Every schema of brand-base and the handbook-base schemas it references, by $id: from
-    external/handbook-base/ in this repository, from schemas/handbook-base/ in its release."""
-    folders = (BASE / "schemas", BASE / "external" / "handbook-base" / "schemas")
+    """Every schema of brand-base and the schemas of common it references, by $id: from
+    external/common/ in this repository, from schemas/common/ in its release."""
+    folders = (BASE / "schemas", BASE / "external" / "common" / "schemas")
     schemas = (read_json(p) for folder in folders for p in sorted(folder.rglob("*.schema.json")))
     return Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
 

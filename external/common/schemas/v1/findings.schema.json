@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/findings.schema.json",
+  "$id": "https://openconventions.github.io/common/schemas/v1/findings.schema.json",
   "title": "Findings of a tool",
   "description": "The one JSON object that a command of a tool of Open Conventions prints to stdout with --json (spec/tooling.md). ok is false exactly when a finding is an error.",
   "type": "object",
