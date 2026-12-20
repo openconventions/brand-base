@@ -6,8 +6,8 @@
   ],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "53cc7206345e393b673d872b8c2d83afb06c8db4ff8a40788ce7764dcadb7c6f",
-      "bytes": 16979
+      "sha256": "34de511e2d4829144a2cb4d28d1013af01b1827468525e8dcc6e56ed195ec5e6",
+      "bytes": 17165
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -98,8 +98,8 @@
       "bytes": 2769
     },
     "spec/release.md": {
-      "sha256": "afd077fc4f315069f977a955be2f6da5de960cbac3c652d3e8d01f30e37ce99b",
-      "bytes": 17695
+      "sha256": "b3943886c5db57f917efe4ac2c998496b73d29918d82b26008ab6e3564bcf9a1",
+      "bytes": 18112
     },
     "tools/brand.py": {
       "sha256": "6ded11763b6a4c69898480e3613fabb8a0ebd572933556457ba1c98077800d9e",

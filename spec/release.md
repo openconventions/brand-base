@@ -83,6 +83,12 @@ plus
 - `roles`: per context the brand roles in the order of `tokens/brand.css`: the five,
   `focus-on-brand` if the brand has it, and own roles `x-<name>` ([colours](colour.md#in-the-release)).
 
+The objects `brand`, `usage`, the entries of `assets` and the entries of `collections` are closed:
+a consumer such as design-system-base validates a brand release against the schema of the
+brand-base version it supports, so a new field in one of them is a breaking change for consumers
+and needs the next minor version before 1.0 (the next major version after it), whatever it would
+count as for the release itself.
+
 <!-- validate: manifest.schema.json -->
 ```json
 {

@@ -114,6 +114,9 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- The release specification says that a new field in a closed object of the manifest (`brand`,
+  `usage`, the entries of `assets` and `collections`) is a breaking change for consumers.
+
 - Office files of collections may keep ordinary hyperlinks, like `/URI` in a PDF: an external
   hyperlink relationship to `https:` or `mailto:` in OOXML, and `<text:a>` or `<draw:a>` to
   `https:` or `mailto:` in OpenDocument. Every other external relationship (attached templates,
