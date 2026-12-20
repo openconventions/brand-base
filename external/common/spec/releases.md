@@ -14,6 +14,10 @@ system).
   which is derived from it.
 - Files that must be executable MUST be listed under `executable`; the list MAY be empty but MUST
   be present.
+- `dist/` MUST hold only files and folders, no symbolic links, which could lead out of the
+  release; verification reports every link. A matching manifest proves that a folder is complete
+  and unchanged since it was written, not who wrote it: whoever can change the files can also
+  write a new manifest.
 - `dist/SHA256SUMS` SHOULD repeat the hashes in the format of `sha256sum`, including
   `manifest.json`, so anyone can verify a release without tooling; if present, it MUST match.
 - A consumer SHOULD verify the vendored files against the manifest offline, without access to the
@@ -85,9 +89,11 @@ version before a major removes it.
 
 ## Changelog
 
-`CHANGELOG.md` MUST follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) with the
-categories Added, Changed, Deprecated, Removed, Fixed and Security. Organisations MAY translate the
-headings. The release notes of a version are its section of the changelog, `## [X.Y.Z]`, and every
-release MUST have one: the handbook's `check` and `build` report a `VERSION` without its section.
-Every major version MUST come with migration notes in a subsection `### Migration` of its section:
-what consumers change when they update; `build --since` reports a major version without it.
+`CHANGELOG.md` SHOULD follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) with
+the categories Added, Changed, Deprecated, Removed, Fixed and Security. Organisations MAY translate
+the headings and MAY use category names of their own below a version. The release notes of a
+version are its section of the changelog, `## [X.Y.Z]`, and every release MUST have one: the
+handbook's `check` and `build` report a `VERSION` without its section. Every major version MUST
+come with migration notes in a subsection `### Migration` of its section: what consumers change
+when they update; `build --since` reports a major version without it. These two headings are all
+that the tools check.

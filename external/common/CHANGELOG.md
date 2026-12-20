@@ -20,3 +20,23 @@ All notable changes to this repository are documented here. The format follows
   changelog, the specification, the schemas, the release library, its licence texts and
   `REUSE.toml`, `manifest.json` and `SHA256SUMS` written by its own `oc_release.py`, checked for
   freshness by the gate.
+- `spec/tooling.md`: the interface of checks that a tool runs for one repository, such as the kit
+  components of kind `check` of the handbook's audit: an executable or Python file that gets the
+  repository and its options (`--options <JSON>`), prints exactly one findings object, uses the
+  shared exit codes, uses no network and writes nothing; the runner names the check, puts the
+  repository in front of `where` and turns a failing or misbehaving check into an error of its
+  own. The glossary has the term "check".
+- `oc_release.py --help`, and `verify` takes several folders (`<folder>: <problem>` and one line
+  per folder); a wrong command line prints the usage and exits with 2.
+- `spec/releases.md` says that the tools check only `## [X.Y.Z]` and, for a major version,
+  `### Migration` in a changelog, so own category names below a version are allowed.
+- `oc_release.verify` reports every symbolic link in a release (a release holds only files and
+  folders), and its problems no longer start with the folder, so `verify` of the command line
+  names it once; `spec/releases.md` says what a matching manifest proves.
+- `spec/tooling.md`: the trust model of checks (the runner runs only checks of its own release,
+  never code of an examined repository, with a small environment, isolated Python and at most 1 MiB
+  per output stream) and that the runner checks `tool`, `command` and `target` of a check's
+  findings. The runner also runs no check from a release inside an examined repository, passes
+  only absolute search-path folders outside it, reads the output while it is written and ends the
+  check with every process it started; options come from the release, and check authors run no
+  command by a relative path, as the working directory is untrusted input.

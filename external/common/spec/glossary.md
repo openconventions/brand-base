@@ -18,6 +18,7 @@ kind, asset kind) and listed under [words with more than one meaning](#words-wit
 | Own name | A name an organisation adds in a registered place; it starts with `X-` (rule IDs and families) or `x-` (everything else). | [Extension model](extension-model.md#prefixes) |
 | Extension point | A registered place where an organisation adds its own items. | [Extension model](extension-model.md) |
 | Findings | The results of a tool: one per line for people, or one JSON object with `--json`; each has a level, where, a message and a hint. | [Tooling](tooling.md#findings) |
+| Check | A small program that a tool runs for one repository and whose findings join the tool's own, such as a kit component of kind `check` in the handbook's audit. | [Tooling](tooling.md#checks) |
 | Operator | The person who instructs an agent or does the work in a repository. | [Profiles](https://github.com/openconventions/handbook-base/blob/main/spec/profiles.md#precedence) |
 
 ## Handbook (handbook-base)
@@ -42,7 +43,7 @@ kind, asset kind) and listed under [words with more than one meaning](#words-wit
 | Repository kind | What a repository holds: `code`, `docs`, `assets`, `data` or `infra`; rules and kit components name the kinds they apply to. | [Profiles](https://github.com/openconventions/handbook-base/blob/main/spec/profiles.md#repository-declaration) |
 | Kit | The files besides rules that a handbook release carries, one kit component per folder. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md) |
 | Kit component | One part of the kit, such as an agent skill, a hook or a template; never a part of a user interface. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#components) |
-| Component kind | What a kit component is: `skill`, `hook`, `config`, `template`, `workflow`, `script` or an own `x-` kind. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#components) |
+| Component kind | What a kit component is: `skill`, `hook`, `config`, `template`, `workflow`, `script`, `check` or an own `x-` kind. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#components) |
 | Delivery | How a kit component reaches a repository: **reference**, a link into the vendored release, or **scaffold**, a copy that then belongs to the repository. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#delivery) |
 | Agents' core | `agents/handbook.md` of a handbook release, linked to `.agents/handbook.md` in every repository. | [Profiles](https://github.com/openconventions/handbook-base/blob/main/spec/profiles.md#build-output) |
 | Audit | The check of the organisation's deviations and of its repositories against the handbook, with the conformance report. | [Deviations](https://github.com/openconventions/handbook-base/blob/main/spec/deviations.md#audit-and-conformance-report) |

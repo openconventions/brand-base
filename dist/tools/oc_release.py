@@ -5,7 +5,7 @@ Python standard library only. Functions:
 - write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True)
 - write_sha256sums(dist)
 - verify(dist) -> list of problems (offline: manifest, hashes, sizes, executable bits where the
-  file system has them, no strays, SHA256SUMS)
+  file system has them, no strays, no symbolic links, SHA256SUMS)
 - replace_problem(out, name) -> why out may not be replaced by a release called name, or None
 - deterministic_zip(dist, out, top) -> Path
 - SEMVER: a regular expression for a version X.Y.Z[-pre-release] without leading zeros
@@ -13,8 +13,13 @@ Python standard library only. Functions:
 Text files are written with \n line endings on every system, so hashes are the same everywhere.
 
 Command line:
-    python3 oc_release.py verify <dist>
+    python3 oc_release.py verify <dist> [<dist> ...]
     python3 oc_release.py zip <dist> <out.zip> <top-folder>
+    python3 oc_release.py --help
+
+verify checks each folder and prints its problems as <folder>: <problem>, then one line per folder;
+the exit code is 0 when every folder matches its manifest, 1 when one does not and 2 for a wrong
+command line (spec/tooling.md).
 """
 
 import hashlib
@@ -124,9 +129,12 @@ def verify(dist):
     try:
         manifest = json.loads((dist / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        return [f"{dist}: no readable {MANIFEST}: {error}"]
+        return [f"no readable {MANIFEST}: {error}"]
     if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
-        return [f"{dist}: {MANIFEST} has no files table"]
+        return [f"{MANIFEST} has no files table"]
+    links = sorted(p.relative_to(dist).as_posix() for p in dist.rglob("*") if p.is_symlink())
+    if links:  # a release holds only files and folders; a link could lead anywhere
+        return [f"{rel}: is a symbolic link; a release holds no links" for rel in links]
     listed = manifest["files"]
     present = {p.relative_to(dist).as_posix() for p in _files(dist)}
     for rel in sorted(set(listed) - present):
@@ -174,17 +182,29 @@ def deterministic_zip(dist, out, top):
     return out
 
 
+def usage():
+    """The command-line part of the module's documentation."""
+    return __doc__[__doc__.index("Command line:"):].strip()
+
+
 def main(argv):
-    if len(argv) == 3 and argv[1] == "verify":
-        problems = verify(argv[2])
-        for problem in problems:
-            print(problem)
-        print(f"verify: {argv[2]}: {'ok' if not problems else f'{len(problems)} problem(s)'}")
-        return 1 if problems else 0
-    if len(argv) == 5 and argv[1] == "zip":
-        print(deterministic_zip(argv[2], argv[3], argv[4]))
+    args = argv[1:]
+    if args and args[0] in ("-h", "--help", "help"):
+        print(usage())
         return 0
-    print(__doc__.strip().splitlines()[-3:][0], file=sys.stderr)
+    if len(args) >= 2 and args[0] == "verify" and not any(arg.startswith("-") for arg in args[1:]):
+        failed = 0
+        for folder in args[1:]:
+            problems = verify(folder)
+            for problem in problems:
+                print(f"{folder}: {problem}")
+            print(f"verify: {folder}: {'ok' if not problems else f'{len(problems)} problem(s)'}")
+            failed += bool(problems)
+        return 1 if failed else 0
+    if len(args) == 4 and args[0] == "zip":
+        print(deterministic_zip(args[1], args[2], args[3]))
+        return 0
+    print(f"oc_release.py: wrong command line: {' '.join(args) or '(none)'}\n\n{usage()}", file=sys.stderr)
     return 2
 
 

@@ -1323,6 +1323,28 @@ class InitTest(Case):
         other = self.init("--licence", "MIT", target=self.tmp / "other")
         self.assertIn("https://spdx.org/licenses/MIT.html", (other / "LICENSES/MIT.txt").read_text())
 
+    def test_placeholder_licence_texts(self):
+        # A LicenseRef-… has no text on spdx.org: its placeholder asks for the organisation's terms.
+        root = self.init()
+        text = (root / "LICENSES/LicenseRef-Example-Brand.txt").read_text()
+        self.assertIn("Placeholder of brand.py init", text)
+        self.assertNotIn("spdx.org", text)
+        self.assertIn("Replace the terms in `LICENSES/LicenseRef-Example-Brand.txt` and the summary",
+                      (root / "README.md").read_text())
+        # A licence text that is already there is kept and is no placeholder, for init and for check.
+        kept = self.tmp / "kept"
+        (kept / "LICENSES").mkdir(parents=True)
+        (kept / "LICENSES/LicenseRef-Example-Brand.txt").write_text("All rights reserved.\n")
+        code, result = run_json("init", kept, *self.CHOICE, "--force")
+        self.assertEqual(code, 0, result)
+        self.assertEqual([(f["level"], f["message"]) for f in result["findings"]
+                          if f["where"] == "LICENSES/LicenseRef-Example-Brand.txt"], [("note", "exists and was kept")])
+        self.assertEqual((kept / "LICENSES/LicenseRef-Example-Brand.txt").read_text(), "All rights reserved.\n")
+        self.assertIn("3. Replace the summary in `RIGHTS.md`.", (kept / "README.md").read_text())
+        code, result = run_json("check", kept)
+        self.assertEqual(code, 0, result)
+        self.assertFalse([f for f in result["findings"] if f["where"].startswith("LICENSES/")])
+
     def test_an_embedded_brand(self):
         product = self.tmp / "website"
         product.mkdir()

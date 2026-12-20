@@ -71,3 +71,67 @@ Reports beyond the findings, such as the conformance report of the handbook's au
 named by options, never into stdout next to the findings object. The schema is a versioned
 contract: the bases vendor it from `common` with the release library, and a new optional field is
 a minor change.
+
+## Checks
+
+A check is a small program that another tool, the runner, starts for one repository and whose
+findings join the runner's own, such as the kit components of kind `check` that the handbook's
+audit runs. Organisations write them for what the bases do not check themselves, in any field: the
+shape of a workflow file, a required section of a minutes template, the settings of a repository.
+
+- A check MUST be an executable file, or a Python file (`.py`) that the runner starts with its own
+  Python interpreter; a Python check SHOULD need only the standard library.
+- The runner starts it as `<check> <repository> --options <JSON object>`, with the absolute path of
+  the repository as the only argument before the options, and with the repository as the working
+  directory. The JSON object holds the check's options with the values the organisation set in its
+  release, not values of the repository; a check MUST accept a missing `--options`, which stands for
+  `{}`, so that people can run it by hand.
+- A check MUST print exactly one findings object to stdout, valid against
+  [`findings.schema.json`](../schemas/v1/findings.schema.json), and nothing else: `tool` is its
+  ID, `version` its own version or that of the release it ships with (`0.0.0` if it has none),
+  `command` is `check`, `target` the repository as given, and `where` is relative to the
+  repository. Diagnostics MAY go to stderr.
+- It MUST use the exit codes above: 0 for no errors, 1 for errors found, 2 when it could not run.
+- It MUST NOT use the network and MUST NOT write anything, neither into the repository nor into
+  the release it ships with; temporary files go to the system's temporary folder and are removed.
+  It SHOULD finish within seconds; the runner MAY stop it after a time limit.
+
+The findings object of a check that found an error:
+
+<!-- validate: findings.schema.json -->
+```json
+{
+  "tool": "x-minutes-template",
+  "version": "1.2.0",
+  "command": "check",
+  "target": "/srv/example-co/club-board",
+  "ok": false,
+  "findings": [
+    {
+      "level": "error",
+      "where": "templates/minutes.md",
+      "message": "has no section 'Decisions'",
+      "hint": "Add a section '## Decisions' to templates/minutes.md."
+    }
+  ]
+}
+```
+
+A check is code of the organisation that runs on the runner's machine, so the runner trusts only
+its own copy: it runs checks from its own release, such as the organisation's handbook release,
+never from files of a repository it examines, also not from a release that lies inside such a
+repository, since whoever can change those files can also rewrite their manifest. The examined
+repository is input that the check reads; it only selects which checks apply to it, and the
+options come from the release. The runner starts a check with a small environment (a search path
+of absolute folders outside the repository, the home and temporary folders, the language
+settings), not with its own secrets, starts a Python check isolated from the repository's and the
+user's modules, reads at most 1 MiB of each output stream while it is written, and ends the check
+together with every process it started. A check MUST NOT run commands by a relative path or look
+for them in its working directory: that directory is the repository, untrusted input.
+
+The runner MUST NOT fail because of a check. It names the check in each of its findings and puts the
+repository in front of `where`, so that findings of several repositories stay apart. A check that
+exits with 2, runs out of time, cannot be started, prints anything other than one valid findings
+object (with its ID as `tool`, `check` as `command` and the repository as `target`), or whose exit
+code disagrees with `ok`, becomes one error of the runner that says so, next to the findings it
+printed, if any.

@@ -6,8 +6,8 @@
   ],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "3abedee963d86255fe3feace903c86d510aa71c13168c18df284f794fa9c1b4f",
-      "bytes": 13563
+      "sha256": "01abc3e65c96f71ed154f572bf93863f384ea7e66b19f3a87853b1164a034d3a",
+      "bytes": 14040
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -66,24 +66,24 @@
       "bytes": 3719
     },
     "spec/common/README.md": {
-      "sha256": "408f36f5d614403d4f5ab12705daa303ea38e16426d89987179f3fb6652256d1",
-      "bytes": 1411
+      "sha256": "1c1ffe01a061d5b23aad038af1e5435ffa7295936e0913390d8d4b66834c36cf",
+      "bytes": 1457
     },
     "spec/common/extension-model.md": {
       "sha256": "d6fb0e58aa45a2a9d3db5d2f178fc721c8325fcf6b9e5a3ba9ffca35d878b149",
       "bytes": 3970
     },
     "spec/common/glossary.md": {
-      "sha256": "81a561e195474ed574caaeb72c8fdf77fe417f8fabec32ff26fb6fd1b10643f1",
-      "bytes": 13408
+      "sha256": "5bcf5ff3c857b1555d0bafa9ab9713bab02914f9fd3d56d9d04bd195fe4a4cec",
+      "bytes": 13617
     },
     "spec/common/releases.md": {
-      "sha256": "7c4c17cd2476e257a0d289e33443ba8f5388c202c65d9972c5d73808a8d2fdf8",
-      "bytes": 5889
+      "sha256": "238afb0591366705c4492c980aab3ecfd41242656a8f95f4f6b160391f56177e",
+      "bytes": 6302
     },
     "spec/common/tooling.md": {
-      "sha256": "205873504199710971f5f88d69956e74ea507f5d440c37b3fc9ac0315b8c981e",
-      "bytes": 3636
+      "sha256": "6872480ff182ee95332842059e58e516795b96eb546eef82183d771026475856",
+      "bytes": 7432
     },
     "spec/designers.md": {
       "sha256": "32ff9704a14c3810e07b79c9a0fd94801a4a5da062833928208178b441e62a5e",
@@ -102,12 +102,12 @@
       "bytes": 14873
     },
     "tools/brand.py": {
-      "sha256": "00744c3b1218a2eb9d775bd857c63e1270247ea6413a2d846213fb5f58f0c3a4",
-      "bytes": 97367
+      "sha256": "2602abdb807d68d67cadd732e236ec11a890fc20414537eed596e203f5cb785e",
+      "bytes": 97695
     },
     "tools/oc_release.py": {
-      "sha256": "06a01248d6fdeaf5b306a00f05bfd6ec9ff4d6dcbfdeab1ff1eca7c6d6ef3597",
-      "bytes": 7874
+      "sha256": "835fd386b41f8598ccf5b0eea655c4786be23483ae8e42beb41865626f8754c9",
+      "bytes": 8882
     }
   }
 }

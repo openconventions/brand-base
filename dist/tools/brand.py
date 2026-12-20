@@ -1572,6 +1572,10 @@ def init_files(args):
         "web": {"profile": "web-2026", "favicon": f"{home}/web/favicon.svg"},
     }
     known = BASE / "LICENSES" / f"{licence}.txt"
+    # The licence text is a placeholder only when init writes one: neither the base ships the text nor
+    # does the folder hold it already, as when the people put their terms there before init.
+    kept = (args.dir / "LICENSES" / f"{licence}.txt").exists()
+    terms = (f"the terms in `LICENSES/{licence}.txt` and " if not known.is_file() and not kept else "")
     if known.is_file():
         licence_text = known.read_text(encoding="utf-8")
     elif licence.startswith("LicenseRef-"):
@@ -1614,7 +1618,7 @@ def init_files(args):
             f"1. Replace the SVGs in `{home}/logo/` and `{home}/web/favicon.svg` with the brand's artwork: "
             "text as paths, a `<title>` naming the brand, `role=\"img\"`.\n"
             f"2. Replace the colours in `{home}/tokens.json` with the brand's palette and roles.\n"
-            f"3. Replace the terms in `LICENSES/{licence}.txt` and the summary in `RIGHTS.md`.\n"
+            f"3. Replace {terms}the summary in `RIGHTS.md`.\n"
             f"4. Describe each release in `{changelog}` before you build it.\n\n"
             "`check` warns about every placeholder that is left; the commands are in `AGENTS.md`. What a\n"
             "designer delivers: `spec/designers.md` of the vendored brand-base.\n"),

@@ -20,7 +20,7 @@ capitals, as shown here.
 1. [Releases](releases.md): the release contract shared by every base repository, licences and
    versioning.
 2. [Tooling](tooling.md): the exit codes and the machine-readable findings (`--json`) shared by
-   the tools of every base.
+   the tools of every base, and the interface of checks that a tool runs.
 3. [Extension model](extension-model.md): the six steps in which every base of Open Conventions
    is specialised.
 4. [Glossary](glossary.md): the terms of every base, one meaning per word.

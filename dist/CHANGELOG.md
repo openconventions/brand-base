@@ -167,3 +167,9 @@ All notable changes to this repository are documented here. The format follows
   the specification of the release links the documents of common there (`external/common/spec/` in
   this repository, rewritten by `scripts/build`). The comparison of `external/common/` with
   `../common/dist` runs only while `vendir.yml` names that directory.
+- `brand.py init` asks in the README to replace the licence text only when it wrote a placeholder,
+  not for a licence text it kept or that the base ships; the placeholder of a `LicenseRef-…`
+  licence asks for the organisation's terms without an spdx.org link, which tests now show.
+- The vendored release of common has the interface of checks with its trust model,
+  `oc_release.py --help`, `verify` of several folders and `verify` reporting symbolic links in a
+  release.
