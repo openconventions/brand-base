@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openconventions.github.io/brand-base/schemas/v1/profile.schema.json",
+  "name": "x-social",
+  "description": "An own profile of Example Co: the profile image of its social media accounts.",
+  "outputs": [
+    { "path": "social/{slug}-avatar-400.png", "source": ["appIcon", "favicon"], "format": "png", "width": 400, "height": 400, "usage": "avatar" }
+  ]
+}

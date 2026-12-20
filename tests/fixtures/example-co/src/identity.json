@@ -4,6 +4,8 @@
   "name": "Example Co",
   "cssPrefix": "ex",
   "release": "example-co/brand",
+  "licence": "LicenseRef-Example-Co-Brand",
+  "copyright": "2026 Example Co",
   "assets": [
     {
       "source": "src/logo/horizontal.svg",
@@ -46,6 +48,25 @@
       "treatment": "color",
       "surface": "light",
       "minWidth": { "px": 48 },
+      "clearSpace": 0.25,
+      "licence": "LicenseRef-Example-Mascot",
+      "copyright": ["2025 Example Illustration Studio", "2026 Example Co"]
+    },
+    {
+      "source": "src/logo/horizontal-black.svg",
+      "kind": "logo",
+      "layout": "horizontal",
+      "treatment": "black",
+      "surface": "light",
+      "minWidth": { "px": 96, "mm": 25 },
+      "clearSpace": 0.5
+    },
+    {
+      "source": "src/logo/symbol-black.svg",
+      "kind": "symbol",
+      "treatment": "black",
+      "surface": "light",
+      "minWidth": { "px": 16 },
       "clearSpace": 0.25
     }
   ],
@@ -63,12 +84,17 @@
       "weight": 400,
       "source": "https://example.com/fonts/example-sans",
       "licence": "LicenseRef-Example-Proprietary",
+      "copyright": "2026 Example Type Foundry",
       "fallback": "system-ui, sans-serif",
       "redistribute": false
     }
   ],
+  "collections": [
+    { "kind": "icons", "source": "src/icons", "types": ["svg"] },
+    { "kind": "patterns", "source": "src/patterns", "types": ["svg", "png"] }
+  ],
   "web": {
-    "profile": "web-2026",
+    "profile": ["web-2026", "x-social"],
     "favicon": "src/web/favicon.svg",
     "appIcon": "src/logo/symbol.svg",
     "maskable": "src/web/maskable.svg",

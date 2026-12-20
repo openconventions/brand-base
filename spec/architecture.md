@@ -14,6 +14,8 @@ shows a client's brand next to its own.
     "name": "Example Pay",
     "cssPrefix": "exp",
     "release": "example-co/brand-pay",
+    "licence": "LicenseRef-Example-Co-Brand",
+    "copyright": "2026 Example Co",
     "assets": [
       {
         "source": "src/logo/horizontal.svg",
@@ -52,8 +54,19 @@ shows a client's brand next to its own.
 
 - **Separate:** a repository `brand` of its own, consumed through its releases. Right for a brand
   used by more than one product.
-- **Embedded:** `design/brand/identity.json`, `design/brand/tokens.json` and the SVG sources in
-  `design/brand/` inside the one product that uses it, built with the same tooling and the same
-  checks. Right for a client website or a single product.
+- **Embedded:** `design/brand/identity.json`, `design/brand/tokens.json`, the SVG sources and own
+  platform profiles in `design/brand/` inside the one product that uses it, built with the same
+  tooling and the same checks. Right for a client website or a single product.
+
+| | Separate | Embedded |
+| --- | --- | --- |
+| Identity file, tokens, sources | `src/` | `design/brand/` |
+| Own platform profiles | `profiles/` | `design/brand/profiles/` |
+| Version | `VERSION` | `design/VERSION`, shared with the product's design system |
+| `RIGHTS.md`, `LICENSES/` | the brand root | the product's root |
+| Release (the default of `build`) | `dist/` | `dist/brand/` of the product, next to `dist/design-system/` |
+
+An embedded brand has one version source: `design/VERSION`; a `VERSION` at the product's root is
+the product's own and is not read for the brand.
 
 A brand moves from embedded to separate when a second product needs it.

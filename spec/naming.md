@@ -38,5 +38,14 @@ example-symbol-mono-on-dark.pdf
   resources, the web app manifest) do not follow the grammar; they live in `favicon/` and
   `app/<platform>/`.
 - Files in `social/` start with the slug and name their purpose:
-  `<slug>-avatar[-<size>]`, `<slug>-og[-<width>]` (the link preview), plus registered extras.
+  `<slug>-avatar[-<size>]`, `<slug>-og[-<width>]` (the link preview), plus the files of
+  [own platform profiles](identity.md#own-platform-profiles), whose names SHOULD start with the slug
+  too.
 - All names are lower-case ASCII with hyphens.
+
+## Collections
+
+Files of a [collection](assets.md#collections) keep their names and subfolders below `<kind>/`
+(`icons/arrow-right.svg`, `office/letter.en.dotx`): each part is lower-case ASCII with hyphens,
+dots separate the extension and qualifiers such as a language. Consumers find them through
+`collections` in the manifest.

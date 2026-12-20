@@ -5,6 +5,14 @@
     "tools/brand.py"
   ],
   "files": {
+    "LICENSES/Apache-2.0.txt": {
+      "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+      "bytes": 10280
+    },
+    "REUSE.toml": {
+      "sha256": "6c9b06bf545fcba3ad8e2fe6a603231dc820c06e5ed9521e9ad3b0d59b8a923a",
+      "bytes": 260
+    },
     "profiles/web-2026.json": {
       "sha256": "94e4a86fdaaf41d4c9e14e1ac4c7b084cc029bc3bc77316f16444cc4baa7f0a3",
       "bytes": 1971
@@ -14,20 +22,20 @@
       "bytes": 2217
     },
     "schemas/v1/identity.schema.json": {
-      "sha256": "897ce88482b6194203d7ac374a80b4bbde8d626b9f7c364f677024596243ee71",
-      "bytes": 10465
+      "sha256": "9d50676339f6b6551134ffb60b0459070f5d600c4b3f6535a7eb8ad6e2b04a1d",
+      "bytes": 15790
     },
     "schemas/v1/manifest.schema.json": {
-      "sha256": "2d4d132b5e6a197ab8c135b7c4f80ccc8671b03934e0a106ed37a30bfce78be4",
-      "bytes": 4332
+      "sha256": "c3c4104fe52c1b9613e228a5f374537b3c6f5cc256d5d722f2ffd0e79c096b23",
+      "bytes": 6637
     },
     "schemas/v1/profile.schema.json": {
-      "sha256": "7c798214f3f6a59a8e6d3ba1a1bda00ffa95d4d4fe0e0ad8aa49b36fd27b8126",
-      "bytes": 3786
+      "sha256": "65d5c7c9fb009e59867b23f78d7de1a1ec4dca61c9cd3bd9005d3c8877e8dbda",
+      "bytes": 4423
     },
     "tools/brand.py": {
-      "sha256": "dfb784dfd1d31cd623f0b31d7a6fc322b2bb1676193111f877ad7c1061ae5db3",
-      "bytes": 43432
+      "sha256": "7dfa1d0ba64007425a374007fa738a3152c04bede592dee9ba69aac87835bbb0",
+      "bytes": 61663
     },
     "tools/oc_release.py": {
       "sha256": "db2c9a30f58195a5c7c21a1d6b92aeb6c8c0babac2ca61ce58233720a2ad4304",

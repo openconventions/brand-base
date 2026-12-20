@@ -2,13 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
   "title": "Brand identity file",
-  "description": "src/identity.json: the registry of a brand's assets, vocabulary, fonts and parent.",
+  "description": "src/identity.json: the registry of a brand's assets, vocabulary, fonts, licence and parent.",
   "type": "object",
   "required": [
     "slug",
     "name",
     "cssPrefix",
     "release",
+    "licence",
+    "copyright",
     "assets"
   ],
   "additionalProperties": false,
@@ -114,6 +116,34 @@
       "type": "string",
       "pattern": "\\.svg$",
       "description": "Path of an SVG source, relative to the brand's root."
+    },
+    "spdx": {
+      "type": "string",
+      "pattern": "^(LicenseRef-[A-Za-z0-9.-]+|[A-Za-z0-9][A-Za-z0-9.+-]*)$",
+      "description": "One SPDX licence identifier such as CC-BY-4.0, or LicenseRef-<name> for own terms; no expression."
+    },
+    "profile": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A platform profile: one of brand-base, e.g. web-2026, or an own one x-<name> in the brand's profiles/."
+    },
+    "copyright": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$"
+          }
+        }
+      ],
+      "description": "A copyright line such as 2026 Example Co, or one line per holder; SPDX-FileCopyrightText in REUSE.toml."
     }
   },
   "properties": {
@@ -136,6 +166,14 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$",
       "description": "Name of the release in its manifest: <owner>/<repository>. The version comes from the file VERSION next to src/."
+    },
+    "licence": {
+      "$ref": "#/$defs/spdx",
+      "description": "Licence of the brand's release; its text is LICENSES/<licence>.txt at the brand root, e.g. LicenseRef-Example-Brand for all-rights-reserved terms."
+    },
+    "copyright": {
+      "$ref": "#/$defs/copyright",
+      "description": "Copyright line(s) of the release, e.g. 2026 Example Co."
     },
     "assets": {
       "type": "array",
@@ -195,6 +233,19 @@
           },
           "widths": {
             "$ref": "#/$defs/widths"
+          },
+          "licence": {
+            "$ref": "#/$defs/spdx",
+            "description": "Licence of this artwork if it differs from the brand's; its text is LICENSES/<licence>.txt."
+          },
+          "copyright": {
+            "$ref": "#/$defs/copyright",
+            "description": "Copyright of this artwork if it differs from the brand's, e.g. of an outside illustrator."
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "An own addition of the organisation; the tooling ignores it."
           }
         }
       }
@@ -298,9 +349,12 @@
             "pattern": "^[0-9a-f]{64}$"
           },
           "licence": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9.+-]+$",
+            "$ref": "#/$defs/spdx",
             "description": "One SPDX licence identifier, e.g. OFL-1.1 or LicenseRef-Example; names the licence text fonts/<licence>.txt."
+          },
+          "copyright": {
+            "$ref": "#/$defs/copyright",
+            "description": "Copyright line(s) of the font, as its licence requires them to travel with the file; needed for a shipped font."
           },
           "fallback": {
             "type": "string",
@@ -327,7 +381,8 @@
         "then": {
           "required": [
             "file",
-            "sha256"
+            "sha256",
+            "copyright"
           ]
         },
         "else": {
@@ -351,23 +406,106 @@
         }
       }
     },
+    "collections": {
+      "type": "array",
+      "description": "Sets of files beyond logos (icons, patterns, images, office templates, own kinds), shipped in <kind>/ of the release.",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "source",
+          "types"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "icons",
+                  "patterns",
+                  "images",
+                  "office"
+                ]
+              },
+              {
+                "$ref": "#/$defs/own"
+              }
+            ],
+            "description": "What the files are; the folder of the release they ship in."
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^(?!.*(^|/)\\.\\.?(/|$))(?!.*//)[A-Za-z0-9_][A-Za-z0-9/._-]*[A-Za-z0-9_]$",
+            "description": "The folder of the files, relative to the brand's root; its subfolders are kept."
+          },
+          "types": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "svg",
+                "png",
+                "jpg",
+                "webp",
+                "avif",
+                "gif",
+                "pdf",
+                "docx",
+                "dotx",
+                "xlsx",
+                "xltx",
+                "pptx",
+                "potx",
+                "odt",
+                "ott",
+                "ods",
+                "ots",
+                "odp",
+                "otp"
+              ]
+            },
+            "description": "The file types the folder may hold; any other file is an error."
+          },
+          "licence": {
+            "$ref": "#/$defs/spdx",
+            "description": "Licence of the files if it differs from the brand's."
+          },
+          "copyright": {
+            "$ref": "#/$defs/copyright",
+            "description": "Copyright of the files if it differs from the brand's."
+          }
+        }
+      }
+    },
     "web": {
       "type": "object",
       "required": [
-        "profile",
-        "favicon"
+        "profile"
       ],
       "additionalProperties": false,
-      "description": "Sources of the platform files (favicons, app icons, link preview); their sizes come from the platform profile.",
+      "description": "Sources of the platform files (favicons, app icons, link preview, own sources with x-); their sizes come from the platform profiles.",
       "properties": {
         "profile": {
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-          "description": "Platform profile of the tooling, e.g. web-2026."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/profile"
+              }
+            }
+          ],
+          "description": "The platform profile, or several in order, e.g. [\"web-2026\", \"x-social\"]."
         },
         "favicon": {
           "$ref": "#/$defs/source",
-          "description": "Square, simplified small form for favicon sizes."
+          "description": "Square, simplified small form for favicon sizes; needed when a selected profile requires it, as web-2026 does."
         },
         "appIcon": {
           "$ref": "#/$defs/source",
@@ -404,6 +542,12 @@
           "minLength": 1,
           "description": "short_name of the web app manifest; defaults to name."
         }
+      },
+      "patternProperties": {
+        "^x-[a-z0-9]+(-[a-z0-9]+)*$": {
+          "$ref": "#/$defs/source",
+          "description": "An own source that an own platform profile names."
+        }
       }
     },
     "parent": {
@@ -438,6 +582,22 @@
           ]
         }
       }
+    },
+    "deviations": {
+      "type": "object",
+      "description": "Required variants the brand does not have, each with the reason (spec/assets.md); <kind> covers all three treatments of that kind.",
+      "propertyNames": {
+        "pattern": "^(logo|symbol)(-(color|black|white))?$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "An own addition of the organisation; the tooling ignores it."
     }
   }
 }

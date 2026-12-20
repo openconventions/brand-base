@@ -8,6 +8,7 @@ The conformance language of the [handbook specification][handbook-spec] applies:
 in capitals are normative.
 
 [handbook-spec]: https://github.com/openconventions/handbook-base/blob/main/spec/README.md
+[extension-model]: https://github.com/openconventions/handbook-base/blob/main/spec/extension-model.md
 
 ## Principles
 
@@ -19,6 +20,23 @@ in capitals are normative.
   has a registered place, so an addition looks the same in every brand.
 - **Nothing is guessed.** Colour values for print or signage are given by the brand or left empty;
   they are never converted from screen colours.
+
+## Extension model
+
+A brand specialises this base along the six steps of the [extension model][extension-model] of
+Open Conventions, each in one registered place:
+
+| Step | In brand-base |
+| --- | --- |
+| Vocabulary and schema | The name parts ([naming](naming.md)), the brand roles and contexts ([colours](colour.md)), the [schemas](../schemas/v1/) |
+| Selection | The platform profiles in `web.profile`; the `relation` of a parent ([architecture](architecture.md)) |
+| Parameters with defaults | `shapes` and `widths` of PNG series; `shortName`; `redistribute` of a font; `licence` and `copyright` of an asset or a collection, defaulting to the brand's ([identity file](identity.md)) |
+| Own additions with `x-` | `vocabulary` values, [collections](assets.md#collections) of own kinds, own web sources, [own platform profiles](identity.md#own-platform-profiles) and their `usage` entries, own media of a colour, `x-` fields in the identity file |
+| Deviation with a reason | `deviations` for a [required variant](assets.md#required-variants) the brand does not have |
+| A built release, referenced | The brand's `dist/` with `usage` and `assets` ([release](release.md)); a child brand vendors its parent's release, and `check` verifies the vendored brand-base |
+
+Deliberately not extensible: the five brand roles and the contexts `light` and `dark` (everything
+else belongs to the design system), the contrast minimums of WCAG 2.2, and the SVG hygiene.
 
 ## Documents
 

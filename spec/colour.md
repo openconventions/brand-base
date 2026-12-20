@@ -57,16 +57,19 @@ Print and signage values are siblings of the sRGB value under `$extensions`:
 ```
 
 Known keys: `cmyk-coated`, `cmyk-uncoated`, `cmyk-newsprint`, `pantone-coated`,
-`pantone-uncoated`, `hks`, `ral`, `ncs`, `display-p3`. A missing value stays missing; tooling MUST
-NOT derive it from sRGB.
+`pantone-uncoated`, `hks`, `ral`, `ncs`, `display-p3`. A brand MAY add own media as `x-<name>`, for
+example the foil of its signage (`"x-foil": "F-12"`); any other key is an error. A missing value
+stays missing; tooling MUST NOT derive it from sRGB.
 
 ## Type
 
 - A brand that ships fonts MUST list each file in `identity.json` with family, style, the file in
-  `dist/fonts/`, upstream source, SHA-256 and licence, and ship the licence text next to the files.
+  `dist/fonts/`, upstream source, SHA-256, licence and copyright line, and ship the licence text
+  next to the files.
   The sources live under the same path in `src/` (`src/fonts/woff2/<name>.woff2`), the licence text
   as `src/fonts/<licence>.txt`; every font file there MUST be listed.
 - A brand whose fonts may not be redistributed sets `redistribute = false`, does not ship them and
   names the source and a `fallback` instead.
-- The release carries the shipped files, their licence texts and `fonts/fonts.css` with one
-  `@font-face` rule per file; the release manifest lists all font entries under `fonts`.
+- The release carries the shipped files, their licence texts (in `fonts/` and in `LICENSES/`),
+  `fonts/fonts.css` with one `@font-face` rule per file, and an entry per font in its `REUSE.toml`;
+  the release manifest lists all font entries under `fonts`.

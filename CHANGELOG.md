@@ -22,6 +22,37 @@ All notable changes to this repository are documented here. The format follows
 - `scripts/build`: the release of brand-base itself in `dist/`, checked for freshness by the gate.
 - Tests with the fictional fixture brands Example Co and its sub-brand Example Pay.
 - `rsvg-convert` (librsvg) in the dev shell.
+- Own platform profiles of a brand: `profiles/x-<name>.json` (`design/brand/profiles/` when
+  embedded), valid against `profile.schema.json` and named like their file; `web.profile` takes one
+  profile or several in order; own web sources and own `usage` entries with `x-`. The check fails
+  if two profiles write the same file or fill the same `usage`, or if a profile writes where the
+  build writes itself; profile paths may hold no `.` or `..` segment.
+- Required variants: the logo and the symbol in `color`, `black` and `white` are checked;
+  `deviations` in the identity file names the reason for a missing one, which `check` prints as a
+  note.
+- Licences travel with releases: required `licence` (SPDX identifier or `LicenseRef-…`, text in
+  `LICENSES/`) and `copyright` in the identity file and the release manifest; a brand release
+  carries `LICENSES/` and a `REUSE.toml` (shipped fonts with their own entry, which needs the
+  font's `copyright`); the release of brand-base carries `LICENSES/Apache-2.0.txt` and a
+  `REUSE.toml`, linted by the gate.
+- `check` verifies a vendored brand-base against its manifest before it checks anything.
+- Own media keys `x-<name>` in colour values; `x-` fields in the identity file and its assets.
+- Specification: the extension model of Open Conventions and where a brand extends the base.
+- Collections: icons, patterns, images, office templates and own kinds `x-…` under `collections`
+  in the identity file (kind, source folder, allowed types, own licence or copyright), shipped in
+  `<kind>/` and listed under `collections` in the manifest; SVGs pass the logo hygiene and ship
+  canonical, other files are checked against their type (office files without macros) and ship
+  unchanged.
+- Own `licence` and `copyright` of an asset or a collection, in the release's `REUSE.toml` and its
+  manifest entry; `copyright` may list several holders.
+- Collection files: office containers are checked for unsafe entries (`..`, absolute paths,
+  duplicates), OOXML for VBA projects, macro-enabled parts, macro sheets, ActiveX, embedded
+  binaries and external targets in `*.rels`, OpenDocument for `mimetype` first, `Basic/`,
+  `Scripts/`, `Dialogs/`, script event listeners and `xlink:href` with a scheme; PDFs for
+  `/JavaScript`, `/JS`, `/Launch`, `/OpenAction`, `/AA`, `/EmbeddedFile` and `/SubmitForm`, also
+  with `#xx` escapes. Compressed PDF object streams are not inspected.
+- `brand.py build` without `--out` writes `dist/`, or the product's `dist/brand/` for an embedded
+  brand.
 
 ### Changed
 
@@ -29,6 +60,18 @@ All notable changes to this repository are documented here. The format follows
   and the link preview; fonts with `style` `normal` or `italic`, `weight` and `fallback` (required
   when `redistribute` is false).
 - Release manifest: required `brand` (slug, name, `cssPrefix`); optional `fonts` and `alt`.
+- Embedded brand: its one version source is `design/VERSION`, shared with the product's design
+  system; it is built into the product's `dist/brand/`.
+- Identity file: `web.favicon` is needed only when a selected platform profile needs it; licence
+  identifiers follow `^(LicenseRef-[A-Za-z0-9.-]+|[A-Za-z0-9][A-Za-z0-9.+-]*)$` and copyright lines
+  are one non-blank line each (`^[^\n\r]*\S[^\n\r]*$`) in the brand, fonts, assets and
+  collections.
+- `REUSE.toml` of a brand release and of brand-base: every entry has `precedence = "override"`, so
+  an SPDX tag inside a shipped file does not change its rights.
+- Reserved release paths compare in any case (`rights.md`, `licenses/…`).
+- Platform profiles: paths (also of `webmanifest`) hold no `.` or `..` segment, `//` or trailing
+  `/`; a file below another profile file, `office/` and the folders of collections are refused;
+  the build refuses to write any file outside its release.
 - Specification: brand layout, web sources, default PNG widths, colour contexts and references,
   the outputs of tokens and fonts, the choice of `usage`, PDF dates, inheritance of a sub-brand.
 - SVG hygiene is an allowlist: UTF-8 only; no processing instructions and no `<` or `>` in comments

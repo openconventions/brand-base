@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openconventions.github.io/brand-base/schemas/v1/profile.schema.json",
   "title": "Platform profile",
-  "description": "profiles/<name>.json of the tooling: the platform files a brand release gets from its declared web sources, with their sizes.",
+  "description": "profiles/<name>.json of the tooling or x-<name>.json of a brand: the platform files a brand release gets from its declared sources, with their sizes.",
   "type": "object",
   "required": [
     "name",
@@ -16,14 +16,14 @@
     "name": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "Equals the file name without .json."
+      "description": "Equals the file name without .json; own profiles of a brand start with x-."
     },
     "description": {
       "type": "string"
     },
     "webmanifest": {
       "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9/._-]*\\.webmanifest$",
+      "pattern": "^(?!.*(^|/)\\.\\.?(/|$))(?!.*//)[a-z0-9][a-z0-9/._-]*\\.webmanifest$",
       "description": "Where the web app manifest is written; it lists every output with a webmanifest purpose."
     },
     "outputs": {
@@ -40,22 +40,30 @@
         "properties": {
           "path": {
             "type": "string",
-            "pattern": "^[a-z0-9{][a-z0-9{}/._-]*$",
+            "pattern": "^(?!.*(^|/)\\.\\.?(/|$))(?!.*//)(?!.*/$)[a-z0-9{][a-z0-9{}/._-]*$",
             "description": "Path in dist/; {slug} is replaced by the brand's slug."
           },
           "source": {
             "type": "array",
             "minItems": 1,
             "items": {
-              "enum": [
-                "favicon",
-                "appIcon",
-                "maskable",
-                "monochrome",
-                "linkPreview"
+              "anyOf": [
+                {
+                  "enum": [
+                    "favicon",
+                    "appIcon",
+                    "maskable",
+                    "monochrome",
+                    "linkPreview"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^x-[a-z0-9]+(-[a-z0-9]+)*$"
+                }
               ]
             },
-            "description": "Web sources of the identity file in order of preference; the first one declared is used."
+            "description": "Sources of the identity file's web in order of preference (own ones with x-); the first one declared is used."
           },
           "format": {
             "enum": [
@@ -89,14 +97,22 @@
             "description": "A brand with web sources fails the check if none of the sources is declared."
           },
           "usage": {
-            "enum": [
-              "favicon",
-              "appIcon",
-              "maskable",
-              "avatar",
-              "openGraph"
+            "anyOf": [
+              {
+                "enum": [
+                  "favicon",
+                  "appIcon",
+                  "maskable",
+                  "avatar",
+                  "openGraph"
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^x-[a-z0-9]+(-[a-z0-9]+)*$"
+              }
             ],
-            "description": "The manifest's usage entry this file fills."
+            "description": "The manifest's usage entry this file fills; own entries start with x-."
           },
           "webmanifest": {
             "enum": [

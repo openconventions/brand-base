@@ -11,7 +11,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -82,6 +84,12 @@ class Case(unittest.TestCase):
     def assertProblem(self, root, text):
         problems = self.problems(root)
         self.assertTrue(any(text in p for p in problems), f"{text!r} not in {problems}")
+
+    def assertReuseCompliant(self, folder):
+        """reuse lint of the folder on its own, where the REUSE tool is installed (dev shell)."""
+        if shutil.which("reuse"):
+            result = subprocess.run(["reuse", "--root", folder, "lint"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class CheckTest(Case):
@@ -361,6 +369,9 @@ class CheckTest(Case):
             "source": "https://example.com/fonts/example-serif", "sha256": "0" * 64, "licence": "OFL-1.1",
         }
         edit_json(root / "src/identity.json", lambda d: d["fonts"].append(entry))
+        self.assertProblem(root, "fonts/1: 'copyright' is a required property")
+        entry["copyright"] = "2026 Example Type Foundry"
+        edit_json(root / "src/identity.json", lambda d: d["fonts"].__setitem__(1, entry))
         self.assertProblem(root, "the SHA-256 of fonts/woff2/example-serif.woff2 does not match")
         self.assertProblem(root, "the licence text fonts/OFL-1.1.txt is missing")
         entry["sha256"] = hashlib.sha256(font.read_bytes()).hexdigest()
@@ -371,6 +382,13 @@ class CheckTest(Case):
         css = (self.tmp / "dist/fonts/fonts.css").read_text()
         self.assertIn('src: url("woff2/example-serif.woff2") format("woff2");', css)
         self.assertTrue((self.tmp / "dist/fonts/OFL-1.1.txt").is_file())
+        self.assertEqual((self.tmp / "dist/LICENSES/OFL-1.1.txt").read_text(), "Licence text\n")
+        reuse = tomllib.loads((self.tmp / "dist/REUSE.toml").read_text())
+        self.assertEqual(reuse["annotations"][-1], {
+            "path": ["fonts/woff2/example-serif.woff2", "fonts/OFL-1.1.txt"],
+            "precedence": "override", "SPDX-FileCopyrightText": "2026 Example Type Foundry",
+            "SPDX-License-Identifier": "OFL-1.1"})
+        self.assertReuseCompliant(self.tmp / "dist")
         for licence in ("../../x", "OFL-1.1 OR MIT"):
             edit_json(root / "src/identity.json", lambda d: d["fonts"][1].update(licence=licence))
             self.assertProblem(root, "fonts/1/licence")
@@ -408,9 +426,18 @@ class CheckTest(Case):
         root = self.fixture()
         (root / "design").mkdir()
         (root / "src").rename(root / "design/brand")
+        (root / "profiles").rename(root / "design/brand/profiles")
         identity = root / "design/brand/identity.json"
         identity.write_text(identity.read_text().replace('"src/', '"design/brand/'))
+        # One version source: design/VERSION, shared with the product's design system.
+        self.assertProblem(root, "design/VERSION: missing or not a semantic version")
+        (root / "VERSION").rename(root / "design/VERSION")
         self.assertEqual(self.problems(root), [])
+        (root / "VERSION").write_text("9.9.9\n")  # the product's own version is not the brand's
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist/brand")[0], 0)
+        manifest = json.loads((self.tmp / "dist/brand/manifest.json").read_text())
+        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertIn("social/example-avatar-400.png", manifest["files"])
 
     def test_a_brand_without_a_dark_context(self):
         root = self.fixture()
@@ -442,6 +469,361 @@ class CheckTest(Case):
             png = brand.render(Path("-o.svg"), "png", 16, 16)
         self.assertEqual(png_size(png), (16, 16))
 
+    def test_the_required_variants_are_checked(self):
+        root = self.fixture()
+        identity = root / "src/identity.json"
+        edit_json(identity, lambda d: d["assets"].pop(6))  # the black symbol
+        self.assertProblem(root, "no symbol in the treatment black; add it, or state the reason in "
+                                 "deviations.symbol-black")
+        edit_json(identity, lambda d: d.update(deviations={"symbol-black": "Printed in colour only."}))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertEqual(loaded["notes"], ["deviations.symbol-black: Printed in colour only."])
+        code, out = run("check", root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("note: deviations.symbol-black: Printed in colour only.", out)
+        # A deviation for a variant the brand has is stale; one for a kind covers its treatments.
+        edit_json(identity, lambda d: d["deviations"].update({"logo-white": "None."}))
+        self.assertProblem(root, "deviations.logo-white: the brand has this variant; remove the deviation")
+        edit_json(identity, lambda d: d.update(deviations={"symbol": "A wordmark brand."}))
+        edit_json(identity, lambda d: d.update(assets=[a for a in d["assets"] if a["kind"] != "symbol"]))
+        self.assertEqual(self.problems(root), [])
+        edit_json(identity, lambda d: d.update(deviations={"symbol-x": "No."}))
+        self.assertProblem(root, "deviations: 'symbol-x' does not match")
+
+    def test_a_brand_names_its_licence_and_copyright(self):
+        root = self.fixture()
+        identity = root / "src/identity.json"
+        (root / "LICENSES/LicenseRef-Example-Co-Brand.txt").unlink()
+        self.assertProblem(root, "licence: the licence text LICENSES/LicenseRef-Example-Co-Brand.txt is missing")
+        edit_json(identity, lambda d: d.update(licence="CC-BY-4.0"))
+        (root / "LICENSES/CC-BY-4.0.txt").write_text("Creative Commons Attribution 4.0\n")
+        self.assertEqual(self.problems(root), [])
+        for field, value in (("licence", "CC-BY-4.0 OR MIT"), ("licence", "../x")):
+            edit_json(identity, lambda d: d.update({field: value}))
+            self.assertProblem(root, "licence: ")
+        edit_json(identity, lambda d: (d.pop("licence"), d.pop("copyright")))
+        self.assertProblem(root, "'licence' is a required property")
+        self.assertProblem(root, "'copyright' is a required property")
+
+    def test_own_additions_with_x_are_allowed(self):
+        root = self.fixture()
+        edit_json(root / "src/identity.json", lambda d: (
+            d.update({"x-generator": {"seed": 4}}), d["assets"][0].update({"x-id": "A-1"})))
+
+        def medium(d):
+            d["color"]["palette"]["teal"]["$extensions"]["io.github.openconventions.medium"]["x-foil"] = "F-12"
+
+        edit_json(root / "src/tokens.json", medium)
+        self.assertEqual(self.problems(root), [])
+        edit_json(root / "src/identity.json", lambda d: d.update(generator={}))
+        self.assertProblem(root, "'generator' does not match any of the regexes: '^x-'")
+
+    def own_profile(self, root, name, outputs, **fields):
+        profile = {"name": name, "outputs": outputs, **fields}
+        (root / "profiles" / f"{name}.json").write_text(json.dumps(profile))
+
+    def test_own_platform_profiles(self):
+        root = self.fixture()
+        identity = root / "src/identity.json"
+        banner = self.tmp / "banner.svg"
+        banner.write_text((FIXTURES / "example-co/src/logo/horizontal.svg").read_text()
+                          .replace('viewBox="0 0 256 64" width="256" height="64"',
+                                   'viewBox="0 0 192 64" width="192" height="64"'))
+        shutil.copy(banner, root / "src/social/banner.svg")
+        self.own_profile(root, "x-social", [
+            {"path": "social/{slug}-avatar-400.png", "source": ["appIcon"], "format": "png",
+             "width": 400, "height": 400, "usage": "avatar"},
+            {"path": "social/{slug}-banner-1500.png", "source": ["x-banner"], "format": "png",
+             "width": 1500, "height": 500, "usage": "x-banner", "required": True},
+        ])
+        self.assertProblem(root, "web: social/{slug}-banner-1500.png needs one of x-banner")
+        edit_json(identity, lambda d: d["web"].update({"x-banner": "src/social/banner.svg"}))
+        self.assertEqual(self.problems(root), [])
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
+        manifest = json.loads((self.tmp / "dist/manifest.json").read_text())
+        self.assertEqual(manifest["usage"]["x-banner"], "social/example-banner-1500.png")
+        self.assertEqual(manifest["files"]["social/example-banner-1500.png"]["width"], 1500)
+        self.assertEqual(list(manifest["usage"])[-1], "x-banner")
+
+    def test_own_platform_profiles_stay_in_their_place(self):
+        root = identity = None  # set per case below, read by the changes
+        png = {"source": ["favicon"], "format": "png", "width": 16, "height": 16}
+        cases = {
+            "web.profile: no own platform profile 'x-print'": lambda: edit_json(
+                identity, lambda d: d["web"].update(profile=["web-2026", "x-print"])),
+            "unknown platform profile 'print-2026'; own profiles start with x-": lambda: edit_json(
+                identity, lambda d: d["web"].update(profile="print-2026")),
+            "profiles/web-2026.json: own platform profiles are named x-<name>": lambda: self.own_profile(
+                root, "web-2026", [{"path": "favicon/a.png", **png}]),
+            "profiles/x-social.json: is named 'x-other'; a profile is named like its file": lambda: (
+                self.own_profile(root, "x-other", [{"path": "a.png", **png}]),
+                (root / "profiles/x-other.json").rename(root / "profiles/x-social.json")),
+            "tokens/a.png is a file the build writes itself": lambda: self.own_profile(
+                root, "x-social", [{"path": "tokens/a.png", **png}]),
+            "manifest.json is a file the build writes itself": lambda: self.own_profile(
+                root, "x-social", [{"path": "manifest.json", **png}]),
+            "outputs/0/path": lambda: self.own_profile(
+                root, "x-social", [{"path": "social/../../a.png", **png}]),
+            "outputs/0/path: 'favicon//favicon.svg' does not match": lambda: self.own_profile(
+                root, "x-social", [{"path": "favicon//favicon.svg", **png}]),
+            "outputs/0/path: 'social/' does not match": lambda: self.own_profile(
+                root, "x-social", [{"path": "social/", **png}]),
+            "webmanifest: '../../escape.webmanifest' does not match": lambda: self.own_profile(
+                root, "x-social", [{"path": "social/a.png", **png}], webmanifest="../../escape.webmanifest"),
+            "favicon/favicon.svg/x.png lies below the file favicon/favicon.svg of profile web-2026":
+                lambda: self.own_profile(root, "x-social", [{"path": "favicon/favicon.svg/x.png", **png}]),
+            "office/a.png is a file the build writes itself": lambda: self.own_profile(
+                root, "x-social", [{"path": "office/a.png", **png}]),
+            "icons/a.png is a file the build writes itself": lambda: self.own_profile(
+                root, "x-social", [{"path": "icons/a.png", **png}]),
+            "rights.md is a file the build writes itself": lambda: self.own_profile(
+                root, "x-social", [{"path": "rights.md", **png}]),
+            "licenses/a.png is a file the build writes itself": lambda: self.own_profile(
+                root, "x-social", [{"path": "licenses/a.png", **png}]),
+            "favicon/favicon-16.png is written by web-2026 and x-social": lambda: self.own_profile(
+                root, "x-social", [{"path": "favicon/favicon-16.png", **png}]),
+            "usage favicon is filled by web-2026 and x-social": lambda: self.own_profile(
+                root, "x-social", [{"path": "social/a.png", "usage": "favicon", **png}]),
+        }
+        for message, change in cases.items():
+            with self.subTest(message):
+                root = self.fixture()
+                identity = root / "src/identity.json"
+                try:
+                    change()
+                    self.assertProblem(root, message)
+                finally:
+                    shutil.rmtree(root)
+
+    def test_the_build_writes_nothing_outside_the_release(self):
+        root = self.fixture()
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        loaded["profiles"][0]["webmanifest"] = "../escape.webmanifest"  # past a check that missed it
+        out = self.tmp / "out" / "dist"
+        out.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "no normalised path inside the release"):
+            brand.write_release(loaded, root, out, self.tmp)
+        self.assertFalse((self.tmp / "out/escape.webmanifest").exists())
+
+    def test_licence_and_copyright_formats(self):
+        root = self.fixture()
+        identity = root / "src/identity.json"
+        for field, value, message in (
+                ("licence", "-MIT", "licence: '-MIT' does not match"),
+                ("licence", "Example Licence", "licence: 'Example Licence' does not match"),
+                ("copyright", "2026 Example Co\nExtra = 1", "copyright: "),
+                ("copyright", [], "copyright: "),
+                ("copyright", " \t ", "copyright: "),
+                ("copyright", ["2026 Example Co", ""], "copyright: "),
+        ):
+            with self.subTest(value):
+                edit_json(identity, lambda d: d.update({field: value}))
+                self.assertProblem(root, message)
+                edit_json(identity, lambda d: d.update(licence="LicenseRef-Example-Co-Brand",
+                                                       copyright="2026 Example Co"))
+        edit_json(identity, lambda d: d.update(copyright=["2026 Example Co", "2026 Example Pay"]))
+        self.assertEqual(self.problems(root), [])
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
+        reuse = tomllib.loads((self.tmp / "dist/REUSE.toml").read_text())
+        self.assertEqual(reuse["annotations"][0]["SPDX-FileCopyrightText"], ["2026 Example Co", "2026 Example Pay"])
+        self.assertReuseCompliant(self.tmp / "dist")
+
+    def test_build_writes_to_dist_by_default(self):
+        root = self.fixture()
+        self.assertEqual(run("build", root)[0], 0)
+        self.assertTrue((root / "dist/manifest.json").is_file())
+        self.assertEqual(brand.default_out(root), root / "dist")
+        (root / "design").mkdir()
+        (root / "src").rename(root / "design/brand")
+        self.assertEqual(brand.default_out(root), root / "dist/brand")
+
+    def test_the_favicon_is_needed_only_by_a_profile_that_needs_it(self):
+        root = self.fixture()
+        identity = root / "src/identity.json"
+        edit_json(identity, lambda d: d.update(web={"profile": "x-social", "appIcon": "src/logo/symbol.svg"}))
+        self.assertEqual(self.problems(root), [])
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
+        files = json.loads((self.tmp / "dist/manifest.json").read_text())["files"]
+        self.assertIn("social/example-avatar-400.png", files)
+        self.assertFalse(any(f.startswith("favicon/") for f in files))
+        edit_json(identity, lambda d: d["web"].update(profile=["web-2026", "x-social"]))
+        self.assertProblem(root, "web: favicon/favicon.ico needs one of favicon")
+
+    def test_an_asset_with_rights_of_its_own(self):
+        root = self.fixture()
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
+        dist = self.tmp / "dist"
+        mascot = json.loads((dist / "manifest.json").read_text())["assets"]["x-mascot-color-on-light"]
+        self.assertEqual(mascot["licence"], "LicenseRef-Example-Mascot")
+        reuse = tomllib.loads((dist / "REUSE.toml").read_text())
+        entry = next(a for a in reuse["annotations"] if a["SPDX-License-Identifier"] == "LicenseRef-Example-Mascot")
+        self.assertEqual(sorted(entry["path"]), sorted([mascot["svg"], mascot["pdf"], *mascot["png"].values()]))
+        self.assertTrue((dist / "LICENSES/LicenseRef-Example-Mascot.txt").is_file())
+        self.assertReuseCompliant(dist)
+        (root / "LICENSES/LicenseRef-Example-Mascot.txt").unlink()
+        self.assertProblem(root, "the licence text LICENSES/LicenseRef-Example-Mascot.txt is missing")
+        # Only a copyright of its own keeps the brand's licence.
+        edit_json(root / "src/identity.json", lambda d: d["assets"][4].pop("licence"))
+        self.assertEqual(self.problems(root), [])
+
+    def test_collections_ship_in_their_kind(self):
+        root = self.fixture()
+        (root / "src/icons/check.svg").write_text(EDITOR_SVG)
+        office = root / "src/office"
+        office.mkdir()
+        with zipfile.ZipFile(office / "letter.en.dotx", "w") as archive:
+            archive.writestr("[Content_Types].xml", "<Types/>")
+        (office / "README.txt").write_text("not shipped\n")
+        collection = {"kind": "office", "source": "src/office", "types": ["dotx"],
+                      "licence": "CC-BY-4.0", "copyright": "2026 Example Co"}
+        edit_json(root / "src/identity.json", lambda d: d["collections"].append(collection))
+        (root / "LICENSES/CC-BY-4.0.txt").write_text("Creative Commons Attribution 4.0\n")
+        self.assertProblem(root, "src/office/README.txt: names are lower-case ASCII with hyphens")
+        (office / "README.txt").unlink()
+        self.assertEqual(self.problems(root), [])
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
+        dist = self.tmp / "dist"
+        manifest = json.loads((dist / "manifest.json").read_text())
+        self.assertEqual(manifest["collections"]["icons"], {"files": ["icons/arrow-right.svg", "icons/check.svg"]})
+        self.assertEqual(manifest["collections"]["office"], {
+            "files": ["office/letter.en.dotx"], "licence": "CC-BY-4.0", "copyright": "2026 Example Co"})
+        icon = (dist / "icons/check.svg").read_bytes()
+        self.assertEqual(icon, brand.sanitise_svg(EDITOR_SVG.encode()), "SVGs ship canonical")
+        self.assertEqual((dist / "office/letter.en.dotx").read_bytes(), (office / "letter.en.dotx").read_bytes())
+        self.assertIn("patterns/dots.svg", manifest["files"])
+        reuse = tomllib.loads((dist / "REUSE.toml").read_text())
+        self.assertIn({"path": "office/**", "precedence": "override", "SPDX-FileCopyrightText": "2026 Example Co",
+                       "SPDX-License-Identifier": "CC-BY-4.0"}, reuse["annotations"])
+        self.assertReuseCompliant(dist)
+
+    def test_collections_hold_only_what_they_declare(self):
+        def office(root, name, members):
+            folder = root / "src/office"
+            folder.mkdir(exist_ok=True)
+            with zipfile.ZipFile(folder / name, "w") as archive:
+                for member in members:
+                    archive.writestr(member, "x")
+
+        cases = {
+            "src/icons/a.png: is not of a type of the collection (svg)": lambda root: (
+                root / "src/icons/a.png").write_bytes(b"\x89PNG\r\n\x1a\n"),
+            "src/patterns/tile.png: is no png file": lambda root: (
+                root / "src/patterns/tile.png").write_bytes(b"GIF89a"),
+            "src/icons/Arrow.svg: names are lower-case": lambda root: shutil.copy(
+                root / "src/icons/check.svg", root / "src/icons/Arrow.svg"),
+            "src/icons/bad.svg: contains a <script>": lambda root: (root / "src/icons/bad.svg").write_text(
+                (root / "src/icons/check.svg").read_text().replace("</svg>", "<script>alert(1)</script></svg>")),
+            "src/office/letter.docx: holds word/vbaproject.bin, which is active content": lambda root: (
+                office(root, "letter.docx", ["[Content_Types].xml", "word/vbaProject.bin"]), edit_json(
+                    root / "src/identity.json", lambda d: d["collections"].append(
+                        {"kind": "office", "source": "src/office", "types": ["docx"]}))),
+            "collections[2] icons: a kind has one collection": lambda root: edit_json(
+                root / "src/identity.json", lambda d: d["collections"].append(dict(d["collections"][0]))),
+            "collections[2] x-signs: src/signs is missing or outside the brand": lambda root: edit_json(
+                root / "src/identity.json", lambda d: d["collections"].append(
+                    {"kind": "x-signs", "source": "src/signs", "types": ["pdf"]})),
+            "collections[2] images: src/images holds no file": lambda root: (
+                (root / "src/images").mkdir(), edit_json(root / "src/identity.json", lambda d: d["collections"].append(
+                    {"kind": "images", "source": "src/images", "types": ["jpg"]}))),
+            "collections/2/source": lambda root: edit_json(
+                root / "src/identity.json", lambda d: d["collections"].append(
+                    {"kind": "images", "source": "../outside", "types": ["jpg"]})),
+            "src/icons/link.svg: is not a file inside the brand": lambda root: (
+                root / "src/icons/link.svg").symlink_to(FIXTURES / "example-co/src/logo/symbol.svg"),
+        }
+        for message, change in cases.items():
+            with self.subTest(message):
+                root = self.fixture()
+                try:
+                    change(root)
+                    self.assertProblem(root, message)
+                finally:
+                    shutil.rmtree(root)
+
+    def test_office_and_pdf_files_carry_no_active_content(self):
+        def container(*entries):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                for name, text in entries:
+                    archive.writestr(name, text)
+            return data.getvalue()
+
+        types = ("[Content_Types].xml", '<Types><Default Extension="xml" ContentType="application/xml"/></Types>')
+        opendoc = ("mimetype", "application/vnd.oasis.opendocument.text")
+        content = '<office:document-content xmlns:office="o" xmlns:xlink="x">{}</office:document-content>'
+        rels = '<Relationships><Relationship Id="r1" Type="t" Target="{}"{}/></Relationships>'
+        clean = {
+            "docx": container(types, ("word/document.xml", "<w/>"),
+                              ("word/_rels/document.xml.rels", rels.format("media/a.png", ""))),
+            "odt": container(opendoc, ("content.xml", content.format(
+                '<draw:image xlink:href="Pictures/a.png"/><text:a xlink:href="#top"/>'))),
+            "pdf": b"%PDF-1.7\n1 0 obj << /Type /Annot /A << /S /URI /URI (https://example.com/) >> >> endobj\n",
+        }
+        for kind, data in clean.items():
+            with self.subTest(kind):
+                self.assertIsNone(brand.content_problem(data, kind))
+        cases = {
+            "declares macros or ActiveX in [Content_Types].xml": ("docx", container(
+                ("[Content_Types].xml", '<Types><Override PartName="/word/project.dat" '
+                 'ContentType="application/vnd.ms-office.vbaProject"/></Types>'), ("word/project.dat", "x"))),
+            "holds xl/macrosheets/sheet1.xml, which is active content": ("xlsx", container(
+                types, ("xl/macrosheets/sheet1.xml", "<x/>"))),
+            "holds ppt/activex/activex1.xml, which is active content": ("pptx", container(
+                types, ("ppt/activeX/activeX1.xml", "<x/>"))),
+            "holds word/embeddings/oleobject1.bin, which is active content": ("docx", container(
+                types, ("word/embeddings/oleObject1.bin", "x"))),
+            "word/_rels/settings.xml.rels has an external target": ("dotx", container(
+                types, ("word/_rels/settings.xml.rels", rels.format(
+                    "https://example.com/t.dotm", ' TargetMode="External"')))),
+            "has no [Content_Types].xml": ("docx", container(("word/document.xml", "<w/>"))),
+            "holds Scripts/python/evil.py, which is a macro or script": ("odt", container(
+                opendoc, ("Scripts/python/evil.py", "import os"))),
+            "holds Basic/Standard/Module1.xml, which is a macro or script": ("ods", container(
+                opendoc, ("Basic/Standard/Module1.xml", "<x/>"))),
+            "content.xml has a script event listener": ("odt", container(opendoc, ("content.xml", content.format(
+                '<script:event-listener script:language="ooo:script" xlink:href="#x"/>')))),
+            "content.xml has an external link (xlink:href=\"https:…)": ("odp", container(
+                opendoc, ("content.xml", content.format('<draw:image xlink:href="https://example.com/a.png"/>')))),
+            "styles.xml has an external link (xlink:href=\"vnd.sun.star.script:…)": ("ott", container(
+                opendoc, ("styles.xml", content.format('<a xlink:href="vnd.sun.star.script:Lib.Mod.Run"/>')))),
+            "content.xml has an external link (xlink:href=\"file:…)": ("odt", container(
+                opendoc, ("content.xml", content.format('<a xlink:href="file:///etc/passwd"/>')))),
+            "does not start with the entry mimetype": ("odt", container(("content.xml", "<x/>"), opendoc)),
+            "has the entry '../evil.xml' outside the container": ("docx", container(types, ("../evil.xml", "x"))),
+            "has the entry '/abs.xml' outside the container": ("docx", container(types, ("/abs.xml", "x"))),
+            "has an entry twice": ("docx", container(types, ("word/a.xml", "1"), ("word/A.xml", "2"))),
+            "is no docx file": ("docx", b"%PDF-1.7"),
+            "has /JavaScript, which is active content": ("pdf", b"%PDF-1.7\n<< /S /JavaScript /JS (app.alert(1)) >>"),
+            "has /JS, which is active content": ("pdf", b"%PDF-1.7\n<< /J#53 (app.alert(1)) >>"),  # #53 is S
+            "has /OpenAction, which is active content": ("pdf", b"%PDF-1.7\n<< /OpenAction 3 0 R >>"),
+            "has /Launch, which is active content": ("pdf", b"%PDF-1.7\n<< /S /Launch /F (cmd) >>"),
+            "has /AA, which is active content": ("pdf", b"%PDF-1.7\n<< /AA << /O 4 0 R >> >>"),
+            "has /EmbeddedFile, which is active content": ("pdf", b"%PDF-1.7\n<< /Type /EmbeddedFile >>"),
+            "has /SubmitForm, which is active content": ("pdf", b"%PDF-1.7\n<< /S /SubmitForm >>"),
+            "is no pdf file": ("pdf", b"<html>"),
+        }
+        for message, (kind, data) in cases.items():
+            with self.subTest(message):
+                self.assertEqual(brand.content_problem(data, kind), message)
+
+    def test_the_release_rights_override_what_a_file_says(self):
+        root = self.fixture()
+        icon = root / "src/icons/check.svg"
+        tag = "SPDX-" + "License-Identifier: MIT"  # split, so REUSE does not read this file as tagged
+        icon.write_text(icon.read_text().replace("</title>", f"</title><desc>{tag}</desc>"))
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
+        self.assertIn(tag, (self.tmp / "dist/icons/check.svg").read_text())
+        reuse = tomllib.loads((self.tmp / "dist/REUSE.toml").read_text())
+        self.assertTrue(all(a["precedence"] == "override" for a in reuse["annotations"]))
+        self.assertReuseCompliant(self.tmp / "dist")  # MIT has no text in LICENSES/ and is overridden
+
+    def test_an_own_profile_is_checked_even_if_unused(self):
+        root = self.fixture()
+        (root / "profiles/x-draft.json").write_text('{"name": "x-draft"}')
+        self.assertProblem(root, "profiles/x-draft.json: (root): 'outputs' is a required property")
+
 
 class BuildTest(Case):
     @classmethod
@@ -464,7 +846,13 @@ class BuildTest(Case):
             self.assertIn(f"logo/pdf/example-{name}.pdf", files)
         self.assertIn("logo/png/example-logo-horizontal-color-on-light-1280.png", files)
         self.assertIn("logo/png/example-symbol-color-on-light-64.png", files)
-        for path in ("favicon/favicon.ico", "favicon/favicon.svg", "favicon/favicon-32.png",
+        for name in ("logo-horizontal-black-on-light", "symbol-black-on-light"):
+            self.assertIn(f"logo/svg/example-{name}.svg", files)
+        for path in ("icons/arrow-right.svg", "icons/check.svg", "patterns/dots.svg",
+                     "LICENSES/LicenseRef-Example-Mascot.txt"):
+            self.assertIn(path, files)
+        for path in ("social/example-avatar-400.png", "LICENSES/LicenseRef-Example-Co-Brand.txt",
+                     "REUSE.toml", "favicon/favicon.ico", "favicon/favicon.svg", "favicon/favicon-32.png",
                      "app/web/apple-touch-icon.png", "app/web/icon-maskable-512.png",
                      "app/web/icon-monochrome-512.png", "app/web/site.webmanifest",
                      "social/example-og-1200.png", "tokens/tokens.json", "tokens/brand.css",
@@ -529,7 +917,12 @@ class BuildTest(Case):
         validator = Draft202012Validator(schema, registry=Registry().with_resources(resources))
         self.assertEqual([e.message for e in validator.iter_errors(self.manifest)], [])
         self.assertEqual(oc_release.verify(self.dist), [])
+        self.assertReuseCompliant(self.dist)
         usage = self.manifest["usage"]
+        self.assertEqual(usage["avatar"], "social/example-avatar-400.png")
+        self.assertEqual((self.manifest["licence"], self.manifest["copyright"]),
+                         ("LicenseRef-Example-Co-Brand", "2026 Example Co"))
+        self.assertEqual(self.manifest["fonts"][0]["copyright"], "2026 Example Type Foundry")
         self.assertEqual(usage["onLight"], "logo/svg/example-logo-horizontal-color-on-light.svg")
         self.assertEqual(usage["onDark"], "logo/svg/example-logo-horizontal-white-on-dark.svg")
         self.assertEqual(usage["print"], "logo/pdf/example-logo-horizontal-color-on-light.pdf")
@@ -594,6 +987,8 @@ class BuildTest(Case):
         self.assertProblem(root, "parent external/brand-example: no vendored release")
         shutil.copytree(self.dist, root / "external/brand-example")
         self.assertEqual(self.problems(root), [])
+        code, out = run("check", root)
+        self.assertIn("note: deviations.symbol: Example Pay shows the symbol of its parent", out)
         self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 0)
         manifest = json.loads((self.tmp / "dist/manifest.json").read_text())
         self.assertEqual(manifest["brand"]["cssPrefix"], "exp")
@@ -659,6 +1054,28 @@ class BaseReleaseTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(oc_release.verify(dist), [])
         self.assertEqual(json.loads((dist / "manifest.json").read_text())["executable"], ["tools/brand.py"])
+
+    def test_the_release_carries_its_licences(self):
+        dist = ROOT / "dist"
+        self.assertEqual((dist / "LICENSES/Apache-2.0.txt").read_bytes(),
+                         (ROOT / "LICENSES/Apache-2.0.txt").read_bytes())
+        reuse = tomllib.loads((dist / "REUSE.toml").read_text())
+        self.assertEqual(reuse["annotations"], [{
+            "path": "**", "precedence": "override", "SPDX-FileCopyrightText": "2026 Open Conventions contributors",
+            "SPDX-License-Identifier": "Apache-2.0"}])
+        Case.assertReuseCompliant(self, dist)
+
+    def test_the_vendored_pipeline_verifies_itself(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(shutil.copytree(ROOT / "dist", Path(tmp) / "brand-base"))
+            profile = base / "profiles/web-2026.json"
+            profile.write_text(profile.read_text().replace('"width": 180, "height": 180',
+                                                           '"width": 18, "height": 18'))
+            result = subprocess.run([sys.executable, base / "tools/brand.py", "check", FIXTURES / "example-co"],
+                                    capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("profiles/web-2026.json: content differs from the manifest", result.stdout)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_the_release_validates_brand_manifests_offline(self):
         dist = ROOT / "dist"

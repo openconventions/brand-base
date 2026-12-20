@@ -12,3 +12,5 @@ python3 scripts/validate_examples.py
 nixfmt --check flake.nix
 scripts/build --check
 python3 -m unittest discover -s tests -q
+# The release of the base is REUSE-compliant on its own, as it is once vendored.
+reuse --root dist lint --quiet

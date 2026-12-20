@@ -4,6 +4,8 @@
   "name": "Example Pay",
   "cssPrefix": "exp",
   "release": "example-co/brand-pay",
+  "licence": "LicenseRef-Example-Co-Brand",
+  "copyright": "2026 Example Co",
   "assets": [
     {
       "source": "src/logo/horizontal.svg",
@@ -13,8 +15,29 @@
       "surface": "light",
       "minWidth": { "px": 96 },
       "clearSpace": 0.5
+    },
+    {
+      "source": "src/logo/horizontal-white.svg",
+      "kind": "logo",
+      "layout": "horizontal",
+      "treatment": "white",
+      "surface": "dark",
+      "minWidth": { "px": 96 },
+      "clearSpace": 0.5
+    },
+    {
+      "source": "src/logo/horizontal-black.svg",
+      "kind": "logo",
+      "layout": "horizontal",
+      "treatment": "black",
+      "surface": "light",
+      "minWidth": { "px": 96 },
+      "clearSpace": 0.5
     }
   ],
+  "deviations": {
+    "symbol": "Example Pay shows the symbol of its parent brand Example Co."
+  },
   "parent": {
     "brand": "example",
     "source": "external/brand-example",
