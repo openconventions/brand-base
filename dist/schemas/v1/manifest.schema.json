@@ -256,6 +256,18 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "renderer": {
+      "type": "object",
+      "description": "The versions of the renderer that wrote the PNG and PDF files, e.g. rsvg-convert and cairo; a rebuild with other versions gives other bytes.",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   }
 }

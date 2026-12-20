@@ -3,22 +3,30 @@
 
 Usage:
     brand.py init <brand-dir> --licence L --copyright C [--slug S] [--name N] [--css-prefix P]
-                              [--dark] [--embedded] [--force] [--json]
+                              [--release R] [--layout horizontal|stacked|none] [--dark]
+                              [--embedded] [--force] [--json]
     brand.py check <brand-dir> [--json]
     brand.py build <brand-dir> [--out <dist>] [--check] [--json]
 
 <brand-dir> is the root of a brand. It holds src/identity.json with tokens.json next to it,
-VERSION, RIGHTS.md, LICENSES/<licence>.txt and own platform profiles in profiles/x-<name>.json. A
-brand embedded in a product keeps identity.json, tokens.json and its profiles/ in design/brand/ and
-takes its version from design/VERSION; RIGHTS.md and LICENSES/ stay at the product's root. Paths in
-the identity file are relative to <brand-dir>. `build` writes to <brand-dir>/dist/, or to the
+VERSION, CHANGELOG.md, RIGHTS.md, LICENSES/<licence>.txt and own platform profiles in
+profiles/x-<name>.json. A brand of the placement "embedded" keeps identity.json, tokens.json and its
+profiles/ in design/brand/ of its product and takes its version from design/VERSION, next to
+design/CHANGELOG.md; RIGHTS.md and LICENSES/ stay at the product's root. Paths in the identity file
+are relative to <brand-dir>. `build` writes to <brand-dir>/dist/, or to the
 product's dist/brand/ for an embedded brand, unless --out names another folder. `build --check`
 rebuilds into a temporary folder and compares it with <dist> byte for byte.
 
-With --json a command prints its findings as one JSON object (level, where, message, hint).
-Needs Python 3.11+, jsonschema and rsvg-convert (librsvg). Exit codes: 0 no error, 1 errors,
-2 a usage error or the tool could not run.
+Findings and exit codes follow the tooling contract of the handbook base (spec/tooling.md); with
+--json a command prints them as one JSON object. Needs Python 3.11+ with jsonschema 4.18+ and
+rsvg-convert (librsvg).
 """
+
+import sys
+
+if __name__ == "__main__":  # findings, file names and brand names are UTF-8 on every platform
+    for _stream in (sys.stdout, sys.stderr):
+        _stream.reconfigure(encoding="utf-8")
 
 import argparse
 import hashlib
@@ -31,7 +39,6 @@ import re
 import shutil
 import struct
 import subprocess
-import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import xml.parsers.expat
@@ -69,7 +76,10 @@ import oc_release  # noqa: E402
 STANDARD = "openconventions/brand-base"
 SCHEMAS = BASE / "schemas" / "v1"
 PROFILES = BASE / "profiles"
+# The placement of a brand: "separate" in a repository of its own, "embedded" in its product.
 SEPARATE, EMBEDDED = "src/identity.json", "design/brand/identity.json"
+IDENTITY_ID = "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json"
+IDENTITY_IDS = re.compile(r"https://openconventions\.github\.io/brand-base/schemas/(v[0-9]+)/identity\.schema\.json")
 IDENTITY_FILES = (SEPARATE, EMBEDDED)
 EPOCH = "315532800"  # 1980-01-01, the date of the release archive and of every PDF
 
@@ -103,7 +113,7 @@ MEDIUM_KEYS = {
 }
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 OWN = re.compile(r"^x-[a-z0-9]+(-[a-z0-9]+)*$")
-SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$")
+SEMVER = oc_release.SEMVER  # Semantic Versioning 2.0.0 without leading zeros, shared by every base
 REF = re.compile(r"^\{([^{}]+)\}$")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_DEPTH = 100  # deeper nesting is no logo, and the serialisation is recursive
@@ -162,15 +172,33 @@ class Finding(str):
 
 
 class Problems(list):
+    def __init__(self, *findings):
+        super().__init__(findings)
+        self.paths = {}  # a file's short name, such as tokens.json, to its path relative to the target
+
     def add(self, where, message, hint=None, level="error"):
         """Adds a finding once, however often a shared token or source runs into it."""
-        finding = Finding(where, message, hint, level)
+        finding = Finding(self.paths.get(str(where), where), message, hint, level)
         if finding not in self:
             self.append(finding)
 
 
 class ToolError(Exception):
     """The tool could not run (exit code 2), for example without rsvg-convert."""
+
+
+def shown(path, root):
+    """A path as findings show it: relative to the target where it lies inside, else as given."""
+    path, root = Path(path), Path(root)
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def doc(rel, root):
+    """The documentation of the brand-base release that runs, such as spec/assets.md, for a hint."""
+    return shown(BASE / rel, root)
 
 
 def export_hint(where, what):
@@ -194,12 +222,13 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def check_base(problems):
+def check_base(problems, root):
     """A vendored release of brand-base (with manifest.json) must match its manifest before it
     checks anything; in its own repository there is nothing to verify."""
     if (BASE / oc_release.MANIFEST).is_file():
+        base = shown(BASE, root)
         for problem in oc_release.verify(BASE):
-            problems.add(f"brand-base {BASE}", problem, hint=f"Vendor brand-base into {BASE} again, unchanged from its release; never edit the vendored copy.")
+            problems.add(base, problem, hint=f"Vendor brand-base into {base} again, unchanged from its release; never edit the vendored copy.")
 
 
 def base_version():
@@ -885,7 +914,7 @@ def check_collections(brand, problems):
     for i, collection in enumerate(brand["identity"].get("collections", [])):
         kind, where = collection["kind"], f"collections[{i}] {collection['kind']}"
         if kind in kinds:
-            problems.add(where, "a kind has one collection; use subfolders inside it", hint=f"Merge the collections of kind {kind} in identity.json into one and use subfolders.")
+            problems.add(where, "a collection kind has one collection; use subfolders inside it", hint=f"Merge the collections of the collection kind {kind} in identity.json into one and use subfolders.")
         kinds.add(kind)
         check_rights(brand, collection, where, problems)
         folder = (root / collection["source"]).resolve()
@@ -924,7 +953,16 @@ def warn_placeholder(brand, path, rel):
     """A file that brand.py init wrote and nobody replaced yet is a warning, not an error."""
     if path.is_file() and PLACEHOLDER.encode() in path.read_bytes():
         brand["notes"].append(Finding(rel, "is a placeholder of brand.py init", level="warning",
-                                      hint=f"Replace {rel} with the brand's own content (see the README of init)."))
+                                      hint=f"Replace {rel} with the brand's own content, see {doc('spec/designers.md', brand['root'])}."))
+
+
+def changelog_problem(path, version):
+    """Why the changelog has no section for version (Keep a Changelog: ## [1.2.0] - 2026-05-01),
+    or None."""
+    if not path.is_file():
+        return "is missing"
+    heading = re.compile(rf"^##\s+\[?{re.escape(version)}\]?(\s|$)", re.M)
+    return None if heading.search(path.read_text(encoding="utf-8")) else f"has no section for version {version}"
 
 
 def check_variants(brand, problems):
@@ -941,7 +979,7 @@ def check_variants(brand, problems):
             key = next((k for k in (f"{kind}-{treatment}", kind) if k in deviations), None)
             if key is None:
                 problems.add("assets", f"no {kind} in the treatment {treatment}; add it, or state the "
-                             f"reason in deviations.{kind}-{treatment}", hint=f"Add an asset of kind {kind} in the treatment {treatment} to identity.json, or state the reason under deviations.{kind}-{treatment}.")
+                             f"reason in deviations.{kind}-{treatment}", hint=f"Add an asset of the asset kind {kind} in the treatment {treatment} to identity.json, or state the reason under deviations.{kind}-{treatment}, see {doc('spec/assets.md', brand['root'])}.")
             else:
                 used.add(key)
     for key in sorted(deviations):
@@ -951,24 +989,52 @@ def check_variants(brand, problems):
             problems.add(f"deviations.{key}", "the brand has this variant; remove the deviation", hint=f"Remove deviations.{key} from identity.json.")
 
 
-def check(root):
-    """Checks a brand; returns the loaded brand and the list of problems."""
+def schema_version_problem(identity, rel, root, problems):
+    """Reports a $schema other than the v1 identity schema; True if the file follows another major
+    version, whose fields this brand-base cannot read."""
+    declared = identity.get("$schema")
+    if declared == IDENTITY_ID:
+        return False
+    if declared is None:
+        problems.add(rel, "has no $schema", hint=f'Add "$schema": "{IDENTITY_ID}" as the first field of {rel}.')
+        return False
+    other = IDENTITY_IDS.fullmatch(str(declared))
+    if other:
+        if int(other[1][1:]) > 1:
+            hint = f"Vendor a brand-base release that reads {other[1]}; the section Migration of its CHANGELOG.md says what changed."
+        else:
+            hint = f"Migrate {rel} to v1 as the section Migration of {doc('CHANGELOG.md', root)} describes."
+        problems.add(rel, f"follows the identity schema {other[1]}; this brand-base reads v1", hint=hint)
+        return True
+    problems.add(rel, f"$schema {declared!r} is not the identity schema", hint=f'Set "$schema" in {rel} to "{IDENTITY_ID}".')
+    return False
+
+
+def check(root, release=False):
+    """Checks a brand; returns the loaded brand and the list of problems. With release, as before a
+    build, a changelog without a section for VERSION is a problem, not a warning."""
     root = Path(root)
     problems = Problems()
     brand = {"root": root, "aspects": {}, "notes": []}
-    check_base(problems)
+    check_base(problems, root)
     if problems:  # a tampered base cannot be trusted to check anything
         return brand, problems
     found = next((root / f for f in IDENTITY_FILES if (root / f).is_file()), None)
     if found is None:
-        problems.add(root, f"no identity file ({' or '.join(IDENTITY_FILES)})", hint=f"Create {IDENTITY_FILES[0]} (brand.py init {root} writes a skeleton), or {IDENTITY_FILES[1]} for an embedded brand.")
+        problems.add(IDENTITY_FILES[0], f"no identity file ({' or '.join(IDENTITY_FILES)})", hint=f"Create {IDENTITY_FILES[0]} (brand.py init {root.as_posix()} writes a skeleton), or {IDENTITY_FILES[1]} for an embedded brand.")
         return brand, problems
+    rel = found.relative_to(root).as_posix()
+    problems.paths = {"identity.json": rel, "tokens.json": (found.parent / "tokens.json").relative_to(root).as_posix()}
     try:
         identity = read_json(found)
     except json.JSONDecodeError as error:
-        problems.add(found.relative_to(root), f"does not parse: {error}", hint=f"Repair the JSON of {found.relative_to(root)}.")
+        problems.add(rel, f"does not parse: {error}", hint=f"Repair the JSON of {rel}.")
         return brand, problems
-    schema_problems(identity, "identity.schema.json", "identity.json", problems)
+    if isinstance(identity, dict):
+        if schema_version_problem(identity, rel, root, problems):
+            return brand, problems
+        identity["$schema"] = IDENTITY_ID  # a wrong one is reported above; the rest is still checked
+    schema_problems(identity, "identity.schema.json", rel, problems)
     if problems:
         return brand, problems
     embedded = found == root / EMBEDDED
@@ -979,7 +1045,17 @@ def check(root):
     version = root / ("design/VERSION" if embedded else "VERSION")
     brand["version"] = version.read_text(encoding="utf-8").strip() if version.is_file() else ""
     if not SEMVER.match(brand["version"]):
-        problems.add(version.relative_to(root).as_posix(), "missing or not a semantic version", hint=f"Write a semantic version such as 0.1.0 into {version.relative_to(root).as_posix()}.")
+        problems.add(version.relative_to(root).as_posix(), "missing or not a semantic version", hint=f"Write a semantic version without leading zeros, such as 0.1.0, into {version.relative_to(root).as_posix()}.")
+    # The changelog lies next to the version source; a release needs its section (Keep a Changelog).
+    changelog = version.with_name("CHANGELOG.md")
+    if SEMVER.match(brand["version"]) and (missing := changelog_problem(changelog, brand["version"])):
+        where, hint = changelog.relative_to(root).as_posix(), (
+            f"Add a section ## [{brand['version']}] with the changes of this release to "
+            f"{changelog.relative_to(root).as_posix()}, see {doc('spec/release.md#changelog', root)}.")
+        if release:
+            problems.add(where, missing, hint=hint)
+        else:
+            brand["notes"].append(Finding(where, f"{missing}; build fails without it", hint, level="warning"))
     if not (root / "RIGHTS.md").is_file():
         problems.add("RIGHTS.md", "is missing", hint="Add RIGHTS.md at the brand root: who holds the rights, what consumers may do and whom to ask.")
     else:
@@ -1005,7 +1081,7 @@ def check(root):
             problems.add(f"parent {identity['parent']['source']}", f"tokens/tokens.json: {error}", hint=f"Vendor the parent release into {identity['parent']['source']} again, unchanged.")
             return brand, problems
     if tokens is None:
-        problems.add("tokens.json", f"is missing next to {found.relative_to(root)}", hint=f"Add tokens.json next to {found.relative_to(root)} with the palette and the five roles.")
+        problems.add("tokens.json", f"is missing next to {rel}", hint=f"Add tokens.json next to {rel} with the palette and the five roles.")
         tokens = {}
     brand["tokens"], brand["tokens_path"] = tokens, tokens_path
     rights_problem(json.dumps(tokens, ensure_ascii=False).encode(), "tokens/tokens.json", "tokens.json", problems)
@@ -1046,15 +1122,47 @@ def check(root):
             continue
         brand["aspects"][source] = check_svg(path, source, problems)
         warn_placeholder(brand, path, source)
-    for rel in ("RIGHTS.md", f"LICENSES/{identity['licence']}.txt", found.relative_to(root).as_posix(),
-                (found.parent / "tokens.json").relative_to(root).as_posix()):
-        warn_placeholder(brand, root / rel, rel)
+    for file in ("RIGHTS.md", f"LICENSES/{identity['licence']}.txt", rel, problems.paths["tokens.json"]):
+        warn_placeholder(brand, root / file, file)
     check_web(brand, problems)
     check_fonts(brand, problems)
     return brand, problems
 
 
 # Building ---------------------------------------------------------------------------------------
+
+
+def renderer():
+    """The versions of rsvg-convert and of the cairo it renders with, which decide the bytes of
+    every PNG and PDF (rsvg-convert --version; older versions name only themselves)."""
+    out = subprocess.run(["rsvg-convert", "--version"], check=True, capture_output=True,
+                         stdin=subprocess.DEVNULL).stdout.decode("utf-8", "replace")
+    found = {}
+    if version := re.search(r"rsvg-convert version (\S+)", out):
+        found["rsvg-convert"] = version[1]
+    if version := re.search(r"^\s*cairo (\S+)", out, re.M):
+        found["cairo"] = version[1]
+    return found
+
+
+def renderer_change(current, rebuilt):
+    """Why a release differs from its rebuild if the renderer changed (B3: the bytes of PNG and PDF
+    depend on it), or None."""
+    def recorded(folder):
+        try:
+            return read_json(Path(folder) / oc_release.MANIFEST).get("renderer")
+        except (OSError, ValueError, AttributeError):
+            return None
+
+    old, new = recorded(current), recorded(rebuilt)
+    if not old or old == new:
+        return None
+
+    def named(versions):
+        return " with ".join(f"{tool} {version}" for tool, version in sorted(versions.items(), reverse=True))
+
+    return (f"was built with {named(old)}, this build uses {named(new or {})}; PNG and PDF files differ "
+            "with the renderer")
 
 
 def render(source, fmt, width=None, height=None):
@@ -1148,7 +1256,7 @@ def build(root, out, notes=None):
     """Builds the release of a brand into out (a new or empty folder); returns the problems and adds
     the notes and warnings of the check to notes. Raises ToolError if rsvg-convert cannot run."""
     root, out = Path(root), Path(out)
-    brand, problems = check(root)
+    brand, problems = check(root, release=True)
     if notes is not None:
         notes.extend(brand["notes"])
     if problems:
@@ -1308,6 +1416,8 @@ def write_release(brand, root, out, tmp):
         extra["fonts"] = brand["fonts"]
     if alt:
         extra["alt"] = alt
+    if versions := renderer():
+        extra["renderer"] = versions
     # Defence in depth: no shipped file may state rights of its own (rights_marker).
     for path in sorted(p for p in out.rglob("*") if p.is_file()):
         rel = path.relative_to(out).as_posix()
@@ -1369,18 +1479,22 @@ PLACEHOLDER = "Placeholder of brand.py init"
 TEAL, INK, PAPER, MINT = "#0f766e", "#1c1917", "#fafaf7", "#5eead4"
 
 
-def placeholder_svg(name, what, width, colours):
-    """A simple placeholder artwork without text: a rounded square with a dot, and bars beside it
-    for a horizontal logo. colours: (mark, dot, bars)."""
+def placeholder_svg(name, what, shape, colours):
+    """A simple placeholder artwork without text: a rounded square with a dot, with bars beside it
+    for a horizontal logo or below it for a stacked one. colours: (mark, dot, bars)."""
     mark, dot, bars = colours
     title = escape(f"{PLACEHOLDER}: {what} of {name}; replace it")
-    lines = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 {width} 64" width="{width}" height="64" role="img">',
+    width, height, x, y = {"horizontal": (256, 64, 4, 4), "stacked": (128, 128, 36, 8)}.get(shape, (64, 64, 4, 4))
+    lines = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img">',
              f"  <title>{title}</title>",
-             f'  <rect x="4" y="4" width="56" height="56" rx="12" fill="{mark}"/>',
-             f'  <circle cx="32" cy="32" r="14" fill="{dot}"/>']
-    if width > 64:
+             f'  <rect x="{x}" y="{y}" width="56" height="56" rx="12" fill="{mark}"/>',
+             f'  <circle cx="{x + 28}" cy="{y + 28}" r="14" fill="{dot}"/>']
+    if shape == "horizontal":
         lines += [f'  <rect x="76" y="14" width="160" height="10" rx="5" fill="{bars}"/>',
                   f'  <rect x="76" y="30" width="120" height="10" rx="5" fill="{bars}"/>']
+    elif shape == "stacked":
+        lines += [f'  <rect x="14" y="80" width="100" height="10" rx="5" fill="{bars}"/>',
+                  f'  <rect x="24" y="98" width="80" height="10" rx="5" fill="{bars}"/>']
     return "\n".join(lines + ["</svg>", ""])
 
 
@@ -1405,6 +1519,18 @@ def init_tokens(dark):
     return {"color": color}
 
 
+COMMANDS_HEADING = re.compile(r"^##\s+Commands\s*$", re.I)
+
+
+def init_commands(embedded):
+    """The lines of the brand's commands for the section Commands of AGENTS.md."""
+    tool = "python3 external/brand-base/tools/brand.py"
+    dist = "dist/brand/" if embedded else "dist/"
+    return [f"- `{tool} check .` – checks the brand: identity file, SVG sources, colours and contrast.",
+            f"- `{tool} build .` – builds the release of the brand into `{dist}`.",
+            f"- `{tool} build . --check` – confirms that `{dist}` is up to date."]
+
+
 def init_files(args):
     """The files of a new brand by path relative to the target root, and its identity."""
     slug = args.slug or re.sub(r"[^a-z0-9]+", "-", args.dir.resolve().name.lower()).strip("-") or "brand"
@@ -1415,28 +1541,33 @@ def init_files(args):
     licence, copyright = args.licence, args.copyright  # the owner's choice, never a default
     home = "design/brand" if args.embedded else "src"
     readme = f"{home}/README.md" if args.embedded else "README.md"
+    version_file = "design/VERSION" if args.embedded else "VERSION"
+    changelog = "design/CHANGELOG.md" if args.embedded else "CHANGELOG.md"
     black, white = ("#000000", "#ffffff", "#000000"), ("#ffffff", "#000000", "#ffffff")
+    # The primary logo: horizontal, stacked, or one form only (layout none), such as a crest or seal.
+    shape = args.layout if args.layout != "none" else "square"
     artwork = {
-        f"{home}/logo/logo-color.svg": ("logo", 256, (TEAL, PAPER, INK)),
-        f"{home}/logo/logo-black.svg": ("logo in black", 256, black),
-        f"{home}/logo/logo-white.svg": ("logo in white", 256, white),
-        f"{home}/logo/symbol-color.svg": ("symbol", 64, (TEAL, PAPER, INK)),
-        f"{home}/logo/symbol-black.svg": ("symbol in black", 64, black),
-        f"{home}/logo/symbol-white.svg": ("symbol in white", 64, white),
-        f"{home}/web/favicon.svg": ("favicon", 64, (TEAL, PAPER, INK)),
+        f"{home}/logo/logo-color.svg": ("logo", shape, (TEAL, PAPER, INK)),
+        f"{home}/logo/logo-black.svg": ("logo in black", shape, black),
+        f"{home}/logo/logo-white.svg": ("logo in white", shape, white),
+        f"{home}/logo/symbol-color.svg": ("symbol", "square", (TEAL, PAPER, INK)),
+        f"{home}/logo/symbol-black.svg": ("symbol in black", "square", black),
+        f"{home}/logo/symbol-white.svg": ("symbol in white", "square", white),
+        f"{home}/web/favicon.svg": ("favicon", "square", (TEAL, PAPER, INK)),
     }
     assets = []
     for kind in ("logo", "symbol"):
         for treatment, surface in (("color", "light"), ("black", "light"), ("white", "dark")):
             asset = {"source": f"{home}/logo/{kind}-{treatment}.svg", "kind": kind}
-            if kind == "logo":
-                asset["layout"] = "horizontal"
-            asset.update(treatment=treatment, surface=surface,
-                         minWidth={"px": 96 if kind == "logo" else 16}, clearSpace=0.5 if kind == "logo" else 0.25)
+            if kind == "logo" and args.layout != "none":
+                asset["layout"] = args.layout
+            wide = kind == "logo" and args.layout == "horizontal"
+            asset.update(treatment=treatment, surface=surface, minWidth={"px": 96 if wide else 48 if kind == "logo" else 16},
+                         clearSpace=0.5 if kind == "logo" else 0.25)
             assets.append(asset)
     identity = {
-        "$schema": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
-        "slug": slug, "name": name, "cssPrefix": prefix, "release": f"{slug}/brand",
+        "$schema": IDENTITY_ID,
+        "slug": slug, "name": name, "cssPrefix": prefix, "release": args.release or f"{slug}/brand",
         "licence": licence, "copyright": copyright, "assets": assets,
         "web": {"profile": "web-2026", "favicon": f"{home}/web/favicon.svg"},
     }
@@ -1450,35 +1581,77 @@ def init_files(args):
     else:
         licence_text = (f"{PLACEHOLDER}: put the full text of {licence} here, from\n"
                         f"https://spdx.org/licenses/{licence}.html\n")
+    scope = "`design/` of this product, its brand and its design system if it has one," if args.embedded \
+        else f"the brand {name}"
     files = {
         f"{home}/identity.json": json.dumps(identity, indent=2, ensure_ascii=False) + "\n",
         f"{home}/tokens.json": json.dumps(init_tokens(args.dark), indent=2) + "\n",
-        **{path: placeholder_svg(name, what, width, colours) for path, (what, width, colours) in artwork.items()},
-        "design/VERSION" if args.embedded else "VERSION": "0.1.0\n",
+        **{path: placeholder_svg(name, what, form, colours) for path, (what, form, colours) in artwork.items()},
+        version_file: "0.1.0\n",
+        changelog: (
+            "# Changelog\n\n"
+            f"All notable changes to {scope}\nare documented here. The format follows "
+            "[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),\nand versions follow "
+            "[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Every release has a\n"
+            f"section for the version in `{version_file}`; a major version adds a section Migration.\n\n"
+            "## [0.1.0]\n\n### Added\n\n"
+            "- The first release of the brand: logo and symbol in colour, black and white, the colours\n"
+            "  and the favicon.\n"),
         "RIGHTS.md": (f"# Rights\n\n{PLACEHOLDER}: replace this summary.\n\n"
                       f"- The rights to the artwork of {name} are held by {copyright}.\n"
                       f"- Licence of the release: `{licence}`, see `LICENSES/{licence}.txt`.\n"
                       "- What consumers may do: ...\n- Contact: ...\n"),
         f"LICENSES/{licence}.txt": licence_text,
-        "REUSE.toml": "\n".join([
-            "version = 1", "", "[[annotations]]",
-            "path = [" + ", ".join(toml_string(p) for p in (f"{home}/**", "design/VERSION" if args.embedded else "VERSION",
-                                                              "RIGHTS.md", "REUSE.toml", readme)) + "]",
-            'precedence = "closest"',
-            f"SPDX-FileCopyrightText = {toml_string(copyright)}",
-            f"SPDX-License-Identifier = {toml_string(licence)}", ""]),
+        ".gitattributes": "* text=auto eol=lf\n",  # LF everywhere, so every platform builds the same bytes
+        "AGENTS.md": "\n".join([
+            f"# AGENTS.md – {args.dir.resolve().name if args.embedded else name}", "",
+            (f"This product embeds its brand in `{home}/`, built with brand-base into `dist/brand/`." if args.embedded
+             else f"The brand {name}, kept as versioned files with brand-base: sources in `src/`, the release in `dist/`."),
+            "", "## Commands", "", *init_commands(args.embedded), ""]),
         readme: (
             f"# {name}: brand sources\n\n"
             f"Written by `brand.py init` of brand-base. Everything marked \"{PLACEHOLDER}\" is a placeholder:\n\n"
             f"1. Replace the SVGs in `{home}/logo/` and `{home}/web/favicon.svg` with the brand's artwork: "
             "text as paths, a `<title>` naming the brand, `role=\"img\"`.\n"
             f"2. Replace the colours in `{home}/tokens.json` with the brand's palette and roles.\n"
-            f"3. Replace the terms in `LICENSES/{licence}.txt` and the summary in `RIGHTS.md`.\n\n"
-            "Then check and build; `check` warns about every placeholder that is left:\n\n"
-            "```sh\npython3 external/brand-base/tools/brand.py check . --json\n"
-            "python3 external/brand-base/tools/brand.py build .\n```\n"),
+            f"3. Replace the terms in `LICENSES/{licence}.txt` and the summary in `RIGHTS.md`.\n"
+            f"4. Describe each release in `{changelog}` before you build it.\n\n"
+            "`check` warns about every placeholder that is left; the commands are in `AGENTS.md`. What a\n"
+            "designer delivers: `spec/designers.md` of the vendored brand-base.\n"),
     }
     return identity, files
+
+
+def reuse_toml_of_init(home, written, copyright, licence):
+    """REUSE.toml of a new brand: its sources and the files init writes in this run."""
+    paths = [f"{home}/**", *sorted(p for p in written if not p.startswith((f"{home}/", "LICENSES/"))), "REUSE.toml"]
+    return "\n".join([
+        "version = 1", "", "[[annotations]]",
+        "path = [" + ", ".join(toml_string(p) for p in dict.fromkeys(paths)) + "]",
+        'precedence = "closest"',
+        f"SPDX-FileCopyrightText = {toml_string(copyright)}",
+        f"SPDX-License-Identifier = {toml_string(licence)}", ""])
+
+
+def add_commands(path, embedded, findings):
+    """Adds the brand's commands to an AGENTS.md that does not name brand.py yet: at the end of its
+    section Commands, or as a new section at its end."""
+    text = path.read_text(encoding="utf-8")
+    if "brand.py" in text:
+        return
+    lines, commands = text.split("\n"), init_commands(embedded)
+    start = next((i for i, line in enumerate(lines) if COMMANDS_HEADING.match(line)), None)
+    if start is None:
+        lines = (lines[:-1] if lines[-1] == "" else lines) + ["", "## Commands", "", *commands, ""]
+        findings.add("AGENTS.md", "appended the section Commands with the brand's commands", level="note")
+    else:
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+        while end > start + 1 and not lines[end - 1].strip():
+            end -= 1
+        lines[end:end] = commands
+        findings.add("AGENTS.md", "added the brand's commands to the section Commands", level="note")
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(lines))
 
 
 def init(args):
@@ -1487,21 +1660,28 @@ def init(args):
     identity, files = init_files(args)
     schema_problems(identity, "identity.schema.json", "identity.json", findings)
     for finding in findings:
-        finding.hint = "Choose --slug, --name, --css-prefix, --licence and --copyright that follow the identity schema."
+        finding.hint = "Choose --slug, --name, --css-prefix, --release, --licence and --copyright that follow the identity schema."
     if findings:
         return findings
     root = args.dir
     target = root / "design/brand" if args.embedded else root
     if target.is_dir() and any(target.iterdir()) and not args.force:
-        findings.add(target, "is not empty", hint="Choose an empty folder, or pass --force to add only the missing files.")
+        findings.add(shown(target, root), "is not empty", hint="Choose an empty folder, or pass --force to add only the missing files.")
         return findings
+    home = "design/brand" if args.embedded else "src"
+    new = [rel for rel in files if not ((root / rel).exists() or (root / rel).is_symlink())]
+    files["REUSE.toml"] = reuse_toml_of_init(home, new, identity["copyright"], identity["licence"])
     for rel, text in files.items():
         path = root / rel
         if path.exists() or path.is_symlink():
-            findings.add(rel, "exists and was kept", level="note")
+            if rel == "AGENTS.md" and path.is_file() and not path.is_symlink():
+                add_commands(path, args.embedded, findings)
+            else:
+                findings.add(rel, "exists and was kept", level="note")
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:  # LF on every platform
+            handle.write(text)
         findings.add(rel, "written", level="note")
     return findings
 
@@ -1515,9 +1695,10 @@ def report(args, findings, code):
             "tool": "brand.py", "version": base_version(), "command": args.command, "target": str(target),
             "ok": not errors, "findings": [f.json() for f in findings],
         }, indent=2, ensure_ascii=False))
-    else:
+    else:  # the text form of the tooling contract: findings to stderr, the summary to stdout
         for finding in findings:
-            print(finding if finding.level == "error" else f"{finding.level}: {finding}")
+            print(f"{finding.level}: {finding}" + (f"\n  hint: {finding.hint}" if finding.hint else ""),
+                  file=sys.stderr)
         print(f"{args.command}: {target}: {'ok' if not errors else f'{len(errors)} problem(s)'}")
     return code
 
@@ -1531,15 +1712,20 @@ def run_build(args):
         if problems:
             return findings
         if args.check:
-            for difference in compare_trees(args.out, fresh):
+            differences = compare_trees(args.out, fresh)
+            if differences and (cause := renderer_change(args.out, fresh)):
+                findings.add(shown(args.out / oc_release.MANIFEST, args.brand_dir), cause, hint=(
+                    "Build with the rsvg-convert and cairo the release was built with, such as those of the "
+                    "pinned dev shell; or, for a new renderer, rebuild with brand.py build and commit the release."))
+            for difference in differences:
                 rel, _, message = difference.partition(": ")
-                findings.add(f"{args.out}/{rel}", message, hint=f"Run brand.py build {args.brand_dir} --out "
-                             f"{args.out} and commit the rebuilt release.")
+                findings.add(shown(args.out / rel, args.brand_dir), message, hint=f"Run brand.py build "
+                             f"{args.brand_dir.as_posix()} --out {args.out.as_posix()} and commit the rebuilt release.")
             return findings
         try:
             replace_dir(fresh, args.out)
         except SystemExit as refusal:
-            findings.add(args.out, str(refusal), hint="Give --out an empty folder or an earlier release of this brand.")
+            findings.add(shown(args.out, args.brand_dir), str(refusal), hint="Give --out an empty folder or an earlier release of this brand.")
     return findings
 
 
@@ -1557,6 +1743,9 @@ def main(argv=None):
     init_parser.add_argument("--slug", help="default: the folder's name")
     init_parser.add_argument("--name", help="default: the slug in words")
     init_parser.add_argument("--css-prefix", help="default: the initials of the slug")
+    init_parser.add_argument("--release", help="the release name <owner>/<repository>; default: <slug>/brand")
+    init_parser.add_argument("--layout", choices=("horizontal", "stacked", "none"), default="horizontal",
+                             help="the primary logo's layout; none for a mark in one form only, such as a crest")
     init_parser.add_argument("--licence", required=True,
                              help="SPDX identifier or LicenseRef-<name> for own terms; the owner chooses it")
     init_parser.add_argument("--copyright", required=True, help="the holder line, such as 2026 Example Co")

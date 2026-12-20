@@ -11,11 +11,11 @@ Every logo file in `dist/logo/` MUST be named
 | Part | Vocabulary | Meaning |
 | --- | --- | --- |
 | `slug` | lower-case brand slug | Same for every file of the brand. |
-| `kind` | `logo`, `symbol`, `wordmark`, `monogram`, `badge`, `seal` | What the artwork is. |
-| `layout` | `horizontal`, `stacked`, `compact` | How it is arranged; omitted where a kind has only one. |
+| `kind` | `logo`, `symbol`, `wordmark`, `monogram`, `badge`, `seal` | The asset kind: what the artwork is. |
+| `layout` | `horizontal`, `stacked`, `compact` | How it is arranged; omitted where an asset kind has only one form, such as a crest. |
 | `addition` | `tagline`, `sub-<id>`, `partner-<id>`, `endorsed` | What is added to it. |
-| `treatment` | `color`, `mono`, `black`, `white`, `grayscale` | How it is coloured. |
-| `surface` | `light`, `dark`, `brand-<palette>`, `photo`, `any` | The background it is made for; `brand-<palette>` names a colour of `color.palette`. |
+| `treatment` | `color`, `mono`, `black`, `white`, `grayscale` | How it is coloured: `black` and `white` use only that colour, `mono` one other single colour, `grayscale` shades of grey ([treatments](designers.md#treatments)). |
+| `surface` | `light`, `dark`, `brand-<palette>`, `photo`, `any` | The background an artwork is made for; `brand-<palette>` names a colour of `color.palette`. A surface is no colour context, which sets the colours of text and fills ([colours](colour.md)). |
 | `width` | integer | Raster width in px, only for PNG. |
 
 Examples:
@@ -45,7 +45,7 @@ example-symbol-mono-on-dark.pdf
 
 ## Collections
 
-Files of a [collection](assets.md#collections) keep their names and subfolders below `<kind>/`
-(`icons/arrow-right.svg`, `office/letter.en.dotx`): each part is lower-case ASCII with hyphens,
-dots separate the extension and qualifiers such as a language. Consumers find them through
-`collections` in the manifest.
+Files of a [collection](assets.md#collections) keep their names and subfolders below `<kind>/`, the
+folder of their collection kind (`icons/arrow-right.svg`, `office/letter.en.dotx`): each part is
+lower-case ASCII with hyphens, dots separate the extension and qualifiers such as a language.
+Consumers find them through `collections` in the manifest.

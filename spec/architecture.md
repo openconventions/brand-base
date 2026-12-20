@@ -10,6 +10,7 @@ shows a client's brand next to its own.
   <!-- validate: identity.schema.json -->
   ```json
   {
+    "$schema": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
     "slug": "example-pay",
     "name": "Example Pay",
     "cssPrefix": "exp",
@@ -50,11 +51,13 @@ shows a client's brand next to its own.
   token as a whole, so none of its parent's values (such as CMYK or Pantone) carry over. A `sub`
   or `endorsed` brand without own `fonts` takes the parent's fonts and font files.
 
-## Where a brand lives
+## Placement
 
-- **Separate:** a repository `brand` of its own, consumed through its releases. Right for a brand
-  used by more than one product.
-- **Embedded:** `design/brand/identity.json`, `design/brand/tokens.json`, the SVG sources and own
+The placement says where a brand lives; it is no platform profile:
+
+- **`separate`:** a repository of its own, such as `brand`, consumed through its releases. Right
+  for a brand used by more than one product.
+- **`embedded`:** `design/brand/identity.json`, `design/brand/tokens.json`, the SVG sources and own
   platform profiles in `design/brand/` inside the one product that uses it, built with the same
   tooling and the same checks. Right for a client website or a single product.
 
@@ -63,10 +66,12 @@ shows a client's brand next to its own.
 | Identity file, tokens, sources | `src/` | `design/brand/` |
 | Own platform profiles | `profiles/` | `design/brand/profiles/` |
 | Version | `VERSION` | `design/VERSION`, shared with the product's design system |
+| Changelog | `CHANGELOG.md` | `design/CHANGELOG.md`, shared with the product's design system |
 | `RIGHTS.md`, `LICENSES/` | the brand root | the product's root |
 | Release (the default of `build`) | `dist/` | `dist/brand/` of the product, next to `dist/design-system/` |
 
-An embedded brand has one version source: `design/VERSION`; a `VERSION` at the product's root is
-the product's own and is not read for the brand.
+An embedded brand has one version source: `design/VERSION`, with its changelog next to it; a
+`VERSION` or `CHANGELOG.md` at the product's root is the product's own and is not read for the
+brand. `brand.py` tells the placement by where the identity file is.
 
 A brand moves from embedded to separate when a second product needs it.

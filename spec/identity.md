@@ -14,13 +14,14 @@
 ├── profiles/            own platform profiles x-<name>.json, if any
 ├── LICENSES/            the text of the brand's licence, <licence>.txt
 ├── VERSION              the version of the next release
+├── CHANGELOG.md         a section per release, see release
 └── RIGHTS.md            copied into the release
 ```
 
 Paths in the identity file are relative to the brand root. A brand embedded in a product keeps
 `identity.json`, `tokens.json`, its sources and its `profiles/` in `design/brand/` instead of
-`src/` and takes its version from `design/VERSION`, see
-[brand architecture](architecture.md#where-a-brand-lives).
+`src/` and takes its version from `design/VERSION`, see the
+[placement](architecture.md#placement).
 
 <!-- validate: identity.schema.json -->
 ```json
@@ -84,18 +85,19 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
 
 | Field | Required | Meaning |
 | --- | --- | --- |
+| `$schema` | yes | The `$id` of the schema, `https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json`, so a tool tells a file of another major version and points to its migration. |
 | `slug` | yes | Lower-case ASCII; the first part of every file name. |
 | `name` | yes | Display name of the brand. |
 | `cssPrefix` | yes | Prefix of the brand's CSS variables, for example `ex` for `--ex-brand`. |
 | `release` | yes | Name of the release in its manifest, `<owner>/<repository>`; the version comes from `VERSION` (`design/VERSION` for an embedded brand). |
 | `licence` | yes | The licence of the release: one SPDX licence identifier such as `CC-BY-4.0`, or `LicenseRef-<name>` for own terms such as "all rights reserved", without spaces or an expression; its text is `LICENSES/<licence>.txt` at the brand root. |
 | `copyright` | yes | The copyright line of the release, for example `2026 Example Co`, or a list with one line per holder; each line holds text and no line break. |
-| `assets[]` | yes | One entry per logo artwork: SVG source, the name parts, minimum width in px (and in mm if printed), clear space as a fraction of the mark's height. |
+| `assets[]` | yes | One entry per logo artwork: SVG source, the name parts (asset kind, layout, addition, treatment, surface), minimum width in px (and in mm if printed), clear space as a fraction of the artwork's height ([clear space](designers.md#clear-space-and-minimum-size)). |
 | `assets[].widths` | no | Extra PNG widths for this asset, added to the default series of its shape. |
 | `assets[].licence`, `assets[].copyright` | no | Rights of this artwork where they differ from the brand's, for example a mascot drawn by an outside illustrator; the missing one is the brand's. |
 | `shapes` | no | Default PNG width series per shape; `wide` applies when width ÷ height ≥ 2.5, `square` to every other asset. Without it the tooling uses `wide` 640, 1280, 2560 and `square` 256, 512, 1024. |
 | `vocabulary` | no | Own vocabulary values per name part; each MUST start with `x-`, and an asset MAY use an own value only if it is listed here. |
-| `collections[]` | no | Sets of files beyond logos, see [collections](assets.md#collections): `kind`, `source` folder, allowed `types`, and an own `licence` or `copyright`. |
+| `collections[]` | no | Sets of files beyond logos, see [collections](assets.md#collections): the collection kind `kind`, `source` folder, allowed `types`, and an own `licence` or `copyright`. |
 | `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`), see [type](colour.md#type). |
 | `web` | no | Sources of the platform files of a brand on the web, see below. |
 | `parent` | no | The parent brand, its vendored release and version, and the relation, see [brand architecture](architecture.md). |

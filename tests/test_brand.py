@@ -74,9 +74,16 @@ def run_json(*argv):
 
 
 def run(*argv):
-    with contextlib.redirect_stdout(io.StringIO()) as out:
+    """The exit code and the output: stdout with --json, else the findings (stderr) followed by the
+    summary (stdout)."""
+    code, out, err = run_streams(*argv)
+    return code, out if "--json" in argv else err + out
+
+
+def run_streams(*argv):
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
         code = brand.main([str(a) for a in argv])
-    return code, out.getvalue()
+    return code, out.getvalue(), err.getvalue()
 
 
 class Case(unittest.TestCase):
@@ -449,6 +456,12 @@ class CheckTest(Case):
         (root / "VERSION").rename(root / "design/VERSION")
         self.assertEqual(self.problems(root), [])
         (root / "VERSION").write_text("9.9.9\n")  # the product's own version is not the brand's
+        # The changelog lies next to the version source; the product's own is not the brand's.
+        code, result = run_json("build", root, "--out", self.tmp / "dist/brand")
+        self.assertEqual(code, 1)
+        self.assertIn({"level": "error", "where": "design/CHANGELOG.md", "message": "is missing"},
+                      [{k: f[k] for k in ("level", "where", "message")} for f in result["findings"]])
+        (root / "CHANGELOG.md").rename(root / "design/CHANGELOG.md")
         self.assertEqual(run("build", root, "--out", self.tmp / "dist/brand")[0], 0)
         manifest = json.loads((self.tmp / "dist/brand/manifest.json").read_text())
         self.assertEqual(manifest["version"], "1.0.0")
@@ -734,7 +747,7 @@ class CheckTest(Case):
                 office(root, "letter.docx", ["[Content_Types].xml", "word/vbaProject.bin"]), edit_json(
                     root / "src/identity.json", lambda d: d["collections"].append(
                         {"kind": "office", "source": "src/office", "types": ["docx"]}))),
-            "collections[2] icons: a kind has one collection": lambda root: edit_json(
+            "collections[2] icons: a collection kind has one collection": lambda root: edit_json(
                 root / "src/identity.json", lambda d: d["collections"].append(dict(d["collections"][0]))),
             "collections[2] x-signs: src/signs is missing or outside the brand": lambda root: edit_json(
                 root / "src/identity.json", lambda d: d["collections"].append(
@@ -888,6 +901,78 @@ class CheckTest(Case):
         (root / "profiles/x-draft.json").write_text('{"name": "x-draft"}')
         self.assertProblem(root, "profiles/x-draft.json: (root): 'outputs' is a required property")
 
+    def test_versions_follow_semver_without_leading_zeros(self):
+        root = self.fixture()
+        for version in ("01.0.0", "1.00.0", "1.0.07", "1.0"):
+            with self.subTest(version):
+                (root / "VERSION").write_text(f"{version}\n")
+                self.assertProblem(root, "VERSION: missing or not a semantic version")
+        (root / "VERSION").write_text("10.0.0-rc.1\n")
+        (root / "CHANGELOG.md").write_text("# Changelog\n\n## [10.0.0-rc.1]\n")
+        self.assertEqual(self.problems(root), [])
+        pay = self.fixture("example-pay")
+        edit_json(pay / "src/identity.json", lambda d: d["parent"].update(version="2.01.0"))
+        self.assertProblem(pay, "src/identity.json: parent/version: '2.01.0' does not match")
+
+    def test_the_identity_file_names_its_schema(self):
+        root = self.fixture()
+        identity = root / "src/identity.json"
+        edit_json(identity, lambda d: (d.pop("$schema"), d.update(slug="Not A Slug")))
+        problems = self.problems(root)
+        self.assertIn("src/identity.json: has no $schema", problems)
+        self.assertTrue(any("slug: 'Not A Slug' does not match" in p for p in problems), problems)
+        self.assertEqual(len([p for p in problems if "$schema" in p]), 1, problems)
+        later = brand.IDENTITY_ID.replace("/v1/", "/v2/")
+        edit_json(identity, lambda d: d.update({"$schema": later}))
+        problems = self.problems(root)
+        self.assertEqual(problems, ["src/identity.json: follows the identity schema v2; this brand-base reads v1"])
+        self.assertIn("Migration", problems[0].hint)
+        edit_json(identity, lambda d: d.update({"$schema": "https://example.com/identity.json", "slug": "example"}))
+        self.assertEqual(self.problems(root), [
+            "src/identity.json: $schema 'https://example.com/identity.json' is not the identity schema"])
+
+    def test_a_release_needs_its_section_in_the_changelog(self):
+        root = self.fixture()
+        changelog = root / "CHANGELOG.md"
+        for heading in ("## [1.0.0] - 2026-01-15", "## [1.0.0]", "## 1.0.0"):
+            with self.subTest(heading):
+                changelog.write_text(f"# Changelog\n\n## [Unreleased]\n\n{heading}\n\n- First.\n")
+                self.assertEqual(brand.check(root)[0]["notes"], [])
+        changelog.write_text("# Changelog\n\n## [1.0.0-rc.1]\n\n## [0.9.0]\n")
+        brand_, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertEqual([(f.level, f) for f in brand_["notes"]],
+                         [("warning", "CHANGELOG.md: has no section for version 1.0.0; build fails without it")])
+        code, result = run_json("build", root, "--out", self.tmp / "dist")
+        self.assertEqual(code, 1)
+        error = next(f for f in result["findings"] if f["level"] == "error")
+        self.assertEqual((error["where"], error["message"]), ("CHANGELOG.md", "has no section for version 1.0.0"))
+        self.assertIn("## [1.0.0]", error["hint"])
+        changelog.unlink()
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 1)
+
+    def test_findings_name_paths_relative_to_the_target(self):
+        root = self.fixture()
+        edit_json(root / "src/tokens.json", lambda d: d["color"]["palette"].pop("teal"))
+        edit_json(root / "src/identity.json", lambda d: d.update(x=1))
+        places = {f.where for f in brand.check(root)[1]}
+        self.assertIn("src/identity.json", places)
+        root = self.fixture("example-pay")
+        edit_json(root / "src/identity.json", lambda d: d["parent"].pop("relation"))
+        (root / "src/tokens.json").write_text("{")
+        self.assertEqual({f.where for f in brand.check(root)[1]}, {"src/identity.json"})
+        edit_json(root / "src/identity.json", lambda d: d["parent"].update(relation="sub"))
+        self.assertEqual({f.where for f in brand.check(root)[1]} - {"parent external/brand-example"},
+                         {"src/tokens.json"})
+        # A vendored brand-base inside the target is named relative to it.
+        base = Path(shutil.copytree(ROOT / "dist", root / "external/brand-base"))
+        (base / "profiles/web-2026.json").write_text("{}\n")
+        result = subprocess.run([sys.executable, base / "tools/brand.py", "check", ".", "--json"],
+                                capture_output=True, text=True, cwd=root)
+        finding = json.loads(result.stdout)["findings"][0]
+        self.assertEqual(finding["where"], "external/brand-base")
+        self.assertIn("Vendor brand-base into external/brand-base again", finding["hint"])
+
 
 class BuildTest(Case):
     @classmethod
@@ -1019,6 +1104,28 @@ class BuildTest(Case):
         self.assertIn("tokens/brand.css: differs from the rebuild", out)
         self.assertIn("stray.txt: stray", out)
 
+    def test_the_manifest_records_the_renderer(self):
+        versions = brand.renderer()
+        self.assertRegex(versions["rsvg-convert"], r"^[0-9]+\.[0-9]+")
+        self.assertEqual(self.manifest["renderer"], versions)
+
+    def test_check_names_a_renderer_change_as_the_cause(self):
+        root = self.fixture()
+        self.assertEqual(run("build", root)[0], 0)
+        manifest = root / "dist/manifest.json"
+        edit_json(manifest, lambda d: d.update(renderer={"rsvg-convert": "2.40.0", "cairo": "1.16.0"}))
+        code, result = run_json("build", root, "--check")
+        self.assertEqual(code, 1)
+        cause = result["findings"][0]
+        self.assertEqual(cause["where"], "dist/manifest.json")
+        self.assertIn("was built with rsvg-convert 2.40.0 with cairo 1.16.0, this build uses "
+                      f"rsvg-convert {brand.renderer()['rsvg-convert']}", cause["message"])
+        self.assertIn("rsvg-convert", cause["hint"])
+        self.assertEqual(result["findings"][1]["where"], "dist/manifest.json")  # the difference itself
+        edit_json(manifest, lambda d: d.pop("renderer"))  # a release built before the record: no cause
+        code, result = run_json("build", root, "--check")
+        self.assertNotIn("was built with", json.dumps(result))
+
     def test_build_refuses_to_replace_a_folder_that_is_no_release(self):
         out = self.tmp / "notes"
         out.mkdir()
@@ -1144,6 +1251,11 @@ class FindingsTest(Case):
         code, out = run("check", root)
         self.assertIn("note: deviations.symbol: Example Pay shows", out)
         self.assertTrue(out.endswith(f"check: {root}: ok\n"))
+        (root / "VERSION").write_text("1.0\n")  # the text form of the tooling contract: level and hint
+        code, out, err = run_streams("check", root)
+        self.assertIn("error: VERSION: missing or not a semantic version\n  hint: Write a semantic version", err)
+        self.assertEqual(out, f"check: {root}: 1 problem(s)\n")  # findings to stderr, the summary to stdout
+        self.assertEqual(brand.SEMVER, oc_release.SEMVER)
 
     def test_build_reports_json_and_exit_codes(self):
         code, result = run_json("build", FIXTURES / "example-co", "--out", self.tmp / "dist")
@@ -1243,7 +1355,7 @@ class InitTest(Case):
                 options = list(self.CHOICE)
                 del options[options.index(missing): options.index(missing) + 2]
                 with self.assertRaises(SystemExit) as usage, contextlib.redirect_stderr(io.StringIO()) as err:
-                    run("init", self.tmp / "brand", *options)
+                    brand.main(["init", str(self.tmp / "brand"), *options])
                 self.assertEqual(usage.exception.code, 2)
                 self.assertIn(f"the following arguments are required: {missing}", err.getvalue())
         self.assertFalse((self.tmp / "brand").exists())
@@ -1254,6 +1366,64 @@ class InitTest(Case):
         self.assertEqual(code, 1)
         self.assertTrue(all(f["hint"] for f in result["findings"]))
         self.assertFalse((self.tmp / "brand").exists())
+
+    def test_init_writes_the_release_files_of_an_organisation(self):
+        root = self.init("--release", "example-co/brand-assets")
+        self.assertEqual(json.loads((root / "src/identity.json").read_text())["release"], "example-co/brand-assets")
+        self.assertEqual(json.loads((root / "src/identity.json").read_text())["$schema"], brand.IDENTITY_ID)
+        self.assertIsNone(brand.changelog_problem(root / "CHANGELOG.md", "0.1.0"))
+        self.assertEqual((root / ".gitattributes").read_text(), "* text=auto eol=lf\n")
+        agents = (root / "AGENTS.md").read_text()
+        self.assertIn("## Commands", agents)
+        self.assertIn("`python3 external/brand-base/tools/brand.py build .` – builds the release of the brand "
+                      "into `dist/`.", agents)
+        reuse = tomllib.loads((root / "REUSE.toml").read_text())["annotations"][0]["path"]
+        self.assertEqual(set(reuse) >= {"CHANGELOG.md", "AGENTS.md", ".gitattributes", "README.md", "VERSION"}, True)
+        for path in root.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"\r\n", path.read_bytes(), path)
+        manifest = self.assertBuilds(root, root / "dist")
+        self.assertEqual(manifest["name"], "example-co/brand-assets")
+
+    def test_init_with_a_stacked_logo_or_a_crest(self):
+        for layout, name, aspect in (("stacked", "logo-stacked-color-on-light", 1), ("none", "logo-color-on-light", 1)):
+            with self.subTest(layout):
+                root = self.init("--layout", layout, target=self.tmp / layout)
+                manifest = self.assertBuilds(root, root / "dist")
+                self.assertEqual(manifest["assets"][name]["aspect"], aspect)
+                self.assertNotIn("logo-horizontal-color-on-light", manifest["assets"])
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            run("init", self.tmp / "other", *self.CHOICE, "--layout", "round")
+
+    def test_init_adds_the_commands_to_an_existing_agents_md(self):
+        cases = {
+            "without": ("# AGENTS.md – brand\n\nRead `.agents/handbook.md` first.\n",
+                        "Read `.agents/handbook.md` first.\n\n## Commands\n\n- `python3"),
+            "with": ("# AGENTS.md\n\n## Commands\n\n- `vendir sync` – vendors.\n\n## Hard rules\n\n- One.\n",
+                     "- `vendir sync` – vendors.\n- `python3 external/brand-base/tools/brand.py check .`"),
+        }
+        for case, (before, expected) in cases.items():
+            with self.subTest(case):
+                root = self.tmp / case
+                root.mkdir()
+                (root / "AGENTS.md").write_text(before)
+                self.init("--force", target=root)
+                after = (root / "AGENTS.md").read_text()
+                self.assertIn(expected, after)
+                self.assertEqual(after.count("brand.py build . --check"), 1)
+                self.assertTrue(after.endswith("\n") and not after.endswith("\n\n"), after)
+                self.assertNotIn("AGENTS.md", tomllib.loads((root / "REUSE.toml").read_text())["annotations"][0]["path"])
+                self.init("--force", target=root)  # once only
+                self.assertEqual((root / "AGENTS.md").read_text(), after)
+        self.assertIn("## Hard rules\n\n- One.\n", (self.tmp / "with/AGENTS.md").read_text())
+
+    def test_output_is_utf8_on_every_platform(self):
+        target = self.tmp / "marke-grün"
+        result = subprocess.run([sys.executable, ROOT / "tools/brand.py", "init", target, *self.CHOICE,
+                                 "--name", "Grün", "--json"], capture_output=True,
+                                env=dict(os.environ, PYTHONIOENCODING="ascii"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("marke-grün", json.loads(result.stdout.decode("utf-8"))["target"])
 
 
 class BaseReleaseTest(unittest.TestCase):
@@ -1267,13 +1437,22 @@ class BaseReleaseTest(unittest.TestCase):
 
     def test_the_release_carries_its_licences(self):
         dist = ROOT / "dist"
-        self.assertEqual((dist / "LICENSES/Apache-2.0.txt").read_bytes(),
-                         (ROOT / "LICENSES/Apache-2.0.txt").read_bytes())
+        for licence in ("Apache-2.0", "CC-BY-4.0"):
+            self.assertEqual((dist / f"LICENSES/{licence}.txt").read_bytes(),
+                             (ROOT / f"LICENSES/{licence}.txt").read_bytes())
         reuse = tomllib.loads((dist / "REUSE.toml").read_text())
-        self.assertEqual(reuse["annotations"], [{
-            "path": "**", "SPDX-FileCopyrightText": "2026 Open Conventions contributors",
-            "SPDX-License-Identifier": "Apache-2.0"}])
+        holder = "2026 Open Conventions contributors"
+        self.assertEqual(reuse["annotations"], [
+            {"path": "**", "SPDX-FileCopyrightText": holder, "SPDX-License-Identifier": "Apache-2.0"},
+            {"path": ["CHANGELOG.md", "spec/**"], "SPDX-FileCopyrightText": holder,
+             "SPDX-License-Identifier": "CC-BY-4.0"}])
         Case.assertReuseCompliant(self, dist)
+
+    def test_the_release_carries_its_documentation(self):
+        dist = ROOT / "dist"
+        for rel in ("VERSION", "CHANGELOG.md", "spec/README.md", "spec/designers.md", "spec/release.md"):
+            self.assertEqual((dist / rel).read_bytes(), (ROOT / rel).read_bytes(), rel)
+        self.assertEqual((dist / "VERSION").read_text().strip(), json.loads((dist / "manifest.json").read_text())["version"])
 
     def test_no_file_of_the_release_states_rights_of_its_own(self):
         dist = ROOT / "dist"
@@ -1290,7 +1469,7 @@ class BaseReleaseTest(unittest.TestCase):
             result = subprocess.run([sys.executable, base / "tools/brand.py", "check", FIXTURES / "example-co"],
                                     capture_output=True, text=True)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("profiles/web-2026.json: content differs from the manifest", result.stdout)
+        self.assertIn("profiles/web-2026.json: content differs from the manifest", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
     def test_the_release_validates_findings_offline(self):

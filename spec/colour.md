@@ -9,8 +9,9 @@ object with an sRGB value.
 A brand MUST provide:
 
 - `color.palette.<name>`: the brand's named colours; names are lower-case ASCII with hyphens.
-- For each background context it supports (`light`, and `dark` if it has one; there are no
-  others):
+- For each context it supports (`light`, and `dark` if it has one; there are no others), the
+  colours of a light or a dark page; an artwork's surface names a background instead
+  ([naming](naming.md)):
   - `color.context.<context>.background`: a reference to the palette colour that context sits on;
   - `color.role.<context>.<role>` for the five brand roles, each a reference or an sRGB colour:
 

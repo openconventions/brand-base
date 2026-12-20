@@ -38,28 +38,49 @@ All notable changes to this repository are documented here. The format follows
 - `check` verifies a vendored brand-base against its manifest before it checks anything.
 - Own media keys `x-<name>` in colour values; `x-` fields in the identity file and its assets.
 - Specification: the extension model of Open Conventions and where a brand extends the base.
-- Adoption by agents: `--json` for `check` and `build` (also `--check`) with the findings format of
-  Open Conventions (`tool`, `version`, `command`, `target`, `ok`, `findings` with `level`, `where`,
-  `message`, `hint`) and exit codes 0, 1 and 2 (usage error, or the tool could not run, such as
-  without `rsvg-convert` or `jsonschema`); a hint for every error an adopter can fix, naming the
+- Adoption by agents: findings and exit codes of the tooling contract of the handbook base, as text
+  (`<level>: <where>: <message>` and an indented `hint:` line on stderr, a closing summary on
+  stdout) and with `--json` for `check`,
+  `build` (also `--check`) and `init`; a hint for every error an adopter can fix, naming the
   file and the field, for contrast the pair with its ratio and the minimum, for SVG hygiene what to
-  remove and how to export.
+  remove and how to export; `where` relative to the brand root where possible (such as
+  `src/tokens.json`, `external/brand-base`, `dist/…`), and hints that point into the documentation
+  of the vendored release (`external/brand-base/spec/…`).
 - The release of brand-base ships `schemas/handbook-base/v1/findings.schema.json`, the findings
   format of the handbook base, so the `--json` output validates offline; the tests validate against
   the vendored schema.
 - `brand.py init --licence <id> --copyright <holder>` (both required, so no tool chooses a licence)
   writes a minimal brand that checks and builds at once (identity file, tokens with
   an optional dark context, placeholder SVGs of the required variants and a favicon, `VERSION`,
-  `RIGHTS.md`, the licence text, `REUSE.toml`, a README); `--embedded` writes into
-  `design/brand/` with `design/VERSION`; it never overwrites and needs `--force` for a non-empty
-  folder. `check` warns about every placeholder that is left.
-- README: the minimal path first, then the extension points as optional; a link to the adoption
-  skill `adopt-open-conventions`.
-- Collections: icons, patterns, images, office templates and own kinds `x-…` under `collections`
-  in the identity file (kind, source folder, allowed types, own licence or copyright), shipped in
-  `<kind>/` and listed under `collections` in the manifest; SVGs pass the logo hygiene and ship
-  canonical, other files are checked against their type (office files without macros) and ship
-  unchanged.
+  `CHANGELOG.md` with a section for it, `RIGHTS.md`, the licence text, a `REUSE.toml` for the files
+  it writes, a `.gitattributes` with LF line endings, an `AGENTS.md` with a section Commands, a
+  README); `--release` names the release, `--layout stacked` or `none` gives a primary logo that is
+  no horizontal logo, such as a crest; `--embedded` writes into `design/brand/` with
+  `design/VERSION` and `design/CHANGELOG.md`; it never overwrites and needs `--force` for a
+  non-empty folder, and adds the brand's commands to an existing `AGENTS.md` that has none. Every
+  text file it writes is UTF-8 with LF line endings on every platform, and `brand.py` writes its
+  output as UTF-8. `check` warns about every placeholder that is left.
+- A brand release has a `CHANGELOG.md` next to its version source (`design/CHANGELOG.md` when
+  embedded) with a section for the version in `VERSION`: `build` fails without it, `check` warns.
+- The manifest records the versions of the renderer (`renderer`: `rsvg-convert` and `cairo`) that
+  wrote PNG and PDF; `build --check` names a different version as the cause of a difference.
+- Identity file: required `$schema`, the `$id` of the identity schema (`const`); `check` names a file
+  of another major version of the schema and points to the section Migration of the changelog.
+- The release of brand-base carries its documentation: `VERSION`, `CHANGELOG.md` and `spec/`, with
+  `LICENSES/CC-BY-4.0.txt` and their own entry in its `REUSE.toml`.
+- Specification: a page for designers (`spec/designers.md`: what to deliver, the export, the
+  treatments `color`, `black`, `white`, `mono` and `grayscale`, clear space in one unit, where the
+  guidelines go); how a product adds `id`, `start_url` and `display` to the web app manifest and
+  `og:image:alt` to its pages; the placement `separate` or `embedded`; terms qualified as asset
+  kind and collection kind, with a link to the glossary of Open Conventions.
+- README: who it is for and what one gets, the requirements (Python 3.11+, `jsonschema` 4.18+,
+  librsvg and cairo for byte-identical files), a path by hand, then the agent path with the adoption
+  skill; the findings format is linked, not repeated.
+- Collections: icons, patterns, images, office templates and own collection kinds `x-…` under
+  `collections` in the identity file (kind, source folder, allowed types, own licence or copyright),
+  shipped in `<kind>/` and listed under `collections` in the manifest; SVGs pass the logo hygiene
+  and ship canonical, other files are checked against their type (office files without macros) and
+  ship unchanged.
 - Own `licence` and `copyright` of an asset or a collection, in the release's `REUSE.toml` and its
   manifest entry; `copyright` may list several holders.
 - Collection files: office containers are checked for unsafe entries (`..`, absolute paths,
@@ -79,6 +100,11 @@ All notable changes to this repository are documented here. The format follows
 - Release manifest: required `brand` (slug, name, `cssPrefix`); optional `fonts` and `alt`.
 - Embedded brand: its one version source is `design/VERSION`, shared with the product's design
   system; it is built into the product's `dist/brand/`.
+- Versions (`VERSION`, `parent.version`) follow Semantic Versioning without leading zeros, with the
+  pattern `SEMVER` of the release library of the handbook base.
+- The vendored part of handbook-base (`oc_release.py`, the manifest and findings schemas) follows
+  handbook-base 7ced21d: no check of the executable bit on Windows, LF line endings in the
+  manifest and `SHA256SUMS`, versions without leading zeros.
 - Identity file: `web.favicon` is needed only when a selected platform profile needs it; licence
   identifiers follow `^(LicenseRef-[A-Za-z0-9.-]+|[A-Za-z0-9][A-Za-z0-9.+-]*)$` and copyright lines
   are one non-blank line each (`^[^\n\r]*\S[^\n\r]*$`) in the brand, fonts, assets and

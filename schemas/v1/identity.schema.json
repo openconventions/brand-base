@@ -5,6 +5,7 @@
   "description": "src/identity.json: the registry of a brand's assets, vocabulary, fonts, licence and parent.",
   "type": "object",
   "required": [
+    "$schema",
     "slug",
     "name",
     "cssPrefix",
@@ -148,7 +149,8 @@
   },
   "properties": {
     "$schema": {
-      "type": "string"
+      "const": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
+      "description": "The $id of the schema the file follows, so a tool can tell an outdated identity file and point to its migration."
     },
     "slug": {
       "type": "string",
@@ -571,7 +573,7 @@
         },
         "version": {
           "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
         },
         "relation": {
           "enum": [

@@ -2,7 +2,7 @@
 
 | Area | Required (MUST) | Recommended (SHOULD) | Optional (MAY) |
 | --- | --- | --- | --- |
-| Logo | Primary logo and the symbol on its own, each in the treatments `color`, `black` and `white` ([required variants](#required-variants)); clear space in units of the mark; minimum size in px, and in mm if the brand is printed | `horizontal` and `stacked` layouts; a simplified small form for favicon sizes; `grayscale` | Lockups with tagline, sub-brand or partner; monogram, seal, badge; animation |
+| Logo | Primary logo and the symbol on its own, each in the treatments `color`, `black` and `white` ([required variants](#required-variants)); clear space as a fraction of the artwork's height ([one unit](designers.md#clear-space-and-minimum-size)); minimum size in px, and in mm if the brand is printed | `horizontal` and `stacked` layouts; a simplified small form for favicon sizes; `grayscale` | Lockups with tagline, sub-brand or partner; monogram, seal, badge; animation |
 | Formats | SVG master; PNG for raster use | PDF for print | EPS or AI only where a printer asks for it |
 | Colour | Primary and neutral colours in sRGB; contrast rules for text in brand colours | CMYK and Pantone values; tints | RAL, HKS, Display P3 |
 | Type | Brand typefaces with weights, a fallback, the licence situation | Web fonts as WOFF2 | Variable fonts |
@@ -13,19 +13,21 @@
 
 ## Required variants
 
-Every brand has six logo variants: kind `logo` (the primary logo, in any layout) and kind
-`symbol`, each in the treatments `color`, `black` and `white`. Consumers rely on them: a page on a
+A variant is an asset kind in one treatment. Every brand has six: the asset kind `logo` (the
+primary logo, in any layout) and the asset kind `symbol`, each in the treatments `color`, `black`
+and `white` ([treatments](designers.md#treatments)). Consumers rely on them: a page on a
 dark or photo background needs the white one, a fax, an engraving or a one-colour print the black
 one, an app icon or an avatar the symbol.
 
 Some brands lack one for a good reason, for example a wordmark without a symbol, or a sub-brand
 that shows its parent's symbol. Such a brand names the missing variant under `deviations` in its
-[identity file](identity.md) with the reason, either one variant (`symbol-black`) or a kind with
-all its treatments (`symbol`):
+[identity file](identity.md) with the reason, either one variant (`symbol-black`) or an asset kind
+with all its treatments (`symbol`):
 
 <!-- validate: identity.schema.json -->
 ```json
 {
+  "$schema": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
   "slug": "example-pay",
   "name": "Example Pay",
   "cssPrefix": "exp",
@@ -56,22 +58,22 @@ a stated reason is shown as a note and the brand builds.
 
 ## Collections
 
-Icons, patterns, images, office templates and other sets of files are no logos: they need no
-minimum width, clear space or treatments. A brand lists each set under `collections` in its
-[identity file](identity.md) with its `kind` (`icons`, `patterns`, `images`, `office`, or an own
-`x-<name>`), its `source` folder and the file `types` it may hold (`svg`, `png`, `jpg`, `webp`,
+Icons, patterns, images, office templates and other sets of files are no logos: they need no minimum
+width, clear space or treatments. A brand lists each set under `collections` in its [identity
+file](identity.md) with its collection kind `kind` (`icons`, `patterns`, `images`, `office`, or an
+own `x-<name>`), its `source` folder and the file `types` it may hold (`svg`, `png`, `jpg`, `webp`,
 `avif`, `gif`, `pdf`, and the office formats `docx`, `dotx`, `xlsx`, `xltx`, `pptx`, `potx`, `odt`,
 `ott`, `ods`, `ots`, `odp`, `otp`), plus an own `licence` or `copyright` where they differ from the
 brand's, such as icons under an open licence.
 
-- Each kind has one collection; subfolders of the source folder are kept.
+- Each collection kind has one collection; subfolders of the source folder are kept.
 - The check fails for a file of another type, a name that is not lower-case ASCII with hyphens
   ([naming](naming.md#collections)), content that does not match its type, active content or an
   external reference in an office or PDF file ([release](release.md#collection-files)), or a link
   out of the brand. SVGs pass the same check as logos and ship in the same canonical
   serialisation; other files ship unchanged, listed with their hash in the manifest.
-- The release puts them into `<kind>/` and lists them under `collections` in the manifest
-  ([release](release.md#manifest)).
+- The release puts them into `<kind>/`, named after the collection kind, and lists them under
+  `collections` in the manifest ([release](release.md#manifest)).
 
 ## Notes
 

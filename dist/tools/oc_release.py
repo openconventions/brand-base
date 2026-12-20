@@ -4,10 +4,13 @@ Python standard library only. Functions:
 
 - write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True)
 - write_sha256sums(dist)
-- verify(dist) -> list of problems (offline: manifest, hashes, sizes, executable bits, no strays,
-  SHA256SUMS)
+- verify(dist) -> list of problems (offline: manifest, hashes, sizes, executable bits where the
+  file system has them, no strays, SHA256SUMS)
 - replace_problem(out, name) -> why out may not be replaced by a release called name, or None
 - deterministic_zip(dist, out, top) -> Path
+- SEMVER: a regular expression for a version X.Y.Z[-pre-release] without leading zeros
+
+Text files are written with \n line endings on every system, so hashes are the same everywhere.
 
 Command line:
     python3 oc_release.py verify <dist>
@@ -17,6 +20,7 @@ Command line:
 import hashlib
 import json
 import os
+import re
 import stat
 import struct
 import sys
@@ -26,6 +30,10 @@ from pathlib import Path
 MANIFEST = "manifest.json"
 SUMS = "SHA256SUMS"
 ZIP_DATE = (1980, 1, 1, 0, 0, 0)
+SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$")
+# Windows file systems have no executable bit: there, verify checks only that executable files are
+# files of the release, and the bit is set when the release is checked out or unpacked elsewhere.
+_EXECUTABLE_BITS = os.name != "nt"
 
 
 def _files(dist: Path):
@@ -64,7 +72,8 @@ def write_manifest(dist, name, version, standard=None, executable=(), extra=None
     manifest["files"] = files
     if extra:
         manifest.update(extra)
-    (dist / MANIFEST).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (dist / MANIFEST).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
+                              newline="\n")
     return manifest
 
 
@@ -80,7 +89,7 @@ def _sums_text(dist: Path) -> str:
 def write_sha256sums(dist):
     """Writes dist/SHA256SUMS in the format of sha256sum, including manifest.json."""
     dist = Path(dist)
-    (dist / SUMS).write_text(_sums_text(dist), encoding="utf-8")
+    (dist / SUMS).write_text(_sums_text(dist), encoding="utf-8", newline="\n")
 
 
 def replace_problem(out, name):
@@ -142,7 +151,7 @@ def verify(dist):
             problems.append(f"{MANIFEST}: executable entry {rel!r} is not a file of the release")
             continue
         path = dist / rel
-        if not path.is_file() or not path.stat().st_mode & stat.S_IXUSR:
+        if not path.is_file() or (_EXECUTABLE_BITS and not path.stat().st_mode & stat.S_IXUSR):
             problems.append(f"{rel}: must be executable")
     sums = dist / SUMS
     if sums.is_file() and sums.read_text(encoding="utf-8") != _sums_text(dist):
@@ -181,4 +190,6 @@ def main(argv):
 
 if __name__ == "__main__":
     os.umask(0o022)
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

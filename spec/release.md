@@ -25,7 +25,7 @@ dist/
 
 A separate brand releases its `dist/`; an embedded brand is built into `dist/brand/` of its
 product, next to `dist/design-system/` of the product's design system, and both take their version
-from `design/VERSION` ([brand architecture](architecture.md#where-a-brand-lives)).
+from `design/VERSION` ([placement](architecture.md#placement)).
 
 ## Licences
 
@@ -64,19 +64,21 @@ base plus
 - `licence` and `copyright`: those of the identity file, so a consumer that copies files of the
   release, such as a design system with the shipped fonts, can annotate them in its own
   `REUSE.toml`.
-- `usage`: the recommended file per purpose: `favicon`, `appIcon`, `maskable`, `onLight`,
-  `onDark`, `avatar`, `openGraph`, `print`, and own purposes `x-<name>` of an
-  [own platform profile](identity.md#own-platform-profiles). `onLight` and `onDark` are the SVG of
-  the first asset on that surface, preferring kind `logo` and treatment `color`; `print` is the PDF
-  of `onLight`; the others are set by the platform profiles.
+- `usage`: the recommended file per purpose: `favicon`, `appIcon`, `maskable`, `onLight`, `onDark`,
+  `avatar`, `openGraph`, `print`, and own purposes `x-<name>` of an [own platform
+  profile](identity.md#own-platform-profiles). `onLight` and `onDark` are the SVG of the first asset
+  on that surface, preferring the asset kind `logo` and the treatment `color`; `print` is the PDF of
+  `onLight`; the others are set by the platform profiles.
 - `assets`: one entry per logo artwork, keyed by its name without slug and extension, with its SVG,
   PNG widths, PDF, aspect ratio, minimum width and surface, and its own `licence` and `copyright`
   if it has them.
 - `fonts` (if any): the font entries of the identity file, each shipped font with its
   `copyright`.
-- `collections` (if any): per kind the list of its `files` in `<kind>/`, and its own `licence` and
-  `copyright` if it has them.
+- `collections` (if any): per collection kind the list of its `files` in `<kind>/`, and its own
+  `licence` and `copyright` if it has them.
 - `alt` (if any): alternative text per image file, for example of the link preview.
+- `renderer`: the versions of the renderer that wrote the PNG and PDF files, such as
+  `{"rsvg-convert": "2.63.4", "cairo": "1.18.6"}`.
 
 <!-- validate: manifest.schema.json -->
 ```json
@@ -110,10 +112,47 @@ base plus
 Consumers SHOULD take the whole `dist/` and find files through `usage` and `assets`, so a renamed
 file never breaks them silently.
 
+## On the web
+
+The release carries what belongs to the brand; a product adds what belongs to the product.
+
+- **Web app manifest.** `app/web/site.webmanifest` holds `name`, `short_name`, `icons`,
+  `theme_color` and `background_color`. A product SHOULD add `id`, `start_url` and `display`,
+  which depend on the product, when it copies the file into its site, and keep the icons next to
+  it (their `src` is relative to the manifest), for example:
+
+  ```sh
+  mkdir -p public/app && cp -R external/brand/app/web public/app/
+  jq '. + {id: "/", start_url: "/", display: "standalone"}' external/brand/app/web/site.webmanifest \
+    > public/app/web/site.webmanifest
+  ```
+
+  and links it with `<link rel="manifest" href="/app/web/site.webmanifest">`.
+- **Link preview.** `usage.openGraph` names the image, `files` its width and height, and `alt` its
+  alternative text. A page SHOULD give all four, with the image as an absolute URL:
+
+  ```html
+  <meta property="og:image" content="https://example.com/brand/social/example-og-1200.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Example Co logo">
+  ```
+
+## Changelog
+
+A brand release has a `CHANGELOG.md` next to its version source (`design/CHANGELOG.md` for an
+embedded brand) that follows the [changelog rules][releases-changelog] of the handbook base: a
+section per version such as `## [1.2.0] - 2026-05-01`, and a section Migration for every major
+version. `build` fails if the version in `VERSION` has no section; `check` warns.
+
+[releases-changelog]: https://github.com/openconventions/handbook-base/blob/main/spec/releases.md#changelog
+
 ## Build
 
 - A release MUST be reproducible: building the same tag twice with the pinned toolchain gives
-  byte-identical files. PDFs carry the fixed date 1980-01-01, the date of the release archive,
+  byte-identical files. The bytes of PNG and PDF files depend on the renderer, so the manifest
+  records its versions under `renderer`, and `build --check` names a different version as the
+  cause of a difference. PDFs carry the fixed date 1980-01-01, the date of the release archive,
   whatever `SOURCE_DATE_EPOCH` the environment sets, so a CI that sets it to the commit date
   still matches `dist/`.
 - The release archive, if any, MUST contain exactly the files of `dist/`.
@@ -184,25 +223,31 @@ python3 tools/brand.py build <brand root> --out <folder>
 ```
 
 `init` makes no licence choice: `--licence` and `--copyright` are required. It writes the identity
-file, tokens (`--dark` adds a dark context), placeholder SVGs of the required variants and a
-favicon, `VERSION` (`design/VERSION` with `--embedded`), a `RIGHTS.md` stub, the licence text, a
-`REUSE.toml` and a README naming the placeholders; it never overwrites a file and refuses a
-non-empty folder unless `--force` adds the missing files. A text of a
-`LicenseRef-…` licence, or of an SPDX licence that brand-base does not carry, is a placeholder too.
+file (`--release` names the release, `--layout stacked` or `none` gives a primary logo that is no
+horizontal logo, such as a crest), tokens (`--dark` adds a dark context), placeholder SVGs of the
+required variants and a favicon, `VERSION` and `CHANGELOG.md` (in `design/` with `--embedded`), a
+`RIGHTS.md` stub, the licence text, a `REUSE.toml` for the files it writes, a `.gitattributes`
+with LF line endings, an `AGENTS.md` with a section Commands and a README naming the placeholders.
+It never overwrites a file and refuses a non-empty folder unless `--force` adds the missing files;
+to an `AGENTS.md` that does not name `brand.py` yet it adds the brand's commands, at the end of its
+section Commands or as a new one. A text of a `LicenseRef-…` licence, or of an SPDX licence that
+brand-base does not carry, is a placeholder too. Every text file it writes is UTF-8 with LF line
+endings, on every platform.
 
-With `--json`, every command prints the findings format of Open Conventions (`level` `error`,
-`warning` or `note`, `where`, `message`, `hint`); exit code 0 means no error, 1 errors, 2 a usage
-error or a tool that could not run. Every error an adopter can fix has a hint. The output follows
-`findings.schema.json` of the handbook base, which the release ships as
+Findings, `--json` and exit codes follow the [tooling contract][tooling] of the handbook base;
+`where` is relative to the brand root where possible, and hints point into the vendored release,
+such as `external/brand-base/spec/assets.md`. The release ships the schema of the findings as
 `schemas/handbook-base/v1/findings.schema.json`.
+
+[tooling]: https://github.com/openconventions/handbook-base/blob/main/spec/tooling.md
 
 Run from a vendored release, `check` first verifies that release against its manifest and refuses
 to check anything with a changed copy of brand-base.
 
 The release of brand-base itself (`openconventions/brand-base`) contains `tools/brand.py`,
-`tools/oc_release.py` (the release library of the handbook base), `schemas/`, `profiles/`, the
-licence text `LICENSES/Apache-2.0.txt` and a `REUSE.toml`.
+`tools/oc_release.py` (the release library of the handbook base), `schemas/`, `profiles/`, its
+documentation (`VERSION`, `CHANGELOG.md` and `spec/`), the licence texts `LICENSES/Apache-2.0.txt`
+(code) and `LICENSES/CC-BY-4.0.txt` (documentation) and a `REUSE.toml`.
 `schemas/handbook-base/v1/manifest.schema.json` and `findings.schema.json` are the handbook base's
 schemas with their `$id` unchanged, so a brand manifest and the `--json` output validate offline
-from the release; `build` validates the
-manifest it writes.
+from the release; `build` validates the manifest it writes.
