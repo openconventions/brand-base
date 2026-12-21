@@ -233,6 +233,10 @@
           "licence": {
             "$ref": "#/$defs/licence"
           },
+          "licenceText": {
+            "$ref": "#/$defs/path",
+            "description": "The licence text of this font in the release, where it differs from fonts/<licence>.txt."
+          },
           "copyright": {
             "$ref": "#/$defs/copyright",
             "description": "The copyright line of the font; present for every shipped font."

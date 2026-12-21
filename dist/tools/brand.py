@@ -90,9 +90,13 @@ DEFAULT_SHAPES = {"wide": [640, 1280, 2560], "square": [256, 512, 1024]}
 WIDE = 2.5
 USAGE = ("favicon", "appIcon", "maskable", "onLight", "onDark", "avatar", "openGraph", "print")
 WEB_SOURCES = ("favicon", "appIcon", "maskable", "monochrome")
-# The variants every brand has (spec/assets.md), unless deviations names the reason.
-REQUIRED_KINDS = ("logo", "symbol")
-REQUIRED_TREATMENTS = ("color", "black", "white")
+# Optional colours of the web app manifest, each a palette colour; the defaults are the light
+# context's brand and background roles (spec/identity.md).
+WEB_COLOURS = {"themeColor": ("theme_color", "brand"), "backgroundColor": ("background_color", "background")}
+# The recommended variants (spec/assets.md); check notes the missing ones unless deviations names
+# the reason.
+RECOMMENDED_KINDS = ("logo", "symbol")  # each in these treatments (spec/assets.md)
+RECOMMENDED_TREATMENTS = ("color", "black", "white")
 COLLECTION_KINDS = ("icons", "patterns", "images", "office")
 # What the build writes itself; a platform profile may not write there.
 # Compared in lower case, so a case-insensitive file system cannot mix them up.
@@ -308,8 +312,9 @@ def svg_aspect(svg):
     return width / height if width > 0 and height > 0 else None
 
 
-def check_svg(path, where, problems):
-    """Checks one SVG source (spec/release.md, Build) and returns its aspect ratio, or None."""
+def check_svg(path, where, problems, notes=None):
+    """Checks one SVG source (spec/release.md, Build) and returns its aspect ratio, or None. A
+    missing role="img" or <title> is a warning in notes: the build adds them (sanitise_svg)."""
     data = path.read_bytes()
     try:
         if b"\x00" in data:  # UTF-16 and UTF-32 hide every marker from a byte search
@@ -358,11 +363,12 @@ def check_svg(path, where, problems):
     # An HTML parser knows no prefixes: <s:svg> would be no SVG there, and its content HTML.
     for prefixed in sorted(prefixed_svg_elements(data)):
         problems.add(where, f"writes <{prefixed}> with a prefix; SVG elements are unprefixed", hint=f"Write the SVG elements of {where} without a prefix, or export it again as plain SVG.")
-    if svg.get("role") != "img":
-        problems.add(where, 'has no role="img" on <svg>', hint=f'Add role="img" to the <svg> element of {where}.')
     title = svg.find(f"{SVG}title")
-    if title is None or not (title.text or "").strip():
-        problems.add(where, "has no <title>", hint=f"Add a <title> naming what the image shows as the first child of <svg> in {where}.")
+    if notes is not None and (svg.get("role") != "img" or title is None or not (title.text or "").strip()):
+        notes.append(Finding(where, 'has no <title> or no role="img"', level="warning", hint=(
+            f'Give the <svg> of {where} role="img" and a <title> naming what it shows as its first child. The build adds '
+            'both to logos and web files, with the brand\'s name as the title; an SVG of a collection without a title '
+            'ships without them, as decoration.')))
     for element in svg.iter():
         namespace, _, tag = element.tag.lstrip("{").rpartition("}")
         if tag.lower() == "script":
@@ -670,12 +676,14 @@ def escape(text, attribute=False):
     return text
 
 
-def sanitise_svg(data):
+def sanitise_svg(data, title=None):
     """The canonical serialisation of a checked SVG source, which build ships and renders: only SVG
     elements a logo uses, unprefixed in the default namespace, without <metadata>, comments, CDATA,
     processing instructions or DOCTYPE; attributes in no namespace (without on* events) plus xml:lang,
     xml:space, xlink:href and xlink:title, sorted, without data-*; all text escaped and without SPDX
-    tags or REUSE markers (untag). Other vocabularies, such as editor metadata, are dropped."""
+    tags or REUSE markers (untag). Other vocabularies, such as editor metadata, are dropped. A root
+    without a <title> with text gets the text title as its first child <title>, and a root with a
+    title gets role="img"; an untitled SVG of a collection keeps the role its source gives."""
     kept_namespaced = {f"{{{XML_NS}}}lang", f"{{{XML_NS}}}space", f"{{{XLINK_NS}}}href",
                        f"{{{XLINK_NS}}}title"}
     xlink = False
@@ -703,6 +711,13 @@ def sanitise_svg(data):
             body = escape(untag(element.text or "")) + "".join(
                 (write(child) if kept(child) else "") + escape(untag(child.tail or "")) for child in element
             )
+        if root:
+            titled = any(kept(c) and c.tag == f"{SVG}title" and (c.text or "").strip() for c in element)
+            if title and not titled:
+                body = f"<title>{escape(untag(title))}</title>" + body
+            if title or titled:  # an image with a name; an untitled one may be decoration
+                attributes["role"] = "img"
+                attrs = "".join(f' {name}="{escape(untag(attributes[name]), True)}"' for name in sorted(attributes))
         # The root comes last, once its descendants have shown whether xlink: is needed.
         namespaces = f' xmlns="{SVG_NS}"' + (f' xmlns:xlink="{XLINK_NS}"' if xlink else "") if root else ""
         return f"<{tag}{namespaces}{attrs}" + (f">{body}</{tag}>" if body else "/>")
@@ -825,9 +840,10 @@ def contrast_rule(node, dotted, problems):
     return rule
 
 
-def context_pairs(ctx, roles, names, problems):
+def context_pairs(ctx, roles, names, problems, notes=None):
     """The contrast pairs of a context as (foreground, background, minimum): those of the brand roles
-    with a stricter minimum where a role's token sets one, then those of the own roles x-<name>."""
+    with a stricter minimum where a role's token sets one, then those of the own roles x-<name> that
+    declare one; an own role without a pair is unchecked, a warning."""
     where, pairs = "tokens.json", []
     for role in names:
         dotted = f"color.role.{ctx}.{role}"
@@ -842,7 +858,12 @@ def context_pairs(ctx, roles, names, problems):
         elif role == "brand":
             if rule:
                 problems.add(where, f"{dotted}: brand has no contrast pair of its own", hint=f"Remove $extensions.{CONTRAST} from {dotted} in tokens.json; raise the minimum on the role shown on brand, such as on-brand.")
-        elif not rule or "against" not in rule or "minimum" not in rule:
+        elif not rule:
+            if notes is not None:
+                notes.append(Finding(problems.paths.get(where, where), f"{dotted} declares no contrast pair; it is not checked", level="warning", hint=(
+                    f'Add "$extensions": {{"{CONTRAST}": {{"against": "background", "minimum": 4.5}}}} to {dotted} '
+                    "where the role is text or must stand out from what it sits on.")))
+        elif "against" not in rule or "minimum" not in rule:
             problems.add(where, f"{dotted}: an own role needs its contrast pair ($extensions.{CONTRAST} with against and minimum)", hint=f'Add "$extensions": {{"{CONTRAST}": {{"against": "background", "minimum": 4.5}}}} to {dotted} in tokens.json, with the colour it is shown on or against and the ratio it must reach.')
         elif rule["against"] == role or (rule["against"] != "background" and rule["against"] not in names):
             problems.add(where, f"{dotted}: against {rule['against']!r} is neither the background nor another role of the context", hint=f"Set against of {dotted} in tokens.json to background or to a role of color.role.{ctx}.")
@@ -900,7 +921,15 @@ def check_tokens(tokens, problems, notes=None):
             if value and value[3] < 1:
                 problems.add(where, f"{ctx} {name} is translucent; contrast needs opaque colours", hint=f"Make the {ctx} {name} colour in tokens.json opaque (alpha 1).")
                 values[name] = None
-        contexts[ctx], pairs[ctx] = values, context_pairs(ctx, roles, names_here, problems)
+        contexts[ctx], pairs[ctx] = values, context_pairs(ctx, roles, names_here, problems, notes)
+    if notes is not None:
+        # tokens.json ships as it is: what is no colour of the brand reaches every consumer.
+        others = [f"color.{k}" for k in color if not k.startswith("$") and k not in ("palette", "context", "role")]
+        others += [k for k in mapping(tokens) if not k.startswith("$") and k != "color"]
+        for group in others:
+            notes.append(Finding(problems.paths.get(where, where), f"{group} is no group of a brand; it ships in tokens/tokens.json as it is", level="warning", hint=(
+                f"Move {group} into the design system, which owns type scales, spacing, radii, shadows, motion and states; "
+                "the brand keeps color.palette, color.context and color.role, and its fonts in identity.json.")))
     if present and FOCUS_ON_BRAND not in shared and notes is not None:
         notes.append(Finding(problems.paths.get(where, where), f"no {FOCUS_ON_BRAND}: focus shown on the brand fill is not checked", level="warning", hint=(
             f"Add color.role.<context>.{FOCUS_ON_BRAND} to every context of tokens.json, a colour with 3:1 against brand; it may "
@@ -996,6 +1025,11 @@ def check_parent(brand, problems):
     brand["parent"] = {"dir": folder, "relation": parent["relation"], "manifest": manifest}
 
 
+def font_licence_text(font):
+    """The licence text of a font in fonts/: its own licenceText, else fonts/<licence>.txt."""
+    return font.get("licenceText", f"fonts/{font['licence']}.txt")
+
+
 def check_fonts(brand, problems):
     identity, parent = brand["identity"], brand.get("parent")
     if "fonts" not in identity and parent and parent["relation"] in ("sub", "endorsed"):
@@ -1012,10 +1046,10 @@ def check_fonts(brand, problems):
             problems.add(where, f"{font['file']} is missing", hint=f"Add {font['file']} next to the identity file, or remove fonts[{i}] from identity.json.")
         elif sha256(path) != font["sha256"]:
             problems.add(where, f"the SHA-256 of {font['file']} does not match", hint=f"Set fonts[{i}].sha256 in identity.json to the SHA-256 of {font['file']} (sha256sum).")
-        if not (base / "fonts" / f"{font['licence']}.txt").is_file():
-            problems.add(where, f"the licence text fonts/{font['licence']}.txt is missing", hint=f"Add the licence text of {font['licence']} as fonts/{font['licence']}.txt next to the identity file.")
+        licence = font_licence_text(font)
+        if not (base / licence).is_file():
+            problems.add(where, f"the licence text {licence} is missing", hint=f"Add the licence text of {font['licence']} as {licence} next to the identity file.")
         else:
-            licence = f"fonts/{font['licence']}.txt"
             rights_problem((base / licence).read_bytes(), licence, licence, problems)
         if not font.get("copyright"):  # a parent release built before fonts had one
             problems.add(where, "has no copyright, which a shipped font's REUSE.toml entry needs", hint=f"Add fonts[{i}].copyright to identity.json, or vendor a parent release built with this brand-base.")
@@ -1024,7 +1058,7 @@ def check_fonts(brand, problems):
         for path in sorted((base / "fonts").rglob("*")):
             rel = path.relative_to(base).as_posix()
             if path.suffix in (".woff2", ".ttf") and rel not in listed:
-                problems.add("fonts", f"{rel} is not listed in the identity file", hint=f"List {rel} under fonts in identity.json, or remove the file.")
+                brand["notes"].append(Finding("fonts", f"{rel} is not listed in the identity file and not shipped", level="warning", hint=f"List {rel} under fonts in identity.json, or move the file out of fonts/."))
 
 
 def load_profile(path, where, problems):
@@ -1066,6 +1100,9 @@ def check_web(brand, problems):
     web = brand["identity"].get("web")
     if not web:
         return
+    for key in WEB_COLOURS:
+        if key in web and REF.match(web[key])[1].removeprefix("color.palette.") not in brand.get("palette", {}):
+            problems.add(f"web.{key}", f"{web[key]} names no colour of color.palette", hint=f"Set web.{key} in identity.json to a colour of color.palette, such as {{color.palette.white}}, or remove it.")
     profiles = []
     for name in profile_names(brand["identity"]):
         if name.startswith("x-"):
@@ -1151,14 +1188,14 @@ def check_collections(brand, problems):
                 problems.add(label, f"is not of a type of the collection ({', '.join(collection['types'])})", hint=f"Remove {label}, or add its type to collections[{i}].types in identity.json.")
                 continue
             if ext == "svg":
-                check_svg(path, label, problems)
+                check_svg(path, label, problems, brand["notes"])
             elif problem := content_problem(path.read_bytes(), ext):
                 problems.add(label, problem, hint=f"Export {label} again as a plain {ext} file without macros, scripts, actions, attachments, linked templates, images or objects; hyperlinks may use https: or mailto:.")
             else:
                 rights_problem(path.read_bytes(), f"{kind}/{rel}", label, problems)
             files.append(rel)
         if not files and not any(p.startswith(f"{collection['source']}/") for p in problems):
-            problems.add(where, f"{collection['source']} holds no file", hint=f"Add files to {collection['source']}, or remove collections[{i}] from identity.json.")
+            brand["notes"].append(Finding(where, f"{collection['source']} holds no file; the release has no {kind}/", level="warning", hint=f"Add files to {collection['source']}, or remove collections[{i}] from identity.json."))
         brand["collections"].append((collection, files))
 
 
@@ -1178,38 +1215,42 @@ def changelog_problem(path, version):
     return None if found is not None else f"has no section for version {version}"
 
 
-def check_variants(brand, problems):
-    """Every brand has its logo and its symbol in colour, black and white (spec/assets.md); a
-    missing variant is a problem unless deviations states the reason, which becomes a note."""
+def check_variants(brand):
+    """The logo and the symbol in colour, black and white are recommended (spec/assets.md): the
+    missing ones without a reason in deviations are one note, a stated reason is a note of its own,
+    and a deviation for a variant the brand has is a warning."""
     identity = brand["identity"]
     deviations = identity.get("deviations", {})
     have = {(a["kind"], a["treatment"]) for a in identity["assets"]}
-    used = set()
-    for kind in REQUIRED_KINDS:
-        for treatment in REQUIRED_TREATMENTS:
+    used, missing = set(), []
+    for kind in RECOMMENDED_KINDS:
+        for treatment in RECOMMENDED_TREATMENTS:
             if (kind, treatment) in have:
                 continue
             key = next((k for k in (f"{kind}-{treatment}", kind) if k in deviations), None)
             if key is None:
-                problems.add("assets", f"no {kind} in the treatment {treatment}; add it, or state the "
-                             f"reason in deviations.{kind}-{treatment}", hint=f"Add an asset of the asset kind {kind} in the treatment {treatment} to identity.json, or state the reason under deviations.{kind}-{treatment}, see {doc('spec/assets.md', brand['root'])}.")
+                missing.append(f"{kind}-{treatment}")
             else:
                 used.add(key)
+    if missing:
+        brand["notes"].append(Finding("assets", f"recommended variants the brand does not have: {', '.join(missing)}", level="note", hint=(
+            f"Add them where consumers need them (a white logo for dark backgrounds, a black one for one-colour print, "
+            f"a symbol for app icons and avatars), see {doc('spec/assets.md', brand['root'])}.")))
     for key in sorted(deviations):
         if key in used:
             brand["notes"].append(Finding(f"deviations.{key}", deviations[key], level="note"))
         else:
-            problems.add(f"deviations.{key}", "the brand has this variant; remove the deviation", hint=f"Remove deviations.{key} from identity.json.")
+            brand["notes"].append(Finding(f"deviations.{key}", "the brand has this variant", level="warning", hint=f"Remove deviations.{key} from identity.json."))
 
 
-def schema_version_problem(identity, rel, root, problems):
+def schema_version_problem(identity, rel, root, problems, notes):
     """Reports a $schema other than the v1 identity schema; True if the file follows another major
     version, whose fields this brand-base cannot read."""
     declared = identity.get("$schema")
     if declared == IDENTITY_ID:
         return False
     if declared is None:
-        problems.add(rel, "has no $schema", hint=f'Add "$schema": "{IDENTITY_ID}" as the first field of {rel}.')
+        notes.append(Finding(rel, "has no $schema; read as v1", level="warning", hint=f'Add "$schema": "{IDENTITY_ID}" as the first field of {rel}.'))
         return False
     other = IDENTITY_IDS.fullmatch(str(declared))
     if other:
@@ -1244,7 +1285,7 @@ def check(root, release=False):
         problems.add(rel, f"does not parse: {error}", hint=f"Repair the JSON of {rel}.")
         return brand, problems
     if isinstance(identity, dict):
-        if schema_version_problem(identity, rel, root, problems):
+        if schema_version_problem(identity, rel, root, problems, brand["notes"]):
             return brand, problems
         identity["$schema"] = IDENTITY_ID  # a wrong one is reported above; the rest is still checked
     schema_problems(identity, "identity.schema.json", rel, problems)
@@ -1322,7 +1363,7 @@ def check(root, release=False):
         names.setdefault(name, i)
     if not any(a["surface"] == "light" for a in identity["assets"]):
         problems.add("assets", "no asset on the surface light (usage.onLight)", hint="Add an asset on the surface light to identity.json, usually the primary logo in colour.")
-    check_variants(brand, problems)
+    check_variants(brand)
     for i, asset in enumerate(identity["assets"]):
         check_rights(brand, asset, f"assets[{i}] {asset['source']}", problems)
     check_collections(brand, problems)
@@ -1333,7 +1374,7 @@ def check(root, release=False):
         if not path.is_relative_to(root.resolve()) or not path.is_file():
             problems.add(source, "is missing or outside the brand", hint=f"Add {source} to the brand, or correct the path in identity.json.")
             continue
-        brand["aspects"][source] = check_svg(path, source, problems)
+        brand["aspects"][source] = check_svg(path, source, problems, brand["notes"])
         warn_placeholder(brand, path, source)
     for file in ("RIGHTS.md", f"LICENSES/{identity['licence']}.txt", rel, problems.paths["tokens.json"]):
         warn_placeholder(brand, root / file, file)
@@ -1619,7 +1660,7 @@ def write_release(brand, root, out, tmp):
         """The sanitised copy of a source: every SVG ships as it, and PNG and PDF render from it."""
         if rel not in cleaned:
             cleaned[rel] = tmp / f"{len(cleaned)}.svg"
-            cleaned[rel].write_bytes(sanitise_svg((root / rel).read_bytes()))
+            cleaned[rel].write_bytes(sanitise_svg((root / rel).read_bytes(), title=identity["name"]))
         return cleaned[rel]
 
     def put(rel, data):
@@ -1710,9 +1751,11 @@ def write_release(brand, root, out, tmp):
                 "name": identity["name"],
                 "short_name": identity["web"].get("shortName", identity["name"]),
                 "icons": icons,
-                "theme_color": light["brand"][4],
-                "background_color": light["background"][4],
             }
+            for key, (field, role) in WEB_COLOURS.items():
+                chosen = identity["web"].get(key)
+                webmanifest[field] = (brand["palette"][REF.match(chosen)[1].removeprefix("color.palette.")][4]
+                                      if chosen else light[role][4])
             put(profile["webmanifest"], json.dumps(webmanifest, indent=2) + "\n")
 
     if brand["tokens_merged"]:
@@ -1725,14 +1768,14 @@ def write_release(brand, root, out, tmp):
     shipped = [f for f in brand["fonts"] if f.get("redistribute", True)]
     for font in shipped:
         put(font["file"], (brand["font_dir"] / font["file"]).read_bytes())
-        licence = f"fonts/{font['licence']}.txt"
+        licence = font_licence_text(font)
         put(licence, (brand["font_dir"] / licence).read_bytes())
     if shipped:
         put("fonts/fonts.css", fonts_css(shipped))
     put("RIGHTS.md", (root / "RIGHTS.md").read_bytes())
     # The licence texts and REUSE.toml, so the release is REUSE-compliant wherever it is vendored.
     for font in shipped:
-        licence = f"fonts/{font['licence']}.txt"
+        licence = font_licence_text(font)
         annotations.append(([font["file"], licence], font["copyright"], font["licence"]))
         licences.setdefault(font["licence"], brand["font_dir"] / licence)
     for licence, text in licences.items():
@@ -1878,21 +1921,16 @@ def init_files(args):
     readme = f"{home}/README.md" if args.embedded else "README.md"
     version_file = "design/VERSION" if args.embedded else "VERSION"
     changelog = "design/CHANGELOG.md" if args.embedded else "CHANGELOG.md"
-    black, white = ("#000000", "#ffffff", "#000000"), ("#ffffff", "#000000", "#ffffff")
     # The primary logo: horizontal, stacked, or one form only (layout none), such as a crest or seal.
     shape = args.layout if args.layout != "none" else "square"
     artwork = {
         f"{home}/logo/logo-color.svg": ("logo", shape, (TEAL, PAPER, INK)),
-        f"{home}/logo/logo-black.svg": ("logo in black", shape, black),
-        f"{home}/logo/logo-white.svg": ("logo in white", shape, white),
         f"{home}/logo/symbol-color.svg": ("symbol", "square", (TEAL, PAPER, INK)),
-        f"{home}/logo/symbol-black.svg": ("symbol in black", "square", black),
-        f"{home}/logo/symbol-white.svg": ("symbol in white", "square", white),
         f"{home}/web/favicon.svg": ("favicon", "square", (TEAL, PAPER, INK)),
     }
     assets = []
     for kind in ("logo", "symbol"):
-        for treatment, surface in (("color", "light"), ("black", "light"), ("white", "dark")):
+        for treatment, surface in (("color", "light"),):
             asset = {"source": f"{home}/logo/{kind}-{treatment}.svg", "kind": kind}
             if kind == "logo" and args.layout != "none":
                 asset["layout"] = args.layout
@@ -1916,7 +1954,9 @@ def init_files(args):
     elif oc_tools.own_terms(licence):
         licence_text = (f"{PLACEHOLDER}: the terms of {licence}.\n\nReplace this text with the terms under "
                         f"which others may use the files of the release of {name}, for example\n"
-                        f"\"All rights reserved. The files may be used unchanged to refer to {name}.\"\n")
+                        f"\"All rights reserved. The files may be used unchanged to refer to {name}.\"\n\n"
+                        "This text travels into LICENSES/ of every repository that vendors the release, so it\n"
+                        "names the holder of the rights and the terms in full and refers to no other file.\n")
     else:
         licence_text = (f"{PLACEHOLDER}: put the full text of {licence} here, from\n"
                         f"{oc_tools.spdx_url(licence)}\n")
@@ -1934,8 +1974,7 @@ def init_files(args):
             "[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Every release has a\n"
             f"section for the version in `{version_file}`; a major version adds a section Migration.\n\n"
             "## [0.1.0]\n\n### Added\n\n"
-            "- The first release of the brand: logo and symbol in colour, black and white, the colours\n"
-            "  and the favicon.\n"),
+            "- The first release of the brand: logo and symbol, the colours and the favicon.\n"),
         "RIGHTS.md": (f"# Rights\n\n{PLACEHOLDER}: replace this summary.\n\n"
                       f"- The rights to the artwork of {name} are held by {copyright}.\n"
                       f"- Licence of the release: `{licence}`, see `LICENSES/{licence}.txt`.\n"

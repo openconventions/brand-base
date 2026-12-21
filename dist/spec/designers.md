@@ -9,8 +9,8 @@ for SVG files are in [release](release.md#build); a plain export from a design t
 
 | What | Files | Example source names | Notes |
 | --- | --- | --- | --- |
-| Primary logo | SVG in colour, black and white | `src/logo/horizontal.svg`, `horizontal-black.svg`, `horizontal-white.svg` | Any layout: horizontal, stacked, or one form only, such as a crest. |
-| Symbol | SVG in colour, black and white | `src/logo/symbol.svg`, `symbol-black.svg`, `symbol-white.svg` | The mark without the name, for app icons and avatars. A brand without one says why ([required variants](assets.md#required-variants)). |
+| Primary logo | SVG in colour; black and white where it is printed in one colour or shown on dark backgrounds | `src/logo/horizontal.svg`, `horizontal-black.svg`, `horizontal-white.svg` | Any layout: horizontal, stacked, or one form only, such as a crest. Only the colour version is needed. |
+| Symbol (recommended) | SVG in colour, black and white | `src/logo/symbol.svg`, `symbol-black.svg`, `symbol-white.svg` | The mark without the name, for app icons and avatars ([recommended variants](assets.md#recommended-variants)). |
 | Further logos (optional) | SVG | `src/logo/stacked.svg`, `src/logo/tagline.svg` | Other layouts, a tagline, a `mono` or `grayscale` treatment. |
 | Favicon | square SVG | `src/web/favicon.svg` | A simplified small form that still reads at 16 px. |
 | App icon (optional) | square SVG | `src/web/maskable.svg`, `src/web/monochrome.svg` | Maskable: full-bleed background, the artwork inside the central circle of 80 % diameter. Monochrome: one colour on transparent. |
@@ -26,12 +26,14 @@ names consumers use from that, such as `example-logo-horizontal-color-on-light.s
 
 ## Export
 
-- One artwork per file, the artboard cropped to the artwork; clear space is not part of the file.
+- One artwork per file, preferably with the artboard cropped to the artwork. A file that keeps a
+  margin on purpose, such as a mark on a fixed grid, may keep it: clear space is measured from the
+  edge of the file, so the margin counts towards it ([clear space](#clear-space-and-minimum-size)).
 - SVG as UTF-8, with every text converted to outlines (paths).
 - Nothing linked: no external images or fonts. A raster image inside a logo is embedded.
 - Colours as sRGB values of the palette.
-- A `<title>` naming the brand and `role="img"` on the `<svg>` element; whoever adds the files to the
-  brand adds them where the design tool does not.
+- A `<title>` naming the brand and `role="img"` on the `<svg>` element, where the design tool writes
+  them; otherwise the reference tool adds `role="img"` and the brand's name as the title of logos.
 - Editor data such as layers, guides and metadata may stay in the file; the build drops it.
 
 ## Treatments
@@ -39,23 +41,27 @@ names consumers use from that, such as `example-logo-horizontal-color-on-light.s
 | Treatment | Colours | Use |
 | --- | --- | --- |
 | `color` | the brand's colours | the default |
-| `black` | black only | one-colour print, stamps, engraving, fax (required) |
-| `white` | white only | dark backgrounds and photos (required) |
-| `mono` | one single colour other than black or white, such as the brand colour | one-colour print in a spot colour, embroidery |
+| `black` | black only | one-colour print, stamps, engraving, fax (recommended) |
+| `white` | white only | dark backgrounds and photos (recommended) |
+| `mono` | one single colour other than pure black or white, such as the brand colour or a near-black ink like `#1f2328` | one-colour print in a spot colour, embroidery, a wordmark in the text colour |
 | `grayscale` | shades of grey that keep the tonal steps of the colour version | black-and-white print of a colour design, such as a newspaper |
 
 ## Clear space and minimum size
 
-Clear space has one unit: the height of the artwork, as its file is cropped. `clearSpace` 0.5
-keeps free space of half that height on every side. A clear space defined by an element, such as
-"the height of the symbol", is measured and divided by the artwork's height: an element 16 px high
-in an artwork 64 px high gives 0.25. The minimum width is the smallest width at which the artwork
-still reads: in px for screens, in mm for print.
+Clear space has one unit: the height of the artwork's file. `clearSpace` 0.5 keeps free space of
+half that height on every side, measured from the edge of the file; a margin inside the file counts
+towards it. A mark drawn with a margin of 7 units in a file 64 units high that wants 12 units of
+free space around the drawing gives `clearSpace` (12 − 7) ÷ 64 ≈ 0.08; 12 ÷ 64 ≈ 0.19 ignores the
+margin and keeps more space. `clearSpace` is recommended, not required. A clear space defined by
+an element, such as "the height of the symbol", is measured and divided by the artwork's height:
+an element 16 px high in an artwork 64 px high gives 0.25. The minimum width is the smallest width
+at which the artwork still reads: in px for screens, in mm for print.
 
 ## Guidelines
 
-Every brand has guidelines with the logo and its clear space, the colours, the type, misuse and a
-contact ([assets](assets.md)), including the alternative text of the logos. They live as Markdown
+A brand SHOULD have guidelines with the logo and its clear space, the colours, the type and misuse,
+the alternative text of the logos, and whom to ask, for example the issues of the brand's repository
+([assets](assets.md)). They live as Markdown
 in the brand's repository, for example `docs/guidelines.md`, versioned and reviewed with the
 artwork, and name files by their names in the release. A designed PDF of the guidelines MAY ship
 with the release as a [collection](assets.md#collections) of an own collection kind, exported

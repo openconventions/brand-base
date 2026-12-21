@@ -60,7 +60,7 @@ kind, asset kind) and listed under [words with more than one meaning](#words-wit
 | Layout | How an artwork is arranged: `horizontal`, `stacked` or `compact`. | brand-base, `spec/naming.md` |
 | Treatment | How an artwork is coloured: `color`, `mono` (one single colour other than black or white), `black`, `white` or `grayscale` (shades of grey). | brand-base, `spec/designers.md` |
 | Surface (brand) | The background an asset is made for, in its file name: `on-light`, `on-dark`, `on-brand-<palette>`, `on-photo`, `on-any`. | brand-base, `spec/naming.md` |
-| Logo variant | One combination of asset kind and treatment; every brand has the six required variants `logo` and `symbol` in `color`, `black` and `white`. | brand-base, `spec/assets.md` |
+| Logo variant | One combination of asset kind and treatment; `logo` and `symbol` in `color`, `black` and `white` are the six recommended variants, of which a brand needs only its primary logo. | brand-base, `spec/assets.md` |
 | Collection | A set of files of one collection kind (`icons`, `patterns`, `images`, `office` or an own `x-` kind) that the release ships below `<kind>/`. | brand-base, `spec/assets.md` |
 | Brand role | One of the five colours `text`, `brand`, `on-brand`, `brand-text` and `focus`, per context, with checked contrast. | brand-base, `spec/colour.md` |
 | Context (brand) | A background the brand supports for its roles: `light`, and `dark` if it has one. | brand-base, `spec/colour.md` |

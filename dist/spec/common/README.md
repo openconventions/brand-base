@@ -1,6 +1,6 @@
 # Shared specification
 
-> Copy of `spec/README.md` of the release openconventions/common 0.2.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/README.md` of the release openconventions/common 0.2.1, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 Version 0.1.0 (draft). This specification holds what every base of Open Conventions shares: how a
 release looks, how tools report their results, how a base is extended and what the shared terms

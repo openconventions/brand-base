@@ -29,19 +29,23 @@ python3 tools/brand.py build <brand root> --out <folder>
 `init` makes no licence choice: `--licence` and `--copyright` are required. It writes the identity
 file (`--release` names the release, `--layout stacked` or `none` gives a primary logo that is no
 horizontal logo, such as a crest), tokens (`--dark` adds a dark context), placeholder SVGs of the
-required variants and a favicon, `VERSION` and `CHANGELOG.md` (in `design/` with `--embedded`), a
-`RIGHTS.md` stub, the licence text, a `REUSE.toml` for the files it writes, a `.gitattributes`
+logo and the symbol in colour and a favicon, `VERSION` and `CHANGELOG.md` (in `design/` with
+`--embedded`), a `RIGHTS.md` stub, the licence text, a `REUSE.toml` for the files it writes, a `.gitattributes`
 with LF line endings, an `AGENTS.md` with a section Commands and a README naming the placeholders.
 
 - It never overwrites a file and refuses a non-empty folder unless `--force` adds the missing
   files; to an `AGENTS.md` that does not name `brand.py` yet it adds the brand's commands, at the
   end of its section Commands or as a new one.
 - A text of a `LicenseRef-…` licence, or of an SPDX licence that brand-base does not carry, is a
-  placeholder too.
+  placeholder too; the placeholder of own terms says that the text travels into every consumer's
+  `LICENSES/` and so names the holder and the terms in full.
 - Every text file it writes is UTF-8 with LF line endings, on every platform.
 
 ## build
 
+- A logo or platform file whose source has no `<title>` with text gets the brand's `name` as its
+  title, as the first child of `<svg>`, and every SVG with a title gets `role="img"`. A collection
+  SVG without a title keeps what its source has.
 - The build checks every file it wrote once more for tags and notices of rights
   ([licences](../spec/release.md#licences)).
 - PNG and PDF files are rendered by `rsvg-convert` from the canonical serialisation of each SVG.
@@ -61,6 +65,22 @@ namespace, `xlink:` declared only where used, all text escaped, attributes in a 
 comments, CDATA sections, processing instructions, DOCTYPE or `<metadata>`. Elements and attributes
 of other namespaces, such as an editor's, are dropped, and so are SPDX tags and REUSE's
 `REUSE-Ignore…` markers in text and attributes.
+
+## The profile web-2026
+
+`profiles/web-2026.json` writes the favicons, the Apple touch icon, the icons of the web app
+manifest and the link preview. Two of its choices stay as they are for the brands built with it,
+and a later profile is the place to change them:
+
+- The Apple touch icon comes from `maskable`, else `appIcon`, else `favicon`. A brand that wants
+  another plate for Apple than for the maskable icon has no source for it in this profile, and an
+  own profile cannot write the same file.
+- `app/web/icon.svg` is written from `appIcon` but not listed in the web app manifest, which names
+  only PNG icons; there is no maskable SVG.
+
+The web app manifest takes `theme_color` and `background_color` from `web.themeColor` and
+`web.backgroundColor` where the identity file sets them, else from the light context's `brand`
+and `background`.
 
 ## The release of brand-base
 

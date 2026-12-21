@@ -47,8 +47,8 @@ A brand at a glance:
 
 - The sources live in `src/`: the [identity file](identity.md) `src/identity.json` and the
   [colours](colour.md) in `src/tokens.json`. `VERSION`, `CHANGELOG.md`, `RIGHTS.md` and
-  `LICENSES/<licence>.txt` sit at the brand root. Every brand has its logo and its symbol in
-  colour, black and white ([required variants](assets.md#required-variants)).
+  `LICENSES/<licence>.txt` sit at the brand root. A brand needs only its primary logo; the logo
+  and the symbol in colour, black and white are recommended ([variants](assets.md#recommended-variants)).
 - The [release](release.md) carries its licence texts and a `REUSE.toml`. A repository that vendors
   it copies the texts into its own `LICENSES/` (for a vendored brand-base:
   `LICENSES/Apache-2.0.txt`).
@@ -84,7 +84,7 @@ Open Conventions, each in one registered place:
 | Selection | The platform profiles in `web.profile`; the placement `separate` or `embedded` and the `relation` of a parent ([architecture](architecture.md)) |
 | Parameters with defaults | A stricter contrast minimum per role pair ([colours](colour.md#own-roles-and-stricter-minimums)); `shapes` and `widths` of PNG series; `shortName`; `redistribute` of a font; `licence` and `copyright` of an asset or a collection, defaulting to the brand's ([identity file](identity.md)) |
 | Own additions with `x-` | Own brand roles `x-<name>` with their contrast pair ([colours](colour.md#own-roles-and-stricter-minimums)), `vocabulary` values, [collections](assets.md#collections) of own collection kinds, own web sources, [own platform profiles](identity.md#own-platform-profiles) and their `usage` entries, own media of a colour, `x-` fields in the identity file |
-| Deviation with a reason | `deviations` for a [required variant](assets.md#required-variants) the brand does not have |
+| Deviation with a reason | `deviations` for a [recommended variant](assets.md#recommended-variants) the brand does not have, shown as a note; optional |
 | A built release, referenced | The brand's `dist/` with `usage` and `assets` ([release](release.md)); a child brand vendors its parent's release, and `check` verifies the vendored brand-base |
 
 Deliberately not extensible: the five brand roles (a brand adds own roles `x-<name>` with their

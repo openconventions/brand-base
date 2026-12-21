@@ -32,7 +32,7 @@ One line per base and step; each base's own table is the authority and has the d
 | Selection | Packs; `applies_to` against the repository declaration; deselected kit components | Platform profiles in `web.profile`; the placement; the relation to a parent brand | Roles, modifiers and contexts, outputs, the placement `separate` or `embedded` |
 | Parameters with defaults | Rule parameters and component options in `[params]` | PNG width series, `shortName`, `redistribute` of a font | Contrast level, a pair's `kind` and `over`, CSS prefix, profile |
 | Own additions | `X-` rules and families, own areas, labels, translations, `x-` components | `x-` vocabulary values, own platform profiles, `x-` fields | `x-` categories, roles, scale steps and modifiers, listed in `extensions.md` |
-| Deviation with a reason | Explanations and exceptions | `deviations` for a required variant the brand does not have | None: a missing name is an own name, not a deviation |
+| Deviation with a reason | Explanations and exceptions | `deviations` for a recommended variant the brand does not have, optional | None: a missing name is an own name, not a deviation |
 | A built release | The handbook release with its kit, linked by `apply` | The brand's `dist/` with `usage` and `assets` | `dist/` with manifest, licences and `REUSE.toml` |
 
 ## Prefixes

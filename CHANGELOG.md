@@ -6,6 +6,48 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+Less ceremony: logo variants and the contact point are recommended; optional web colours, font
+licence texts and a place for motion.
+
+### Added
+
+- `web.themeColor` and `web.backgroundColor` in the identity file: the colours of the web app
+  manifest as references to palette colours, by default still the light context's `brand` and
+  `background`.
+- `fonts[].licenceText`: the licence text of a font where it differs from `fonts/<licence>.txt`,
+  such as two OFL fonts with their own copyright headers; listed in the release manifest's `fonts`.
+- `check` warns about token groups other than `color.palette`, `color.context` and `color.role`
+  (such as `font`, `space` or `color.status`), which `tokens.json` would otherwise ship unnoticed.
+- The specification describes the naming of font files, an animated logo as a collection of an own
+  kind such as `x-motion` and a product's own animated copy, the habits of a generator of sources
+  (input outside `identity.json`, a `--check` mode in the gate), the attribute `data-theme` for
+  pages that switch the scheme with a class, a public copy of a few files of a private brand without
+  its manifest, a self-contained text of an own licence, near-black ink as treatment `mono`, and a
+  margin inside a logo file as part of its clear space. `docs/reference-tool.md` names the limits of
+  the profile `web-2026` (the Apple touch icon from `maskable`, `icon.svg` outside the web app
+  manifest) that a later profile changes.
+
+### Changed
+
+- Less ceremony (decision 0032 of the project handbook): only the primary logo for light
+  backgrounds is required. The logo and the symbol in colour, black and white are recommended;
+  `check` lists the missing ones in a note, and `deviations` is optional, a deviation for a variant
+  the brand has is a warning instead of an error.
+- `clearSpace` of an asset and `$schema` of the identity file are optional; without `$schema`
+  `check` reads the file as v1 and warns.
+- A logo or web source without `<title>` or `role="img"` is a warning: the build adds the brand's
+  name as the title and `role="img"`. An SVG of a collection without a title is no longer an error
+  and ships without `role="img"`.
+- An own role without a contrast pair is unchecked and a warning instead of an error; a font file in
+  `src/fonts/` that the identity file does not list, and a collection folder without files, are
+  warnings.
+- `spec/release.md` says that a consumer falls back to `usage.onLight` where a brand has no
+  `onDark`.
+- Guidelines are recommended, with whom to ask instead of a required contact; `init` writes the
+  logo and the symbol in colour only.
+
 ## [0.1.1] - 2026-12-21
 
 Ships common 0.2.0.
@@ -28,6 +70,7 @@ Ships common 0.2.0.
   canonical SVG, rendered PNG and PDF and checked office files; documented in
   `docs/reference-tool.md`.
 
-[Unreleased]: https://github.com/openconventions/brand-base/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/openconventions/brand-base/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/openconventions/brand-base/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/openconventions/brand-base/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/openconventions/brand-base/releases/tag/v0.1.0

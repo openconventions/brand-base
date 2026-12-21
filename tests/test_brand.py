@@ -145,8 +145,6 @@ class CheckTest(Case):
 
     def test_svg_hygiene(self):
         cases = {
-            "has no <title>": ("<title>Example Co</title>", ""),
-            'has no role="img"': (' role="img"', ""),
             "contains a <script>": ("</svg>", "<script>alert(1)</script></svg>"),
             "event attribute onload": ('role="img"', 'role="img" onload="alert(1)"'),
             "references 'https://example.com/a.png'": (
@@ -155,6 +153,25 @@ class CheckTest(Case):
                 'fill="#0f766e"', 'fill="url(https://example.com/f.svg#g)"'),
         }
         self.assertSvgProblems(cases.items())
+
+    def test_the_build_adds_a_missing_title_and_role(self):
+        root = self.fixture()
+        svg = root / "src/logo/symbol.svg"
+        svg.write_text(svg.read_text().replace("<title>Example Co</title>", "").replace(' role="img"', ""))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertIn('src/logo/symbol.svg: has no <title> or no role="img"', loaded["notes"])
+        self.assertEqual([n.level for n in loaded["notes"] if n.where == "src/logo/symbol.svg"], ["warning"])
+        shipped = brand.sanitise_svg(svg.read_bytes(), title="Example Co").decode()
+        self.assertIn('role="img"', shipped)
+        self.assertEqual(shipped.count("<title>Example Co</title>"), 1, shipped)
+        self.assertIn('"><title>Example Co</title>', shipped)  # the first child of <svg>
+        # A source with its own title keeps it.
+        kept = brand.sanitise_svg(f'<svg xmlns="{SVG_NS}"><title>Own</title></svg>'.encode(), title="Brand").decode()
+        self.assertEqual(kept, f'<svg xmlns="{SVG_NS}" role="img"><title>Own</title></svg>\n')
+        # An untitled SVG of a collection gets no title and no role: it may be decoration.
+        icon = brand.sanitise_svg(f'<svg xmlns="{SVG_NS}"><path d="M0 0h1"/></svg>'.encode()).decode()
+        self.assertEqual(icon, f'<svg xmlns="{SVG_NS}"><path d="M0 0h1"/></svg>\n')
 
     def assertSvgProblems(self, cases):
         for message, (old, new) in cases:
@@ -390,8 +407,14 @@ class CheckTest(Case):
                        "minimum": 7, "pass": True}, report["light"])
         css = brand.brand_css(loaded["identity"], loaded["palette"], loaded["contexts"])
         self.assertIn("  --ex-x-on-highlight: #1c1917;", css)
+        # An own role without a pair is not checked, a warning; half a pair is an error.
+        root = roles(lambda r: [r[c]["x-link"].pop("$extensions") for c in r])
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertIn("src/tokens.json: color.role.light.x-link declares no contrast pair; it is not checked",
+                      loaded["notes"])
+        self.assertEqual({n.level for n in loaded["notes"] if "declares no contrast pair" in n}, {"warning"})
         cases = {
-            "color.role.light.x-link: an own role needs its contrast pair": lambda r: r["light"]["x-link"].pop("$extensions"),
             "color.role.dark.x-link: an own role needs its contrast pair": lambda r: r["dark"]["x-link"].update(
                 own("{color.palette.mint}", against="background")),
             "color.role.light.x-link: against 'x-nothing' is neither the background nor another role":
@@ -545,6 +568,63 @@ class CheckTest(Case):
             edit_json(root / "src/identity.json", lambda d: d["fonts"][1].update(licence=licence))
             self.assertProblem(root, "fonts/1/licence")
 
+    def test_two_fonts_of_one_licence_keep_their_own_texts(self):
+        root = self.fixture()
+        entries = []
+        for name in ("example-serif-normal", "example-mono-normal"):
+            font = root / f"src/fonts/woff2/{name}.woff2"
+            font.parent.mkdir(parents=True, exist_ok=True)
+            font.write_bytes(f"wOF2 {name}".encode())
+            entries.append({
+                "family": name.rsplit("-", 1)[0].replace("-", " ").title(), "style": "normal",
+                "file": f"fonts/woff2/{name}.woff2", "source": "https://example.com/fonts",
+                "sha256": hashlib.sha256(font.read_bytes()).hexdigest(), "licence": "OFL-1.1",
+                "copyright": "2026 Example Type Foundry"})
+        entries[1]["licenceText"] = "fonts/ofl-example-mono.txt"
+        (root / "src/fonts/OFL-1.1.txt").write_text("Copyright 2026 Example Serif authors\nLicence text\n")
+        (root / "src/fonts/ofl-example-mono.txt").write_text("Copyright 2026 Example Mono authors\nLicence text\n")
+        (root / "src/fonts/woff2/stray.woff2").write_bytes(b"wOF2 stray")
+        edit_json(root / "src/identity.json", lambda d: d["fonts"].extend(entries))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertIn("fonts: fonts/woff2/stray.woff2 is not listed in the identity file and not shipped",
+                      loaded["notes"])  # a warning
+        (root / "src/fonts/woff2/stray.woff2").unlink()
+        out = self.tmp / "dist"
+        self.assertEqual(run("build", root, "--out", out)[0], 0)
+        self.assertIn("Example Mono", (out / "fonts/ofl-example-mono.txt").read_text())
+        self.assertIn("Example Serif", (out / "fonts/OFL-1.1.txt").read_text())
+        manifest = json.loads((out / "manifest.json").read_text())
+        self.assertEqual(manifest["fonts"][2]["licenceText"], "fonts/ofl-example-mono.txt")
+        self.assertIn('"fonts/ofl-example-mono.txt"', (out / "REUSE.toml").read_text())
+        self.assertReuseCompliant(out)
+        edit_json(root / "src/identity.json", lambda d: d["fonts"][2].update(licenceText="fonts/missing.txt"))
+        self.assertProblem(root, "the licence text fonts/missing.txt is missing")
+
+    def test_the_web_app_manifest_takes_its_own_colours(self):
+        root = self.fixture()
+        edit_json(root / "src/identity.json", lambda d: d["web"].update(
+            themeColor="{color.palette.paper}", backgroundColor="{color.palette.ink}"))
+        self.assertEqual(self.problems(root), [])
+        out = self.tmp / "dist"
+        self.assertEqual(run("build", root, "--out", out)[0], 0)
+        webmanifest = json.loads((out / "app/web/site.webmanifest").read_text())
+        self.assertEqual((webmanifest["theme_color"], webmanifest["background_color"]), ("#fafaf7", "#1c1917"))
+        edit_json(root / "src/identity.json", lambda d: d["web"].update(themeColor="{color.palette.plum}"))
+        self.assertProblem(root, "web.themeColor: {color.palette.plum} names no colour of color.palette")
+        edit_json(root / "src/identity.json", lambda d: d["web"].update(themeColor="#ffffff"))
+        self.assertProblem(root, "web/themeColor")
+
+    def test_token_groups_of_the_design_system_are_warnings(self):
+        root = self.fixture()
+        edit_json(root / "src/tokens.json", lambda d: d.update(space={"1": {"$type": "dimension", "$value": {
+            "value": 4, "unit": "px"}}}) or d["color"].update(status={"$type": "color"}))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        for group in ("space", "color.status"):
+            self.assertIn(f"src/tokens.json: {group} is no group of a brand; it ships in tokens/tokens.json as it is",
+                          loaded["notes"])
+
     def test_font_families_are_escaped_in_css(self):
         css = brand.fonts_css([{"family": 'Bad"} body{x:\\', "style": "normal", "file": "fonts/woff2/a.woff2"}])
         self.assertIn('font-family: "Bad\\22 } body{x:\\5c ";', css)
@@ -627,12 +707,13 @@ class CheckTest(Case):
             png = brand.render(Path("-o.svg"), "png", 16, 16)
         self.assertEqual(png_size(png), (16, 16))
 
-    def test_the_required_variants_are_checked(self):
+    def test_the_recommended_variants_are_notes(self):
         root = self.fixture()
         identity = root / "src/identity.json"
         edit_json(identity, lambda d: d["assets"].pop(6))  # the black symbol
-        self.assertProblem(root, "no symbol in the treatment black; add it, or state the reason in "
-                                 "deviations.symbol-black")
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertEqual(loaded["notes"], ["assets: recommended variants the brand does not have: symbol-black"])
         edit_json(identity, lambda d: d.update(deviations={"symbol-black": "Printed in colour only."}))
         loaded, problems = brand.check(root)
         self.assertEqual(problems, [])
@@ -640,11 +721,17 @@ class CheckTest(Case):
         code, out = run("check", root)
         self.assertEqual(code, 0, out)
         self.assertIn("note: deviations.symbol-black: Printed in colour only.", out)
-        # A deviation for a variant the brand has is stale; one for a kind covers its treatments.
+        # A deviation for a variant the brand has is stale, a warning; one for a kind covers its
+        # treatments.
         edit_json(identity, lambda d: d["deviations"].update({"logo-white": "None."}))
-        self.assertProblem(root, "deviations.logo-white: the brand has this variant; remove the deviation")
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertIn("deviations.logo-white: the brand has this variant", loaded["notes"])
         edit_json(identity, lambda d: d.update(deviations={"symbol": "A wordmark brand."}))
         edit_json(identity, lambda d: d.update(assets=[a for a in d["assets"] if a["kind"] != "symbol"]))
+        self.assertEqual(self.problems(root), [])
+        # A brand with nothing but its logo in colour builds.
+        edit_json(identity, lambda d: d.update(assets=[d["assets"][0]]) or d.pop("deviations"))
         self.assertEqual(self.problems(root), [])
         edit_json(identity, lambda d: d.update(deviations={"symbol-x": "No."}))
         self.assertProblem(root, "deviations: 'symbol-x' does not match")
@@ -882,9 +969,6 @@ class CheckTest(Case):
             "collections[2] x-signs: src/signs is missing or outside the brand": lambda root: edit_json(
                 root / "src/identity.json", lambda d: d["collections"].append(
                     {"kind": "x-signs", "source": "src/signs", "types": ["pdf"]})),
-            "collections[2] images: src/images holds no file": lambda root: (
-                (root / "src/images").mkdir(), edit_json(root / "src/identity.json", lambda d: d["collections"].append(
-                    {"kind": "images", "source": "src/images", "types": ["jpg"]}))),
             "collections/2/source": lambda root: edit_json(
                 root / "src/identity.json", lambda d: d["collections"].append(
                     {"kind": "images", "source": "../outside", "types": ["jpg"]})),
@@ -899,6 +983,15 @@ class CheckTest(Case):
                     self.assertProblem(root, message)
                 finally:
                     shutil.rmtree(root)
+
+    def test_an_empty_collection_is_a_warning(self):
+        root = self.fixture()
+        (root / "src/images").mkdir()
+        edit_json(root / "src/identity.json", lambda d: d["collections"].append(
+            {"kind": "images", "source": "src/images", "types": ["jpg"]}))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertIn("collections[2] images: src/images holds no file; the release has no images/", loaded["notes"])
 
     def test_office_and_pdf_files_carry_no_active_content(self):
         def container(*entries):
@@ -1174,10 +1267,10 @@ class CheckTest(Case):
         root = self.fixture()
         identity = root / "src/identity.json"
         edit_json(identity, lambda d: (d.pop("$schema"), d.update(slug="Not A Slug")))
-        problems = self.problems(root)
-        self.assertIn("src/identity.json: has no $schema", problems)
+        loaded, problems = brand.check(root)
+        self.assertIn("src/identity.json: has no $schema; read as v1", loaded["notes"])  # a warning
         self.assertTrue(any("slug: 'Not A Slug' does not match" in p for p in problems), problems)
-        self.assertEqual(len([p for p in problems if "$schema" in p]), 1, problems)
+        self.assertEqual([p for p in problems if "$schema" in p], [], problems)
         later = brand.IDENTITY_ID.replace("/v1/", "/v2/")
         edit_json(identity, lambda d: d.update({"$schema": later}))
         problems = self.problems(root)
@@ -1622,9 +1715,7 @@ class InitTest(Case):
         self.assertEqual(manifest["brand"], {"slug": "example-field", "name": "Example Field", "cssPrefix": "ef"})
         self.assertEqual(manifest["version"], "0.1.0")
         self.assertEqual((manifest["licence"], manifest["copyright"]), ("LicenseRef-Example-Brand", "2026 Example Co"))
-        for name in ("logo-horizontal-color-on-light", "logo-horizontal-black-on-light",
-                     "logo-horizontal-white-on-dark", "symbol-color-on-light", "symbol-white-on-dark"):
-            self.assertIn(name, manifest["assets"])
+        self.assertEqual(sorted(manifest["assets"]), ["logo-horizontal-color-on-light", "symbol-color-on-light"])
         self.assertIn("favicon/favicon.ico", manifest["files"])
         self.assertNotIn("dark", json.loads((root / "dist/tokens/contrast.json").read_text()))
         for svg in (root / "src").rglob("*.svg"):

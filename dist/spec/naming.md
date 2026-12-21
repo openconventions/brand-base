@@ -43,6 +43,20 @@ example-symbol-mono-on-dark.pdf
   too.
 - All names are lower-case ASCII with hyphens.
 
+## Fonts
+
+Font files are no logos and keep a short name of their own in `fonts/woff2/` or `fonts/ttf/`:
+lower-case ASCII with hyphens, which the schema requires, and SHOULD follow
+
+```text
+<family>-<style>[-<weight>].<ext>
+```
+
+such as `example-sans-normal.woff2` for a variable font or `example-sans-italic-700.woff2` for one
+weight. The licence text of a font is `fonts/<licence>.txt`, one per licence. Two fonts under the
+same licence whose texts differ, such as two OFL fonts with their own copyright headers, name their
+own text with `licenceText` (`fonts/ofl-example-mono.txt`).
+
 ## Collections
 
 Files of a [collection](assets.md#collections) keep their names and subfolders below `<kind>/`, the

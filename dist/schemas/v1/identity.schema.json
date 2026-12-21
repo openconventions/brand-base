@@ -5,7 +5,6 @@
   "description": "src/identity.json: the registry of a brand's assets, vocabulary, fonts, licence and parent.",
   "type": "object",
   "required": [
-    "$schema",
     "slug",
     "name",
     "cssPrefix",
@@ -150,7 +149,7 @@
   "properties": {
     "$schema": {
       "const": "https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json",
-      "description": "The $id of the schema the file follows, so a tool can tell an outdated identity file and point to its migration."
+      "description": "The $id of the schema the file follows, so a tool can tell an outdated identity file and point to its migration. Without it, tools read the file as v1."
     },
     "slug": {
       "type": "string",
@@ -187,8 +186,7 @@
           "kind",
           "treatment",
           "surface",
-          "minWidth",
-          "clearSpace"
+          "minWidth"
         ],
         "additionalProperties": false,
         "properties": {
@@ -231,7 +229,7 @@
           "clearSpace": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Clear space as a fraction of the mark's height."
+            "description": "Clear space as a fraction of the artwork's height, measured from the edge of its file; recommended."
           },
           "widths": {
             "$ref": "#/$defs/widths"
@@ -353,6 +351,11 @@
           "licence": {
             "$ref": "#/$defs/spdx",
             "description": "One SPDX licence identifier, e.g. OFL-1.1 or LicenseRef-Example; names the licence text fonts/<licence>.txt."
+          },
+          "licenceText": {
+            "type": "string",
+            "pattern": "^fonts/[a-z0-9]+(-[a-z0-9]+)*\\.txt$",
+            "description": "The licence text of this font in fonts/, where it differs from fonts/<licence>.txt, such as the text of one OFL font with its own copyright header."
           },
           "copyright": {
             "$ref": "#/$defs/copyright",
@@ -543,6 +546,16 @@
           "type": "string",
           "minLength": 1,
           "description": "short_name of the web app manifest; defaults to name."
+        },
+        "themeColor": {
+          "type": "string",
+          "pattern": "^\\{color\\.palette\\.[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)*\\}$",
+          "description": "theme_color of the web app manifest, a reference to a palette colour such as {color.palette.white}; defaults to the light context's brand role."
+        },
+        "backgroundColor": {
+          "type": "string",
+          "pattern": "^\\{color\\.palette\\.[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)*\\}$",
+          "description": "background_color of the web app manifest, a reference to a palette colour; defaults to the light context's background."
         }
       },
       "patternProperties": {
@@ -587,7 +600,7 @@
     },
     "deviations": {
       "type": "object",
-      "description": "Required variants the brand does not have, each with the reason (spec/assets.md); <kind> covers all three treatments of that kind.",
+      "description": "Recommended variants the brand does not have, each with the reason, shown as a note (spec/assets.md); <kind> covers all three treatments of that kind. Optional: a brand without them builds as well.",
       "propertyNames": {
         "pattern": "^(logo|symbol)(-(color|black|white))?$"
       },

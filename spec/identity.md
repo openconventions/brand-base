@@ -85,23 +85,23 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `$schema` | yes | The `$id` of the schema, `https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json`, so a tool tells a file of another major version and points to its migration. |
+| `$schema` | recommended | The `$id` of the schema, `https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json`, so a tool tells a file of another major version and points to its migration; without it, tools read the file as v1 and warn. |
 | `slug` | yes | Lower-case ASCII; the first part of every file name. |
 | `name` | yes | Display name of the brand. |
 | `cssPrefix` | yes | Prefix of the brand's CSS variables, for example `ex` for `--ex-brand`. |
 | `release` | yes | Name of the release in its manifest, `<owner>/<repository>`; the version comes from `VERSION` (`design/VERSION` for an embedded brand). |
 | `licence` | yes | The licence of the release: one SPDX licence identifier such as `CC-BY-4.0`, or `LicenseRef-<name>` for own terms such as "all rights reserved", without spaces or an expression; its text is `LICENSES/<licence>.txt` at the brand root. |
 | `copyright` | yes | The copyright line of the release, for example `2026 Example Co`, or a list with one line per holder; each line holds text and no line break. |
-| `assets[]` | yes | One entry per logo artwork: SVG source, the name parts (asset kind, layout, addition, treatment, surface), minimum width in px (and in mm if printed), clear space as a fraction of the artwork's height ([clear space](designers.md#clear-space-and-minimum-size)). |
+| `assets[]` | yes | One entry per logo artwork: SVG source, the name parts (asset kind, layout, addition, treatment, surface), minimum width in px (and in mm if printed), and optionally the clear space as a fraction of the artwork's height ([clear space](designers.md#clear-space-and-minimum-size)). |
 | `assets[].widths` | no | Extra PNG widths for this asset, added to the default series of its shape. |
 | `assets[].licence`, `assets[].copyright` | no | Rights of this artwork where they differ from the brand's, for example a mascot drawn by an outside illustrator; the missing one is the brand's. |
 | `shapes` | no | Default PNG width series per shape; `wide` applies when width ÷ height ≥ 2.5, `square` to every other asset. Without it the tooling uses `wide` 640, 1280, 2560 and `square` 256, 512, 1024. |
 | `vocabulary` | no | Own vocabulary values per name part; each MUST start with `x-`, and an asset MAY use an own value only if it is listed here. |
 | `collections[]` | no | Sets of files beyond logos, see [collections](assets.md#collections): the collection kind `kind`, `source` folder, allowed `types`, and an own `licence` or `copyright`. |
-| `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`), see [type](colour.md#type). |
+| `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`, or `licenceText` names another file in `fonts/`, see [naming](naming.md#fonts)) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`), see [type](colour.md#type). |
 | `web` | no | Sources of the platform files of a brand on the web, see below. |
 | `parent` | no | The parent brand, its vendored release and version, and the relation, see [brand architecture](architecture.md). |
-| `deviations` | no | Required variants the brand does not have, each with its reason, see [assets](assets.md#required-variants). |
+| `deviations` | no | Recommended variants the brand does not have, each with its reason, shown as a note, see [assets](assets.md#recommended-variants). |
 | `x-<name>` | no | An own addition of the organisation, here and in an entry of `assets[]`; the tooling ignores it and does not ship it. |
 
 ## Web sources
@@ -120,6 +120,7 @@ brand; the specification names no sizes.
 | `monochrome` | no | Square, one colour on transparent; platforms recolour it. |
 | `linkPreview` | no | `source` and `alt`, the alternative text of the link preview image; the source has the aspect ratio of the profile's link preview. |
 | `shortName` | no | `short_name` of the web app manifest; defaults to `name`. |
+| `themeColor`, `backgroundColor` | no | `theme_color` and `background_color` of the web app manifest, each a reference to a palette colour such as `{color.palette.white}`; default to the light context's `brand` and `background`. |
 | `x-<name>` | no | An own source, square or of the aspect ratio of the file an own profile makes from it. |
 
 A profile marks the files a brand on the web needs; the check fails if none of their sources is
@@ -159,4 +160,11 @@ brand's `profiles/` is checked, used or not.
 ## Generators
 
 A brand MAY produce its SVG sources with a generator instead of drawing them. The generator writes
-into `src/`; the tooling treats its output like any other source.
+into `src/`; the tooling treats its output like any other source. Two habits keep it reviewable:
+
+- Keep the generator's input out of `identity.json`, for example in `src/x-construction.json` or
+  next to the generator script, and commit the SVGs it writes, so reviewers and designers see the
+  artwork and `brand.py` needs nothing but the sources.
+- Give the generator a mode that compares instead of writing (such as `scripts/sources.py
+  --check`) and run it in the check gate before `brand.py build . --check`, so stale sources fail
+  the gate.

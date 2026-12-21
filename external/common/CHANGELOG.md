@@ -6,6 +6,18 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+Logo variants recommended; retiring a rule is a minor change.
+
+### Changed
+
+- The glossary and the extension model call the six logo variants recommended, as brand-base does
+  after decision 0032 of the project handbook; a brand needs only its primary logo.
+- Versioning (`spec/releases.md`): retiring a rule is a minor change without
+  a deprecation step, like lowering a rule from `MUST` to `SHOULD`, because its ID stays known and
+  every entry about it becomes a note (decision 0032 of the project handbook).
+
 ## [0.2.0] - 2026-12-21
 
 Partial vendoring and aspects of findings.
@@ -45,6 +57,7 @@ Partial vendoring and aspects of findings.
   contrast.
 - `docs/reference-tool.md`, the documentation of both modules.
 
-[Unreleased]: https://github.com/openconventions/common/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/openconventions/common/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/openconventions/common/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/openconventions/common/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/openconventions/common/releases/tag/v0.1.0

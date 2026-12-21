@@ -33,13 +33,17 @@ The build MUST check these ratios in every context and fail if one is missed. Ra
 relative luminance of WCAG 2.2, so role colours MUST be opaque. Without `focus-on-brand`, focus
 shown on the brand fill is unchecked and `check` warns; it may reference the same colour as `focus`
 when that reaches 3 : 1 against `brand`. Surfaces, borders, states, spacing, motion and everything
-else belong to the design system, not to the brand; any other role name is an error.
+else belong to the design system, not to the brand; any other role name is an error. `tokens.json`
+ships as it is, so `check` warns about groups other than `color.palette`, `color.context` and
+`color.role`, such as `font`, `space`, `radius` or `color.status`: they belong to the design system
+(the brand's fonts are files listed in the [identity file](identity.md)).
 
 ### Own roles and stricter minimums
 
-A brand without a design system may need a few more colours with a checked contrast, such as a link
-colour. An own role `x-<name>` carries its contrast pair on its token, in every context of the
-brand, and is checked like the five:
+A brand without a design system may need a few more colours, such as a link colour. An own role
+`x-<name>` that is text, or must stand out from what it sits on, SHOULD carry its contrast pair on
+its token, in every context of the brand, and is then checked like the five; an own role without a
+pair is not checked, and `check` warns about it:
 
 ```json
 "x-link": {

@@ -33,7 +33,10 @@ from `design/VERSION` ([placement](architecture.md#placement)).
 Licences travel with the release, so a vendored release is REUSE-compliant on its own:
 
 - `LICENSES/<licence>.txt` is the text of the licence the identity file names, copied from the
-  brand root's `LICENSES/`, plus the licence text of every shipped font;
+  brand root's `LICENSES/`, plus the licence text of every shipped font. The text of an own
+  licence `LicenseRef-…` travels into `LICENSES/` of every repository that vendors the release, so
+  it SHOULD stand on its own: name the holder of the rights and the terms in full, and refer to no
+  path such as "`RIGHTS.md` at its root", which is not there in a consumer;
 - `REUSE.toml` gives every file the brand's `copyright` and `licence`, then the files of each
   asset and collection with rights of their own and each shipped font with its licence text their
   own copyright and licence; the last matching entry wins. The entries keep REUSE's default
@@ -55,6 +58,16 @@ tags.
 REUSE looks for licence texts only in the `LICENSES/` folder at the root of a repository, so a
 repository that vendors a release keeps a copy of the release's licence texts there.
 
+### A part of the release
+
+A consumer that uses only some files vendors them together with `manifest.json` and verifies them
+as that selection. A public repository that shows a few files of a private brand, such as two
+logos in an organisation's profile, MAY vendor them without `manifest.json`, which would publish
+the list of every file of the release; it then pins the copy only by its lock file (such as
+`vendir.lock.yml`), annotates the files with the brand's licence in its own `REUSE.toml` and keeps
+the brand's licence text in its `LICENSES/`. Such a copy finds no file through `usage`, so a
+renamed file in a major version of the brand needs a change by hand there.
+
 ## Manifest
 
 `dist/manifest.json` MUST validate against
@@ -69,7 +82,9 @@ plus
   `avatar`, `openGraph`, `print`, and own purposes `x-<name>` of an [own platform
   profile](identity.md#own-platform-profiles). `onLight` and `onDark` are the SVG of the first asset
   on that surface, preferring the asset kind `logo` and the treatment `color`; `print` is the PDF of
-  `onLight`; the others are set by the platform profiles.
+  `onLight`; the others are set by the platform profiles. A brand without an asset on the surface
+  `dark` has no `onDark`: a consumer falls back to `onLight`, or to an entry of `assets` whose
+  surface fits.
 - `assets`: one entry per logo artwork, keyed by its name without slug and extension, with its SVG,
   PNG widths, PDF, aspect ratio, minimum width and surface, and its own `licence` and `copyright`
   if it has them.
@@ -146,6 +161,19 @@ The release carries what belongs to the brand; a product adds what belongs to th
   ```
 
   and links it with `<link rel="manifest" href="/app/web/site.webmanifest">`.
+- **Colour scheme.** `tokens/brand.css` sets the light context on `:root` and
+  `[data-theme="light"]` and the dark one on `[data-theme="dark"]` and under
+  `prefers-color-scheme: dark` unless the page chose `light`. A page that lets people choose the
+  scheme SHOULD set `data-theme` on the element it switches. A page that switches with a class,
+  such as `.dark` on `<html>`, sets the attribute next to it, otherwise a page chosen light under a
+  dark system setting shows the dark roles:
+
+  ```js
+  const scheme = dark ? "dark" : "light";
+  document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.dataset.theme = scheme;
+  ```
+
 - **Link preview.** `usage.openGraph` names the image, `files` its width and height, and `alt` its
   alternative text. A page SHOULD give all four, with the image as an absolute URL:
 
@@ -171,12 +199,16 @@ version. `build` fails if the version in `VERSION` has no section; `check` warns
   byte-identical files. The bytes of PNG and PDF files depend on the renderer, so the manifest
   records its versions under `renderer`.
 - The release archive, if any, MUST contain exactly the files of `dist/`.
-- Every SVG in `dist/` MUST contain no scripts, no event attributes, no external references and
-  no editor metadata, MUST carry `<title>` and `role="img"`, and MUST stay safe when a page inlines
-  it as HTML. Tooling MAY re-serialise a source to get there, so a shipped SVG need not match its
-  source byte for byte. A `<style>` element of an inlined SVG applies to the whole page: logos that
-  use class rules SHOULD give their classes a prefix of the brand (`.<cssPrefix>-…`), and pages
-  that show several logos inline or need full isolation use `<img>`.
+- Every SVG in `dist/` MUST contain no scripts, no event attributes, no external references and no
+  editor metadata, and MUST stay safe when a page inlines it as HTML. Logos and platform files MUST
+  carry `<title>` and `role="img"`; the reference tool adds the brand's name as the title of a logo
+  or platform file whose source has none, and `role="img"` to every SVG with a title, and `check`
+  warns about such a source. An SVG of a collection SHOULD carry its own `<title>`, unless a page
+  shows it as decoration; without one it ships without `role="img"`. Tooling MAY re-serialise a
+  source to get there, so a shipped SVG need not match its source byte for byte. A `<style>` element
+  of an inlined SVG applies to the whole page: logos that use class rules SHOULD give their classes
+  a prefix of the brand (`.<cssPrefix>-…`), and pages that show several logos inline or need full
+  isolation use `<img>`.
 - The sources of a brand come from its owner. The check and the canonical serialisation keep a
   careless export or a copied snippet from shipping scripts or external references; they are a
   safeguard, not a sandbox for SVGs from strangers, which a page shows through `<img>`.

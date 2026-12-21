@@ -83,15 +83,17 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 | Change | Version |
 | --- | --- |
-| Removing or renaming a file, a token, a rule ID or a parameter | major |
+| Removing or renaming a file, a token, a rule ID or a parameter, other than by retiring a rule | major |
 | A new `MUST` rule, or a rule raised to `MUST` | major, announced one minor version earlier as `SHOULD` |
 | A new `revision` of a `MUST` rule that tightens it; a rule moved to another pack | major |
 | A new `revision` that refines or loosens a rule; a rule lowered from `MUST` to `SHOULD` | minor |
+| Retiring a rule: its ID stays known and is never reused, and every entry about it (an amendment, an explanation, an exception, a mapping of an old ID) becomes a note, so nothing breaks | minor, without a deprecation step |
 | A new `SHOULD` or `MAY` rule, a new pack, a wider `applies_to`, a new parameter with a default, a new file | minor |
 | Wording, translations, fixes that keep the meaning | patch |
 
 Deprecation comes first: a rule, file or token MUST be marked deprecated for at least one minor
-version before a major removes it.
+version before a major removes it. A rule that is retired rather than removed asks nothing of
+anyone any more, like a rule lowered to `SHOULD`, and needs no such step.
 
 ## Changelog
 
