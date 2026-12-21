@@ -67,6 +67,7 @@ command line as `where`.
 | `message` | What is wrong or what happened. |
 | `hint` | How to fix it: one sentence that names the file and the field. Every error that an adopter can fix SHOULD carry one. |
 | `rule` | Optional: the ID of the rule the finding is about, such as a rule that a check implements. |
+| `aspect` | Optional: the part of a check's subject the finding is about, such as `gate` or `safety`, one of the aspects the check declares where the runner reads it. |
 
 Reports beyond the findings, such as the conformance report of the handbook's audit, go to files
 named by options, never into stdout next to the findings object. The schema is a versioned
@@ -89,14 +90,21 @@ shape of a workflow file, a required section of a minutes template, the settings
 - The runner starts it as `<check> <repository> --options <JSON object>`, with the absolute path of
   the repository as the only argument before the options, and with the repository as the working
   directory. The JSON object holds the check's options with the values the organisation set in its
-  release, not values of the repository; a check MUST accept a missing `--options`, which stands for
-  `{}`, so that people can run it by hand.
+  release; only where the release declares an option as a description of the repository, such as
+  the name of its check gate (for the handbook's audit, a parameter declared per repository), the
+  runner takes the repository's value instead. A check treats every option as untrusted text and
+  MUST accept a missing `--options`, which stands for `{}`, so that people can run it by hand.
 - A check MUST print exactly one findings object to stdout, valid against
   [`findings.schema.json`](../schemas/v1/findings.schema.json), and nothing else: `tool` is its
   ID, `version` its own version or that of the release it ships with (`0.0.0` if it has none),
   `command` is `check`, `target` the repository as given, and `where` is relative to the
   repository. Diagnostics MAY go to stderr. A finding about one rule SHOULD name it in `rule`, so
-  that the runner can leave out findings of rules from which the repository deviates.
+  that the runner can leave out findings of rules from which the repository deviates. A check whose
+  findings fall into parts that a repository may want to leave separately, such as whether a
+  workflow runs the whole gate and whether it holds secrets, MAY mark each finding with one of the
+  aspects it declares in `aspect`; a deviation that names the check with one aspect then leaves out
+  only the findings of that aspect, and a finding without `aspect` only for a deviation that names
+  the whole check.
 - It MUST use the exit codes above: 0 for no errors, 1 for errors found, 2 when it could not run.
 - It MUST NOT write anything, neither into the repository nor into the release it ships with;
   temporary files go to the system's temporary folder and are removed. It MUST NOT use the
@@ -131,13 +139,14 @@ its own copy: it runs checks from its own release, such as the organisation's ha
 never from files of a repository it examines, also not from a release that lies inside such a
 repository, since whoever can change those files can also rewrite their manifest. The examined
 repository is input that the check reads; it only selects which checks apply to it, and the
-options come from the release. The runner starts a check with a small environment, not with its
-own secrets, and with a search path of only absolute folders outside the repository; it starts a
-Python check isolated from the repository's and the user's modules, bounds the output it reads and
-the time a check runs, and ends the check together with the processes it started. A check MUST
-NOT run commands by a relative path or look for them in its working directory: that directory is
-the repository, untrusted input. The limits and the environment of a runner are its own; those of
-the handbook's audit are in the documentation of its tool.
+options come from the release, except the values that the release declares as describing the
+repository, which are text and never code. The runner starts a check with a small environment,
+not with its own secrets, and with a search path of only absolute folders outside the repository;
+it starts a Python check isolated from the repository's and the user's modules, bounds the
+output it reads and the time a check runs, and ends the check together with the processes it
+started. A check MUST NOT run commands by a relative path or look for them in its working
+directory: that directory is the repository, untrusted input. The limits and the environment of a
+runner are its own; those of the handbook's audit are in the documentation of its tool.
 
 The runner MUST NOT fail because of a check. It names the check in each of its findings and puts the
 repository in front of `where`, so that findings of several repositories stay apart. A check that

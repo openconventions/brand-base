@@ -9,7 +9,7 @@ another implementation may differ wherever this document goes beyond it.
 ## Command line
 
 ```sh
-python3 oc_release.py verify <dist> [<dist> ...]
+python3 oc_release.py verify [--vendir <vendir.yml>] <dist> [<dist> ...]
 python3 oc_release.py zip <dist> <out.zip> <top-folder>
 python3 oc_release.py --help
 ```
@@ -18,6 +18,13 @@ python3 oc_release.py --help
   `<folder>: <problem>`, then one line per folder, `verify: <folder>: ok` or the number of its
   problems. It exits with 0 when every folder matches, 1 when one does not, and 2 for a wrong
   command line, which also prints the usage.
+- `verify --vendir <vendir.yml>` checks a folder that a content of `vendir.yml` fills with
+  `includePaths` or `excludePaths` as the subset they select, matched against the paths of the
+  source before `newRootPath`, as vendir matches them; the selection must include `manifest.json`.
+  Every other folder is checked in full, and so is every folder when `vendir.yml` uses YAML beyond
+  the plain block form it is usually written in (mappings, lists and one-line scalars; no flow
+  style, anchors or multi-line scalars), so a file the reader does not understand never makes
+  verification laxer.
 - `zip` writes the archive of a release, see below, and prints its path.
 - Output is UTF-8 on every system; files are written with the permissions of the umask `022`.
 
@@ -27,7 +34,9 @@ python3 oc_release.py --help
 | --- | --- |
 | `write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True)` | Writes `manifest.json`: every file of `dist` except the manifest and `SHA256SUMS` with its SHA-256 and size, the width and height of every PNG (unless `image_sizes` is false), the sorted `executable` list and the fields of `extra`; JSON indented by two spaces, UTF-8 without escapes, `\n` line endings. |
 | `write_sha256sums(dist)` | Writes `SHA256SUMS` in the format of `sha256sum`, every file including the manifest, sorted by path. |
-| `verify(dist)` | Returns the problems of a release, empty when it matches its manifest: an unreadable manifest, symbolic links (reported alone, since a link could lead anywhere), files listed but missing or present but not listed, a different hash or size, an `executable` list that is missing or names no file of the release, a missing executable bit where the file system has one, and a `SHA256SUMS` that does not match. |
+| `verify(dist, include=(), exclude=(), root="")` | Returns the problems of a release, empty when it matches its manifest: an unreadable manifest, symbolic links (reported alone, since a link could lead anywhere), files listed but missing or present but not listed, a different hash or size, an `executable` list that is missing or names no file of the release, a missing executable bit where the file system has one, and a `SHA256SUMS` that does not match. With `include` or `exclude`, the patterns of vendir matched against `root/<path>`, it checks a subset: listed files that the selection leaves out may be missing (also under `executable`), the lines of `SHA256SUMS` count for the files that are there, and a pattern of `include` that selects no file of the release is a problem, as is a pattern that is not valid, such as `[z-a]`, which stops the verification. A missing `executable` list stays a problem, since the manifest schema requires it. |
+| `glob_match(pattern, path)` | Whether a path matches a pattern of `includePaths` or `excludePaths`: `*` and `?` within one folder, `**` across folders (also none), `{a,b}` and `[...]`. |
+| `vendir_contents(vendir_file)`, `vendir_selection(vendir_file, dist)` | The contents of a `vendir.yml` (vendored folder, kind of source, URL of a git source, `includePaths`, `excludePaths`, `newRootPath`), read without a YAML library, or `None` for a file in another form; the selection of the content that fills `dist`, or `None`. |
 | `replace_problem(out, name)` | Says why a build may not replace the folder `out` with a release called `name`, or nothing when it may: a missing or empty folder and an earlier release of the same name may be replaced; a symbolic link, a file, a foreign release and a folder of other files are refused. |
 | `deterministic_zip(dist, out, top)` | Packs exactly the files of `dist` below one top folder, sorted by path, with the fixed date 1980-01-01 and the modes `0755` for executable files and `0644` for the others. |
 | `SEMVER` | A regular expression for a version `X.Y.Z[-pre-release]` without leading zeros. |

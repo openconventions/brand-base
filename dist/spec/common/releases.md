@@ -1,6 +1,6 @@
 # Releases
 
-> Copy of `spec/releases.md` of the release openconventions/common 0.1.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/releases.md` of the release openconventions/common 0.2.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 This contract is shared by every base repository of Open Conventions, by the repository `common`
 that holds it and by every release an organisation builds from them (handbook, brand, design
@@ -24,6 +24,12 @@ system).
   `manifest.json`, so anyone can verify a release without tooling; if present, it MUST match.
 - A consumer SHOULD verify the vendored files against the manifest offline, without access to the
   source repository.
+- A consumer MAY vendor a subset of a release, selected by path patterns such as vendir's
+  `includePaths` and `excludePaths`, together with `manifest.json`. Verification of a subset accepts
+  listed files that the selection leaves out; it still checks every file that is there, reports
+  files that are not listed and selected files that are missing, and reports a pattern that selects
+  no file of the release, such as one for a file a later release removed. Without the selection, a
+  verifier checks the release in full.
 - A release of a base carries its documentation: `dist/` of every base holds its `VERSION`, its
   `CHANGELOG.md` and its `spec/`, so that the hints of its tools and the adoption skill point into
   the vendored release, in the version that is in use, instead of to a moving branch.
@@ -98,4 +104,6 @@ version are its section of the changelog, `## [X.Y.Z]`, and every release MUST h
 major version MUST come with migration notes in a subsection `### Migration` of its section: what
 consumers change when they update. These two headings are all that tools check: a tool that
 checks or builds a release reports a `VERSION` without its section, and one that compares a
-release with the previous one reports a major version without `### Migration`.
+release with the previous one reports a major version without `### Migration`. A tool MAY also
+accept the migration heading translated into the language of the changelog and after one emoji,
+such as `### 🧭 Migration`.

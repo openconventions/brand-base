@@ -108,6 +108,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Optional: the ID of the rule the finding is about, such as a rule that a check implements; a runner uses it to leave out findings of rules that the examined repository deviates from."
+        },
+        "aspect": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Optional: the part of a check's subject the finding is about, such as gate or safety, from the aspects the check declares; a runner may let a deviation name one aspect of a check, which then leaves out only the findings of that aspect."
         }
       }
     }

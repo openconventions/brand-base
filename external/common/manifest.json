@@ -1,11 +1,11 @@
 {
   "name": "openconventions/common",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "executable": [],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "3ca075ac2b6495f4213db80a2a5659213cbc55b887c0c13d5aea65f13de3aa6b",
-      "bytes": 1437
+      "sha256": "6e3db2fd5031793e41db900fd20cdb9f90d3fe8cd8c7f127c827dfa084bd25aa",
+      "bytes": 2509
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -20,16 +20,16 @@
       "bytes": 395
     },
     "VERSION": {
-      "sha256": "e9dd8507f4bf0c6f42458e41aea833ad0bd3f6127272335eee9bf4d58541ed67",
+      "sha256": "1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9",
       "bytes": 6
     },
     "docs/reference-tool.md": {
-      "sha256": "2dbc15d4e70de5dec319ed8f3d5d6a57de8b78860bca648fcad2799f7eba4c2a",
-      "bytes": 6698
+      "sha256": "3da60e49d93635a3852ce98f0b7b7029008882cf8bc52c7f6781a701f1262ccd",
+      "bytes": 8368
     },
     "schemas/v1/findings.schema.json": {
-      "sha256": "af97af75926355cec7bd978552b05f4591abeebdbc441190822f7759ad06ed78",
-      "bytes": 3206
+      "sha256": "9fe42c5d08180ebf671236055687301d38c76f9c9ff7055792930dd46bb11304",
+      "bytes": 3570
     },
     "schemas/v1/manifest.schema.json": {
       "sha256": "c7b2732eff010df167ce577652be2bc81c936f73cffe0fdeae1b66c48597cb8d",
@@ -48,16 +48,16 @@
       "bytes": 13790
     },
     "spec/releases.md": {
-      "sha256": "c93b0a283cf0991540267042cc6ed8d32551f3ac3351ca9af194e421eefb3848",
-      "bytes": 6173
+      "sha256": "67adad502b7ca2694d25555d4a4c67b93c1797caad2b18b4fd46443c7a2678b3",
+      "bytes": 6840
     },
     "spec/tooling.md": {
-      "sha256": "d28a80422f32c7799a201e3039dc5908dd65193d16344f2d7c6efef26199f7c3",
-      "bytes": 8140
+      "sha256": "e08fa98d8ab481534aff95719e839a3801be9c39cc979bff409ea68c776e67af",
+      "bytes": 9082
     },
     "tools/oc_release.py": {
-      "sha256": "835fd386b41f8598ccf5b0eea655c4786be23483ae8e42beb41865626f8754c9",
-      "bytes": 8882
+      "sha256": "1caf1d67973cff73f812bcacc30489023fb71c0c6cb7d0fd530cd18aac52a0cc",
+      "bytes": 19053
     },
     "tools/oc_tools.py": {
       "sha256": "f4fd501a3e3434e53a588ded818cc0bd42a5966d8dc2d3001eb2b9028c7409c5",

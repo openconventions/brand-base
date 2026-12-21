@@ -6,6 +6,26 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+Partial vendoring and aspects of findings.
+
+### Added
+
+- Releases may be vendored in part (`spec/releases.md`): `oc_release.py verify` checks a subset
+  selected by vendir's `includePaths` and `excludePaths`, from the library (`verify(dist, include,
+  exclude, root)`) or read from `vendir.yml` (`verify --vendir <vendir.yml>`); listed files that the
+  selection leaves out may be missing, everything that is there is checked as before.
+  `vendir_contents` and `vendir_selection` read `vendir.yml` without a YAML library.
+- Findings may carry an `aspect` (`findings.schema.json`, `spec/tooling.md`), so that a deviation
+  can name one part of a check and leaves out only its findings.
+
+### Changed
+
+- A runner may pass a check the repository's value of an option that the release declares as a
+  description of the repository, such as the name of its check gate (`spec/tooling.md`).
+- Tools may accept `### Migration` translated and after one emoji (`spec/releases.md`).
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
@@ -25,5 +45,6 @@ All notable changes to this repository are documented here. The format follows
   contrast.
 - `docs/reference-tool.md`, the documentation of both modules.
 
-[Unreleased]: https://github.com/openconventions/common/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/openconventions/common/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/openconventions/common/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/openconventions/common/releases/tag/v0.1.0

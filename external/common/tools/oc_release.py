@@ -4,8 +4,14 @@ Python standard library only. Functions:
 
 - write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True)
 - write_sha256sums(dist)
-- verify(dist) -> list of problems (offline: manifest, hashes, sizes, executable bits where the
-  file system has them, no strays, no symbolic links, SHA256SUMS)
+- verify(dist, include=(), exclude=(), root="") -> list of problems (offline: manifest, hashes, sizes,
+  executable bits where the file system has them, no strays, no symbolic links, SHA256SUMS); with
+  include or exclude, of a vendored subset of the release
+- glob_match(pattern, path) -> whether a path matches a pattern of vendir's includePaths
+- vendir_contents(vendir_file) -> the contents of a vendir.yml (folder, source, git url, include,
+  exclude, root), or None when the file uses YAML beyond the plain block form vendir.yml is written in
+- vendir_selection(vendir_file, dist) -> (include, exclude, root) of the vendir.yml content that fills
+  dist, or None
 - replace_problem(out, name) -> why out may not be replaced by a release called name, or None
 - deterministic_zip(dist, out, top) -> Path
 - SEMVER: a regular expression for a version X.Y.Z[-pre-release] without leading zeros
@@ -13,18 +19,21 @@ Python standard library only. Functions:
 Text files are written with \n line endings on every system, so hashes are the same everywhere.
 
 Command line:
-    python3 oc_release.py verify <dist> [<dist> ...]
+    python3 oc_release.py verify [--vendir <vendir.yml>] <dist> [<dist> ...]
     python3 oc_release.py zip <dist> <out.zip> <top-folder>
     python3 oc_release.py --help
 
 verify checks each folder and prints its problems as <folder>: <problem>, then one line per folder;
 the exit code is 0 when every folder matches its manifest, 1 when one does not and 2 for a wrong
-command line (spec/tooling.md).
+command line (spec/tooling.md). With --vendir, a folder that vendir.yml fills with includePaths or
+excludePaths is checked as the subset they select (spec/releases.md); every other folder, and every
+folder when vendir.yml cannot be read, is checked in full.
 """
 
 import hashlib
 import json
 import os
+import posixpath
 import re
 import stat
 import struct
@@ -122,10 +131,71 @@ def replace_problem(out, name):
     return None
 
 
-def verify(dist):
-    """Checks a vendored release offline; returns a list of problems (empty if it matches)."""
+def glob_match(pattern, path):
+    """Whether a path relative to a source matches a pattern of vendir's includePaths or excludePaths:
+    `*` and `?` stay within one folder, `**` spans folders (`a/**/b` also matches `a/b`), `{x,y}` is
+    either, and `[...]` one character of a class. Raises re.error for a pattern that is not valid,
+    such as the class [z-a]; verify reports such a pattern as a problem."""
+    return re.fullmatch(_glob_regex(pattern), path) is not None
+
+
+def _glob_regex(pattern):
+    out, i = "", 0
+    while i < len(pattern):
+        char = pattern[i]
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif char == "*":
+            out, i = out + "[^/]*", i + 1
+        elif char == "?":
+            out, i = out + "[^/]", i + 1
+        elif char == "{" and "}" in pattern[i:]:
+            end = pattern.index("}", i)
+            out += "(?:" + "|".join(_glob_regex(part) for part in pattern[i + 1:end].split(",")) + ")"
+            i = end + 1
+        elif char == "[" and "]" in pattern[i + 1:]:
+            end = pattern.index("]", i + 1)
+            body = pattern[i + 1:end]
+            body = body.replace("\\", "\\\\")
+            out += "[" + ("^" + body[1:] if body[:1] in ("!", "^") else body) + "]"
+            i = end + 1
+        else:
+            out, i = out + re.escape(char), i + 1
+    return out
+
+
+def verify(dist, include=(), exclude=(), root=""):
+    """Checks a vendored release offline; returns a list of problems (empty if it matches).
+
+    With include or exclude, the folder holds a subset of the release, selected as vendir's
+    includePaths and excludePaths do, matched against root/<path in the release> (root is vendir's
+    newRootPath, so the patterns are those of vendir.yml): a listed file that the selection leaves out
+    may be missing, while every present file is checked as always, every selected one must be
+    present, and a pattern of include that selects no file of the release is a problem.
+    """
     dist = Path(dist)
     problems = []
+    include, exclude = list(include), list(exclude)
+    subset = bool(include or exclude)
+    root = root.strip("/")
+
+    def source(rel):
+        return f"{root}/{rel}" if root else rel
+
+    def selected(rel):
+        return ((not include or any(glob_match(p, source(rel)) for p in include))
+                and not any(glob_match(p, source(rel)) for p in exclude))
+
+    for pattern in [*include, *exclude]:
+        try:
+            re.compile(_glob_regex(pattern))
+        except re.error as error:
+            problems.append(f"the pattern {pattern!r} is not valid: {error}")
+    if problems:
+        return problems
+
     try:
         manifest = json.loads((dist / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -138,7 +208,11 @@ def verify(dist):
     listed = manifest["files"]
     present = {p.relative_to(dist).as_posix() for p in _files(dist)}
     for rel in sorted(set(listed) - present):
-        problems.append(f"{rel}: listed but missing")
+        if not subset or selected(rel):
+            problems.append(f"{rel}: listed but missing")
+    for pattern in include:
+        if not any(glob_match(pattern, source(rel)) for rel in [*listed, MANIFEST, SUMS]):
+            problems.append(f"the pattern {pattern!r} of includePaths selects no file of the release")
     for rel in sorted(present - set(listed)):
         problems.append(f"{rel}: present but not listed")
     for rel in sorted(set(listed) & present):
@@ -159,12 +233,136 @@ def verify(dist):
             problems.append(f"{MANIFEST}: executable entry {rel!r} is not a file of the release")
             continue
         path = dist / rel
+        if subset and rel not in present and not selected(rel):
+            continue  # left out of the subset; reported above when it should be there
         if not path.is_file() or (_EXECUTABLE_BITS and not path.stat().st_mode & stat.S_IXUSR):
             problems.append(f"{rel}: must be executable")
     sums = dist / SUMS
-    if sums.is_file() and sums.read_text(encoding="utf-8") != _sums_text(dist):
+    if sums.is_file() and not subset and sums.read_text(encoding="utf-8") != _sums_text(dist):
         problems.append(f"{SUMS}: does not match the files of the release")
+    elif sums.is_file() and subset:  # the lines of the files that are there
+        lines = dict(reversed(line.split("  ", 1)) for line in sums.read_text(encoding="utf-8").split("\n")
+                     if "  " in line)
+        if any(lines.get(rel) != digest for digest, rel in
+               (line.split("  ", 1) for line in _sums_text(dist).split("\n") if line)):
+            problems.append(f"{SUMS}: does not match the files of the release")
     return problems
+
+
+_YAML_KEY = re.compile(r"^(?P<key>[A-Za-z_][A-Za-z0-9_.-]*):(?:\s+(?P<value>.*))?$")
+
+
+def _yaml_scalar(text):
+    """A plain or quoted scalar of one line, or ValueError for a form this reader does not take."""
+    text = text.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+        return text[1:-1].replace("''", "'") if text[0] == "'" else json.loads(text)
+    if text[:1] in "[{&*!|>%@`" or text.startswith(("'", '"')):
+        raise ValueError(f"not a plain scalar: {text}")
+    return text
+
+
+def _yaml_lines(text):
+    """(indent, content) of the lines that carry content, without comments."""
+    for raw in text.split("\n"):
+        line = raw.rstrip()
+        content = line.lstrip(" ")
+        if not content or content.startswith("#") or content == "---":
+            continue
+        if "\t" in line[:len(line) - len(content)]:
+            raise ValueError("a tab in the indentation")
+        quoted = None
+        for index, char in enumerate(content):  # a comment starts at " #" outside quotes
+            if quoted:
+                quoted = None if char == quoted else quoted
+            elif char in "'\"":
+                quoted = char
+            elif char == "#" and index and content[index - 1] == " ":
+                content = content[:index].rstrip()
+                break
+        yield len(line) - len(line.lstrip(" ")), content
+
+
+def _yaml_block(lines, at, indent):
+    """The block mapping or sequence that starts at lines[at] with this indent, and the next index."""
+    if lines[at][1].startswith("- ") or lines[at][1] == "-":
+        items = []
+        while at < len(lines) and lines[at][0] == indent and (lines[at][1].startswith("- ") or lines[at][1] == "-"):
+            rest = lines[at][1][1:].lstrip(" ")
+            if not rest:
+                if at + 1 >= len(lines) or lines[at + 1][0] <= indent:
+                    raise ValueError("an empty item")
+                value, at = _yaml_block(lines, at + 1, lines[at + 1][0])
+            elif _YAML_KEY.match(rest):  # "- key: value" starts a mapping one column deeper
+                inner = indent + len(lines[at][1]) - len(rest)
+                lines[at] = (inner, rest)
+                value, at = _yaml_block(lines, at, inner)
+            else:
+                value, at = _yaml_scalar(rest), at + 1
+            items.append(value)
+        return items, at
+    mapping = {}
+    while at < len(lines) and lines[at][0] == indent:
+        match = _YAML_KEY.match(lines[at][1])
+        if not match or match["key"] in mapping:
+            raise ValueError(f"not a key of a block mapping: {lines[at][1]}")
+        if match["value"]:
+            mapping[match["key"]], at = _yaml_scalar(match["value"]), at + 1
+        elif at + 1 < len(lines) and (lines[at + 1][0] > indent or (
+                lines[at + 1][0] == indent and lines[at + 1][1].startswith("- "))):
+            mapping[match["key"]], at = _yaml_block(lines, at + 1, lines[at + 1][0])
+        else:
+            mapping[match["key"]], at = None, at + 1
+    if at < len(lines) and lines[at][0] > indent:
+        raise ValueError(f"an unexpected indentation: {lines[at][1]}")
+    return mapping, at
+
+
+def vendir_contents(vendir_file):
+    """The contents of a vendir.yml as dicts with folder (the vendored folder relative to the file's
+    folder), source (git, directory, …), url (of a git source, else None), include and exclude
+    (includePaths, excludePaths) and root (newRootPath); None when the file cannot be read or uses YAML
+    beyond the plain block form of mappings, lists and one-line scalars that vendir.yml is written in."""
+    try:
+        text = Path(vendir_file).read_text(encoding="utf-8")
+        lines = list(_yaml_lines(text))
+        data, end = _yaml_block(lines, 0, lines[0][0]) if lines else ({}, 0)
+        if end != len(lines) or not isinstance(data, dict):
+            return None
+        found = []
+        for directory in data.get("directories") or []:
+            for content in directory.get("contents") or []:
+                source = next((key for key in ("git", "directory", "githubRelease", "http", "image", "imgpkgBundle",
+                                               "helmChart", "manual", "inline") if key in content), None)
+                settings = content.get(source) if isinstance(content.get(source), dict) else {}
+                found.append({
+                    "folder": posixpath.normpath(posixpath.join(str(directory["path"]), str(content["path"]))),
+                    "source": source,
+                    "url": settings.get("url") if source == "git" else None,
+                    "include": [str(p) for p in content.get("includePaths") or []],
+                    "exclude": [str(p) for p in content.get("excludePaths") or []],
+                    "root": str(content.get("newRootPath") or ""),
+                })
+        return found
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return None
+
+
+def vendir_selection(vendir_file, dist):
+    """(include, exclude, root) of the content of vendir.yml that fills the folder dist, or None when
+    vendir.yml names no such folder or cannot be read: then the folder is verified in full."""
+    contents = vendir_contents(vendir_file)
+    if not contents:
+        return None
+    base = Path(vendir_file).resolve().parent
+    try:
+        folder = Path(dist).resolve().relative_to(base).as_posix()
+    except ValueError:
+        return None
+    for content in contents:
+        if content["folder"] == folder:
+            return content["include"], content["exclude"], content["root"]
+    return None
 
 
 def deterministic_zip(dist, out, top):
@@ -192,10 +390,14 @@ def main(argv):
     if args and args[0] in ("-h", "--help", "help"):
         print(usage())
         return 0
+    vendir = None
+    if len(args) >= 3 and args[0] == "verify" and args[1] == "--vendir":
+        vendir, args = args[2], [args[0], *args[3:]]
     if len(args) >= 2 and args[0] == "verify" and not any(arg.startswith("-") for arg in args[1:]):
         failed = 0
         for folder in args[1:]:
-            problems = verify(folder)
+            selection = vendir_selection(vendir, folder) if vendir else None
+            problems = verify(folder, *selection) if selection else verify(folder)
             for problem in problems:
                 print(f"{folder}: {problem}")
             print(f"verify: {folder}: {'ok' if not problems else f'{len(problems)} problem(s)'}")
