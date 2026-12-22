@@ -13,5 +13,12 @@ directories:
       tags:
       - v1.0.0
     path: brand
+  - configDigest: 0eb3a2d9815ce69c300bf476b07072e8847fde571e60f2733180937d64940cec
+    git:
+      commitTitle: 'feat: one check gate for every repository, release 0.1.1 (#2)...'
+      sha: f44434e6d95c2fbe4eb156af8c43c140d53d35fd
+      tags:
+      - v0.1.1
+    path: handbook
   path: external
 kind: LockConfig

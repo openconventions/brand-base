@@ -4,6 +4,13 @@ This repository is part of Open Conventions, a public, neutral standard. It defi
 kept as versioned files and the reference tool that builds its release; organisations adopt it by
 vendoring a release.
 
+Read `.agents/handbook.md` first: it is the handbook of the project, vendored in
+`external/handbook/`. Before you change a convention, read the
+[roadmap](https://github.com/openconventions/handbook/blob/main/docs/roadmap.md) and the
+[decisions](https://github.com/openconventions/handbook/blob/main/docs/decisions/README.md) too.
+
+@.agents/handbook.md
+
 ## Commands
 
 Tools come from the Nix dev shell (`nix develop` or direnv).
@@ -30,10 +37,7 @@ manifest. Every release of brand-base ships `tools/oc_release.py`, `tools/oc_too
 
 ## Hard rules
 
-- Everything is written in English.
-- Never name or show a real organisation, brand, person or customer; examples use the fictional
-  "Example Co", reserved domains (`example.com`) and artwork drawn for this repository. Open
-  standards, platforms and reference tools may be named.
+- Artwork in examples is drawn for this repository.
 - Normative text uses the BCP 14 key words in capitals only where they are meant normatively.
 - Schemas under `schemas/v1/` are a contract: a breaking change needs `schemas/v2/` and a major
   version. `$id` URLs never change.
@@ -41,9 +45,9 @@ manifest. Every release of brand-base ships `tools/oc_release.py`, `tools/oc_too
 - Platform sizes belong in versioned tooling profiles, not in the specification.
 - How `brand.py` behaves (its limits, mechanics and command lines) goes into
   `docs/reference-tool.md`, not into `spec/` (decision 0031 of the project handbook).
-- The pages for people follow
-  [the look of our pages](https://github.com/openconventions/handbook/blob/main/docs/look.md):
-  the head of a README, its sections and the emojis. `vendir sync` copies the logo from a release of
-  `brand` into `external/brand/`; never edit it. It stays out of `dist/`.
-- Every change goes into `CHANGELOG.md` under "Unreleased".
-- Commit, push, tag and publish only on the operator's explicit instruction.
+- `vendir sync` copies the logo from a release of `brand` into `external/brand/`, only for the pages
+  for people; it stays out of `dist/`.
+
+## Deviations from the handbook
+
+Deviations of this repository are in `repository.toml`.

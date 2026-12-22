@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/component.schema.json",
+  "title": "Kit component",
+  "description": "kit/<id>/component.toml of a component of the kit, parsed to JSON.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "pack",
+    "description",
+    "applies_to"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "relative": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\]+$"
+    }
+  },
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(x-)?[a-z][a-z0-9-]*$",
+      "description": "Equals the folder name; own components of an organisation start with x-."
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "skill",
+            "hook",
+            "config",
+            "template",
+            "workflow",
+            "script",
+            "check"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^x-[a-z][a-z0-9-]*$"
+        }
+      ],
+      "description": "skill, hook, config, template, workflow, script, check (a program the audit runs for each repository), or an own kind starting with x-."
+    },
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "licence": {
+      "type": "string",
+      "pattern": "^(LicenseRef-[A-Za-z0-9.-]+|[A-Za-z0-9][A-Za-z0-9.+-]*)$",
+      "description": "SPDX identifier of the licence of the component's own files; the text comes from LICENSES/ of the catalogue or of the organisation's handbook repository. Left out when every target is a release file, which carries the release's licence."
+    },
+    "applies_to": {
+      "$ref": "rule.schema.json#/properties/applies_to"
+    },
+    "implements": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(X-)?[A-Z]{2,6}-[1-9][0-9]*$"
+      },
+      "description": "IDs of the rules the component helps to follow."
+    },
+    "delivery": {
+      "enum": [
+        "reference",
+        "scaffold",
+        "fetched"
+      ],
+      "description": "reference: the repository links to the vendored file; scaffold: copied once, then owned by the repository; fetched: the file stays only in the handbook release, for tools that fetch it from the tagged release, such as an update-service preset, and its targets have no path. A check stays in the vendored release and is always reference, the default for it."
+    },
+    "replaces": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "An own component only: the catalogue component it replaces, with the same targets."
+    },
+    "options": {
+      "$ref": "rule.schema.json#/properties/params"
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "source"
+            ]
+          },
+          {
+            "required": [
+              "release"
+            ]
+          },
+          {
+            "required": [
+              "link"
+            ]
+          }
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/relative",
+            "description": "File of the component, relative to its folder; template.<lang>.md next to template.md is its translation."
+          },
+          "release": {
+            "$ref": "#/$defs/relative",
+            "description": "A file the build writes for the rules, relative to the release, such as agents/handbook.md."
+          },
+          "link": {
+            "$ref": "#/$defs/relative",
+            "description": "Only with delivery reference: a folder of the repository itself that path links to; may use {{parameters}}. Without the folder, nothing is linked."
+          },
+          "path": {
+            "$ref": "#/$defs/relative",
+            "description": "Path in the repository; may use {{parameters}}."
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "description": "Only for repositories of this visibility; without it, for all. Two targets of a component may name the same path, one for each visibility."
+          }
+        }
+      },
+      "description": "Files to deliver into a repository; a check may have none. With delivery fetched, each target names only its source."
+    },
+    "run": {
+      "$ref": "#/$defs/relative",
+      "description": "Only for kind check: the file of the component the audit runs for each repository, an executable or a Python file (spec/tooling.md of common)."
+    },
+    "templated": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/relative"
+      },
+      "description": "Sources whose {{parameters}} the build fills in; other files are copied unchanged."
+    },
+    "executable": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/relative"
+      },
+      "description": "Sources that must be executable, such as hooks and scripts."
+    },
+    "requirements": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*( ?>= ?[0-9]+(\\.[0-9]+)*)?$"
+      },
+      "description": "Only for a Python check: the Python packages it needs beyond the standard library, as a distribution name with an optional minimum version (\"pyyaml>=6\"). The auditor installs them into the environment of the Python that runs the audit; never from an audited repository."
+    },
+    "network": {
+      "type": "boolean",
+      "description": "Only for a check: true if it needs the network; the audit runs it only with audit --network and skips it otherwise."
+    },
+    "aspects": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+      "description": "Only for a check: the aspects its findings carry in aspect, which an explanation can name as <ID>:<aspect> to leave out only the findings of that aspect."
+    },
+    "level": {
+      "enum": [
+        "error",
+        "warning"
+      ],
+      "description": "Only for a check: error lets it report errors also for SHOULD rules, warning never; by default an error counts only for a MUST rule and becomes a warning otherwise."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "check"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "run"
+        ],
+        "properties": {
+          "delivery": {
+            "const": "reference"
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "delivery",
+          "targets"
+        ],
+        "allOf": [
+          {
+            "not": {
+              "required": [
+                "run"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "requirements"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "network"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "level"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "delivery": {
+            "const": "fetched"
+          }
+        },
+        "required": [
+          "delivery"
+        ]
+      },
+      "then": {
+        "properties": {
+          "targets": {
+            "items": {
+              "required": [
+                "source"
+              ],
+              "not": {
+                "required": [
+                  "release"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "targets": {
+            "items": {
+              "required": [
+                "path"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

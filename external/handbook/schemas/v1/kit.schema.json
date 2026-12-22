@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/kit.schema.json",
+  "title": "Kit of a handbook release",
+  "description": "kit.json of a handbook release: the kit components of the handbook with their resolved targets.",
+  "type": "object",
+  "required": [
+    "release",
+    "standard",
+    "handbook_dir",
+    "components"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "relative": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\]+$"
+    }
+  },
+  "properties": {
+    "release": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "standard": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "handbook_dir": {
+      "type": "string",
+      "description": "The folder of a repository that the release was built for: the parameter handbook_dir."
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "origin",
+          "kind",
+          "pack",
+          "description",
+          "licence",
+          "applies_to",
+          "implements",
+          "delivery",
+          "options",
+          "targets"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(x-)?[a-z][a-z0-9-]*$"
+          },
+          "origin": {
+            "enum": [
+              "catalogue",
+              "own"
+            ]
+          },
+          "kind": {
+            "$ref": "component.schema.json#/properties/kind"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "licence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null when the component delivers only release files, which carry the release's licence."
+          },
+          "applies_to": {
+            "$ref": "rule.schema.json#/properties/applies_to"
+          },
+          "implements": {
+            "$ref": "component.schema.json#/properties/implements"
+          },
+          "delivery": {
+            "enum": [
+              "reference",
+              "scaffold",
+              "fetched"
+            ]
+          },
+          "replaces": {
+            "type": "string"
+          },
+          "options": {
+            "type": "object"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "source"
+                  ]
+                },
+                {
+                  "required": [
+                    "link"
+                  ]
+                }
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "$ref": "#/$defs/relative",
+                  "description": "File in the release."
+                },
+                "link": {
+                  "$ref": "#/$defs/relative",
+                  "description": "Folder of the repository itself that path links to."
+                },
+                "path": {
+                  "$ref": "#/$defs/relative",
+                  "description": "Path in the repository."
+                },
+                "visibility": {
+                  "$ref": "component.schema.json#/properties/targets/items/properties/visibility"
+                }
+              }
+            }
+          },
+          "run": {
+            "$ref": "#/$defs/relative",
+            "description": "A check: its file in the release, which the audit runs for each repository."
+          },
+          "requirements": {
+            "$ref": "component.schema.json#/properties/requirements"
+          },
+          "network": {
+            "type": "boolean"
+          },
+          "aspects": {
+            "$ref": "component.schema.json#/properties/aspects"
+          },
+          "level": {
+            "enum": [
+              "error",
+              "warning"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

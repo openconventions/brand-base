@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/exceptions.schema.json",
+  "title": "Deviations of an organisation",
+  "description": "exceptions.toml of an organisation's handbook repository, parsed to JSON: explanations for SHOULD rules and exceptions for MUST rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "ruleId": {
+      "type": "string",
+      "pattern": "^(X-)?[A-Z]{2,6}-[1-9][0-9]*$"
+    },
+    "scope": {
+      "oneOf": [
+        {
+          "const": "*"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the organisation departs from the rule; check reports an empty one."
+    }
+  },
+  "properties": {
+    "explanation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "scope",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "$ref": "#/$defs/ruleId"
+          },
+          "scope": {
+            "$ref": "#/$defs/scope"
+          },
+          "reason": {
+            "$ref": "#/$defs/reason"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional: the revision of the rule the reason was given for; a newer revision of the rule is reported."
+          },
+          "checks": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(x-)?[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)?$"
+            },
+            "description": "Optional: the checks of the kit whose findings about the explained rule no longer count (they become notes), each as its ID or as <ID>:<aspect> for only the findings of one aspect the check declares; without it, the findings of every check keep their level."
+          }
+        }
+      }
+    },
+    "exception": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "scope",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "$ref": "#/$defs/ruleId"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional: the revision of the rule the exception was granted for; a newer revision of the rule asks for a review, and the exception still counts."
+          },
+          "scope": {
+            "$ref": "#/$defs/scope"
+          },
+          "reason": {
+            "$ref": "#/$defs/reason"
+          },
+          "risk": {
+            "$ref": "#/$defs/text"
+          },
+          "mitigation": {
+            "$ref": "#/$defs/text"
+          },
+          "approver": {
+            "type": "string",
+            "minLength": 1
+          },
+          "granted": {
+            "type": "string",
+            "format": "date",
+            "description": "Optional: the date of approval; the exception counts from then."
+          },
+          "expires": {
+            "type": "string",
+            "format": "date",
+            "description": "Optional: the date after which the exception no longer counts; the audit warns 30 days before."
+          },
+          "target": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+}

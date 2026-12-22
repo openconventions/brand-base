@@ -1,0 +1,524 @@
+{
+  "release": {
+    "name": "openconventions/handbook",
+    "version": "0.1.1"
+  },
+  "standard": {
+    "name": "openconventions/handbook-base",
+    "version": "0.6.0"
+  },
+  "handbook_dir": "external/handbook/",
+  "components": [
+    {
+      "id": "agents-entry",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "core",
+      "description": "Checks that AGENTS.md tells agents to read .agents/handbook.md and that this file resolves.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "AGT-3"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [],
+      "run": "kit/agents-entry/check.py"
+    },
+    {
+      "id": "check-script",
+      "origin": "catalogue",
+      "kind": "script",
+      "pack": "reference",
+      "description": "A scripts/check gate that verifies the vendored releases and fails until the repository's real gate is added.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "CODE-1",
+        "CODE-8"
+      ],
+      "delivery": "scaffold",
+      "options": {},
+      "targets": [
+        {
+          "source": "kit/check-script/check",
+          "path": "scripts/check"
+        }
+      ]
+    },
+    {
+      "id": "check-workflow",
+      "origin": "catalogue",
+      "kind": "workflow",
+      "pack": "reference",
+      "description": "A GitHub Actions workflow that runs the whole check gate in the Nix dev shell, read-only and pinned by commit.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "CI-1",
+        "CI-2",
+        "CI-3"
+      ],
+      "delivery": "scaffold",
+      "options": {
+        "check_on": "{ pull_request: {}, push: { branches: [main], tags: [\"v*\"] }, workflow_dispatch: {} }"
+      },
+      "targets": [
+        {
+          "source": "kit/check-workflow/check.yml",
+          "path": ".github/workflows/check.yml"
+        }
+      ]
+    },
+    {
+      "id": "claude-md",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "CLAUDE.md with the single line @AGENTS.md, so Claude Code reads the same entry file as every other agent.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "AGT-1"
+      ],
+      "delivery": "scaffold",
+      "options": {},
+      "targets": [
+        {
+          "source": "kit/claude-md/claude-md",
+          "path": "CLAUDE.md"
+        }
+      ]
+    },
+    {
+      "id": "claude-settings",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "Claude Code settings that deny its tools reading .env files and keys and decrypting with sops or age; templates such as .env.example stay readable. Covers Claude Code only, not other programs.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "SEC-1"
+      ],
+      "delivery": "scaffold",
+      "options": {},
+      "targets": [
+        {
+          "source": "kit/claude-settings/settings.json",
+          "path": ".claude/settings.json"
+        }
+      ]
+    },
+    {
+      "id": "claude-skills",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "The link .claude/skills to the repository's skills folder, so that Claude Code finds the same skills as every other agent.",
+      "licence": null,
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "AGT-5"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [
+        {
+          "link": ".agents/skills",
+          "path": ".claude/skills"
+        }
+      ]
+    },
+    {
+      "id": "deny-rules",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "reference",
+      "description": "Checks that the Claude Code settings deny reading .env files and private keys.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "SEC-1"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [],
+      "run": "kit/deny-rules/check.py",
+      "level": "warning"
+    },
+    {
+      "id": "editorconfig",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "software",
+      "description": "A base EditorConfig: UTF-8, LF line endings, a final newline and space indentation, an optional line length for Markdown, and vendored releases under external/ left as they are.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "code"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [],
+      "delivery": "reference",
+      "options": {
+        "markdown_max_line_length": "off"
+      },
+      "targets": [
+        {
+          "source": "kit/editorconfig/editorconfig",
+          "path": ".editorconfig"
+        }
+      ]
+    },
+    {
+      "id": "envrc",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "A direnv file that loads the repository's Nix dev shell.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "CODE-9"
+      ],
+      "delivery": "scaffold",
+      "options": {},
+      "targets": [
+        {
+          "source": "kit/envrc/envrc",
+          "path": ".envrc"
+        }
+      ]
+    },
+    {
+      "id": "external-releases",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "reference",
+      "description": "Checks that every vendored folder with a manifest.json, also one filled in part through includePaths of vendir.yml, matches it; a part without its manifest is a note.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "CODE-8"
+      ],
+      "delivery": "reference",
+      "options": {
+        "handbook_dir": "external/handbook/"
+      },
+      "targets": [],
+      "run": "kit/external-releases/check.py"
+    },
+    {
+      "id": "git-hooks",
+      "origin": "catalogue",
+      "kind": "hook",
+      "pack": "reference",
+      "description": "Git hooks: the first line of a commit message follows Conventional Commits; main refuses direct commits where a repository asks for it.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "GIT-1",
+        "GIT-2"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [
+        {
+          "source": "kit/git-hooks/commit-msg",
+          "path": ".githooks/commit-msg"
+        },
+        {
+          "source": "kit/git-hooks/pre-commit",
+          "path": ".githooks/pre-commit"
+        }
+      ]
+    },
+    {
+      "id": "gitignore",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "A .gitignore with .env files (except templates such as .env.example), editor and system files, Nix results and the agents' worktrees.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "SEC-1",
+        "AGT-8"
+      ],
+      "delivery": "scaffold",
+      "options": {},
+      "targets": [
+        {
+          "source": "kit/gitignore/gitignore",
+          "path": ".gitignore"
+        }
+      ]
+    },
+    {
+      "id": "handbook-core",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "core",
+      "description": "Links the agents' core of the vendored handbook release to .agents/handbook.md.",
+      "licence": null,
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "AGT-3"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [
+        {
+          "source": "agents/handbook.md",
+          "path": ".agents/handbook.md"
+        }
+      ]
+    },
+    {
+      "id": "hooks-path",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "reference",
+      "description": "Checks that the dev shell of flake.nix points Git at .githooks, that the commit-msg hook is there, and that core.hooksPath names no missing folder.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "GIT-1"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [],
+      "run": "kit/hooks-path/check.py"
+    },
+    {
+      "id": "nix-flake",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "A Nix flake with a dev shell for x86_64-linux and aarch64-darwin that has Git, vendir, REUSE and Python with jsonschema and PyYAML and activates the hooks in .githooks unless a worktree still has the hooks path that Git is set to.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "CODE-9",
+        "CODE-2"
+      ],
+      "delivery": "scaffold",
+      "options": {},
+      "targets": [
+        {
+          "source": "kit/nix-flake/flake.nix",
+          "path": "flake.nix"
+        }
+      ]
+    },
+    {
+      "id": "no-secret-files",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "core",
+      "description": "Checks that no file that usually holds a secret (.env except templates, private keys, key stores) is tracked or waiting to be committed; .pem and .key files count only when they hold a private key.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "SEC-1"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [],
+      "run": "kit/no-secret-files/check.py"
+    },
+    {
+      "id": "review-deviations",
+      "origin": "catalogue",
+      "kind": "skill",
+      "pack": "core",
+      "description": "An agent skill that checks the rules and deviations a change touches before it is made.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "PRE-1"
+      ],
+      "delivery": "reference",
+      "options": {
+        "skills_dir": ".agents/skills/"
+      },
+      "targets": [
+        {
+          "source": "kit/review-deviations/SKILL.md",
+          "path": ".agents/skills/review-deviations/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "update-gate",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "reference",
+      "description": "Checks that the workflows for the update service's branches run the whole gate as one unconditional step, read-only and without secrets.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "CI-3"
+      ],
+      "delivery": "reference",
+      "options": {
+        "check_command": "scripts/check"
+      },
+      "targets": [],
+      "run": "kit/update-gate/check.py",
+      "requirements": [
+        "pyyaml>=6"
+      ],
+      "aspects": [
+        "gate",
+        "safety"
+      ]
+    },
+    {
+      "id": "workflow-pins",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "reference",
+      "description": "Checks workflows: token permissions, concurrency, actions pinned by SHA, job timeouts, checkouts without credentials.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "CI-2"
+      ],
+      "delivery": "reference",
+      "options": {},
+      "targets": [],
+      "run": "kit/workflow-pins/check.py"
+    }
+  ]
+}

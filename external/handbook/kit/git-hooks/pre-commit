@@ -1,0 +1,9 @@
+#!/bin/sh
+# Refuses commits directly on the main branch where a repository forbids them (rule GIT-2):
+# git config handbook.protectMain true
+set -eu
+
+[ "$(git config --bool handbook.protectMain 2>/dev/null || true)" = "true" ] || exit 0
+[ "$(git symbolic-ref --short -q HEAD || true)" = "main" ] || exit 0
+echo "pre-commit: this repository takes no commits directly on main; work on a branch (rule GIT-2)" >&2
+exit 1

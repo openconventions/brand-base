@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/repository.schema.json",
+  "title": "Repository declaration",
+  "description": "repository.toml at the root of a repository that follows a handbook, parsed to JSON.",
+  "type": "object",
+  "required": [
+    "name",
+    "kind",
+    "visibility"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "The repository's name, as scopes of deviations name it."
+    },
+    "kind": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "code",
+          "docs",
+          "assets",
+          "data",
+          "infra"
+        ]
+      },
+      "description": "What the repository holds, in the terms of applies_to.kind of rules."
+    },
+    "visibility": {
+      "enum": [
+        "private",
+        "public"
+      ]
+    },
+    "handbook_dir": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))(?!.*//)[^\\\\]+/$",
+      "description": "Optional: the folder of the vendored handbook release, relative to the repository, without ./, .. or //, ending in /. Without it, apply takes external/handbook/ or the one folder up to two levels deep whose kit.json names it; given, it must equal the handbook's parameter handbook_dir."
+    },
+    "kit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deselect": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(x-)?[a-z][a-z0-9-]*$"
+          },
+          "description": "IDs of kit components this repository does not use."
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "Values of parameters of the handbook's rules for this repository: one at least as strict as the handbook's, by the order the rule declares, needs no deviation; a looser or other value is a deviation from the rules that use it."
+    },
+    "explanation": {
+      "type": "array",
+      "description": "Deviations of this repository from SHOULD rules of the handbook, one per rule. A deviation from a MUST rule needs only an exception in exceptions.toml of the organisation whose scope covers the repository, and is not repeated here.",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^(X-)?[A-Z]{2,6}-[1-9][0-9]*$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why the repository departs from the rule; not empty, which the audit checks."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional: the revision of the rule the reason was given for; a newer revision of the rule is reported."
+          },
+          "checks": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(x-)?[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)?$"
+            },
+            "description": "Optional: the checks of the kit whose findings about the explained rule no longer count (they become notes), each as its ID or as <ID>:<aspect> for only the findings of one aspect the check declares; without it, the findings of every check keep their level."
+          }
+        }
+      }
+    }
+  }
+}

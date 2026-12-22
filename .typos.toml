@@ -1,0 +1,3 @@
+# typos checks English text; vendored and generated files are checked where they are written.
+[files]
+extend-exclude = ["external/", "dist/", ".agents/"]

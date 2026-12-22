@@ -6,6 +6,11 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- This repository follows the handbook of the project, vendored in `external/handbook/`: a
+  declaration in `repository.toml`, the same check gate as the other repositories and Git hooks.
+
 ## [0.3.0] - 2026-12-22
 
 Fewer invented numbers, fonts for the web and for office programs, a check of the treatments and a
