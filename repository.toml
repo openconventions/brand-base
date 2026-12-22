@@ -2,5 +2,5 @@
 # from the project's handbook.
 name = "brand-base"
 kind = ["code", "docs"]
-# Written for the public and held to its rules, although GitHub still keeps the repository private.
+# The rules for public repositories apply here.
 visibility = "public"
