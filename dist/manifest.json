@@ -6,8 +6,8 @@
   ],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "76bab28dc0a6a76dda821e7d66e2511a732d7d99718ae4959817e8c76a191a4a",
-      "bytes": 10265
+      "sha256": "6405734afd829d553cd6008de6557cd3c1ea09e41fa3d69507546a7ff09dcd74",
+      "bytes": 10293
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -24,6 +24,10 @@
     "VERSION": {
       "sha256": "40b8eb4000a913a7791090535f291d3d369874162a89ef3c9e3d4e887a1b9e79",
       "bytes": 6
+    },
+    "docs/quick-start.md": {
+      "sha256": "9ffb743e197f99e14b945d2ce6a9b797ef2f7dd5016b435be881d5715f473685",
+      "bytes": 3095
     },
     "docs/reference-tool.md": {
       "sha256": "538f6e7b33b9aea9903c185ea8226679bf70eee66124b14c15e003cdd6600469",

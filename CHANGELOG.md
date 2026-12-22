@@ -21,7 +21,7 @@ A safer check of SVG files, fewer false alarms and a quick start that works as w
 ### Added
 
 - `docs/quick-start.md` has the entry for `vendir.yml`, the way without vendir and the packages to
-  install without Nix; `brand.py` names them where one is missing.
+  install without Nix; `brand.py` names them where one is missing. The release ships the page.
 - `init` accepts a folder that holds only `external/`, `vendir.yml`, `vendir.lock.yml` and `.git`,
   so it follows vendoring without `--force`.
 
