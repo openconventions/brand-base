@@ -8,3 +8,6 @@ config:
   MD024:
     siblings_only: true
   MD033: false
+  # A README starts with the logo, then its title.
+  MD041:
+    allow_preamble: true

@@ -1,4 +1,4 @@
-# The reference tool: brand.py
+# 🧰 The reference tool: brand.py
 
 `tools/brand.py` is the reference tool of the brand specification, shipped in every release of
 brand-base. This document describes how it behaves. What a brand, its release and a conforming
@@ -9,7 +9,7 @@ It needs Python 3.11 or later with `jsonschema` 4.18 or later, and `rsvg-convert
 PNG and PDF files. Findings, `--json` and the exit codes follow the
 [tooling contract](../spec/common/tooling.md) of common.
 
-## Command lines
+## 💻 Command lines
 
 ```sh
 python3 tools/brand.py init <brand root> --licence <id> --copyright "<holder line>"
@@ -24,7 +24,7 @@ python3 tools/brand.py build <brand root> --out <folder>
 - `brand.py` tells the [placement](../spec/architecture.md#placement) by where the identity file
   is.
 
-## init
+## 🚀 init
 
 `init` makes no licence choice: `--licence` and `--copyright` are required. It writes the identity
 file (`--release` names the release, `--layout stacked` or `none` gives a primary logo that is no
@@ -42,7 +42,7 @@ logo and the symbol in colour and a favicon, `VERSION` and `CHANGELOG.md` (in `d
   `LICENSES/` and so names the holder and the terms in full.
 - Every text file it writes is UTF-8 with LF line endings, on every platform.
 
-## build
+## 📦 build
 
 - A logo or platform file whose source has no `<title>` with text gets the brand's `name` as its
   title, as the first child of `<svg>`, and every SVG with a title gets `role="img"`. A collection
@@ -67,7 +67,7 @@ comments, CDATA sections, processing instructions, DOCTYPE or `<metadata>`. Elem
 of other namespaces, such as an editor's, are dropped, and so are SPDX tags and REUSE's
 `REUSE-Ignore…` markers in text and attributes.
 
-## The profile web-2026
+## 📱 The profile web-2026
 
 `profiles/web-2026.json` writes the favicons, the Apple touch icon, the icons of the web app
 manifest and the link preview. Two of its choices stay as they are for the brands built with it,
@@ -83,7 +83,7 @@ The web app manifest takes `theme_color` and `background_color` from `web.themeC
 `web.backgroundColor` where the identity file sets them, else from the light context's `brand`
 and `background`.
 
-## The release of brand-base
+## 📦 The release of brand-base
 
 The release of brand-base itself (`openconventions/brand-base`) contains `tools/brand.py`,
 `tools/oc_release.py` (the release library of common), `tools/oc_tools.py` (the code the tools

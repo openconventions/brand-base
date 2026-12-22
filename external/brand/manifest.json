@@ -1,0 +1,925 @@
+{
+  "name": "openconventions/brand",
+  "version": "1.0.0",
+  "standard": {
+    "name": "openconventions/brand-base",
+    "version": "0.2.1"
+  },
+  "executable": [],
+  "files": {
+    "LICENSES/LicenseRef-OpenConventions-Brand.txt": {
+      "sha256": "ba9f098b0e3f835851d052f212015f38ef9487da3b7b4471aa05c028f29c6b18",
+      "bytes": 144
+    },
+    "REUSE.toml": {
+      "sha256": "bb6e72cbd82055569926410492e3f94571aef9d136c78626dd5ce79553363b29",
+      "bytes": 250
+    },
+    "RIGHTS.md": {
+      "sha256": "752f07e5661e53b79164fc7dd90b81e34eb06695fcfb17f579a1ebf2fa20e688",
+      "bytes": 362
+    },
+    "app/web/apple-touch-icon.png": {
+      "sha256": "e778c83eb860ee874c44b731a8f70943b01a109ab3bbefc0afabd0cc34c2089d",
+      "bytes": 5451,
+      "width": 180,
+      "height": 180
+    },
+    "app/web/icon-192.png": {
+      "sha256": "4e721019eebb3b1d631760bb0e7a9f6e7e13f0cbae5f91e28f47ec996435c071",
+      "bytes": 6860,
+      "width": 192,
+      "height": 192
+    },
+    "app/web/icon-512.png": {
+      "sha256": "f627c23a7134bcf4a933d0a0973a1d441d34c6bfa2ccaaf8be38f13d3b527085",
+      "bytes": 20031,
+      "width": 512,
+      "height": 512
+    },
+    "app/web/icon-maskable-192.png": {
+      "sha256": "b185591ca002b2f286431f0c8e1b9c9532ae59a6446560666db253449ee2511d",
+      "bytes": 5813,
+      "width": 192,
+      "height": 192
+    },
+    "app/web/icon-maskable-512.png": {
+      "sha256": "50f303264c1f51652a8f59a8a560bb23a2aced0d3d7a9b507f4e67bbfcdd960a",
+      "bytes": 16769,
+      "width": 512,
+      "height": 512
+    },
+    "app/web/icon-monochrome-512.png": {
+      "sha256": "61b69fffdb5c7bb9cba4e36119cabb702a418a43134937b1e4d37435523f722f",
+      "bytes": 12771,
+      "width": 512,
+      "height": 512
+    },
+    "app/web/icon.svg": {
+      "sha256": "3c5846060eee772b4acfbd75ae122f93c5311471e2209796c8ecf5af4e2f89cc",
+      "bytes": 1156
+    },
+    "app/web/site.webmanifest": {
+      "sha256": "948d6b2610348803c08df99307bd88b73f555bd2e1f6d3988565bc5a10471091",
+      "bytes": 783
+    },
+    "favicon/favicon-16.png": {
+      "sha256": "9320c449f8c00c889c2f5788e99efa8df9002f78f9e55cef68dff90b58238d64",
+      "bytes": 578,
+      "width": 16,
+      "height": 16
+    },
+    "favicon/favicon-32.png": {
+      "sha256": "742706050136eff42f1c8d34cda1c0633943f9b3286b43941735ce38dd90f8d0",
+      "bytes": 1236,
+      "width": 32,
+      "height": 32
+    },
+    "favicon/favicon-48.png": {
+      "sha256": "d4a0eb5bebc6c674fd350b9dad1c35b6b719c8cb2475a9d4f5c2a0b93b6a45ec",
+      "bytes": 1899,
+      "width": 48,
+      "height": 48
+    },
+    "favicon/favicon.ico": {
+      "sha256": "6ac229fc58c4aaa4f9b02255b8303b52537e0eb5f88e4d5c9e136b368f0c8504",
+      "bytes": 3767
+    },
+    "favicon/favicon.svg": {
+      "sha256": "20b19906c5784131b2afc3adbdabb9fd9ff08d48881a410413171f1459c45924",
+      "bytes": 911
+    },
+    "logo/pdf/open-conventions-logo-horizontal-black-on-light.pdf": {
+      "sha256": "f2fc4525de9517989e3310ebaada5f6e7a068ae9fcc246bb6b7899622b6f9f5b",
+      "bytes": 3081
+    },
+    "logo/pdf/open-conventions-logo-horizontal-color-on-dark.pdf": {
+      "sha256": "66ab898ad849c9311f22af5e374686fd250a2c8e89f45b2b0325282767f7d090",
+      "bytes": 3094
+    },
+    "logo/pdf/open-conventions-logo-horizontal-color-on-light.pdf": {
+      "sha256": "7ab99b14da954231174f343e046b8bc1ca90c3a0089065d61e59df819bf24c0c",
+      "bytes": 3096
+    },
+    "logo/pdf/open-conventions-logo-horizontal-grayscale-on-light.pdf": {
+      "sha256": "32f9c14f990a2c0000983ed4ae2745f44b4d7f62fbad82423c7b3db6b46224f4",
+      "bytes": 3085
+    },
+    "logo/pdf/open-conventions-logo-horizontal-white-on-dark.pdf": {
+      "sha256": "4a3601d5ef6c31e337c2b05edb89ce4c37d2049af6eb5526b62099f55bfd73da",
+      "bytes": 3081
+    },
+    "logo/pdf/open-conventions-logo-stacked-black-on-light.pdf": {
+      "sha256": "11ba69931ef943d9ae0ccfa7433670ba73460b8e36fc694388533d3d32e879bf",
+      "bytes": 3340
+    },
+    "logo/pdf/open-conventions-logo-stacked-color-on-dark.pdf": {
+      "sha256": "3f6285cd71d715c4f33d75ea7b6a8b3b246a2733ac247207ef901169e2111c85",
+      "bytes": 3349
+    },
+    "logo/pdf/open-conventions-logo-stacked-color-on-light.pdf": {
+      "sha256": "d079b68040ca140ca39cfdf57b77e97d1c3720986a7d20ae35ed1f89768ca671",
+      "bytes": 3350
+    },
+    "logo/pdf/open-conventions-logo-stacked-grayscale-on-light.pdf": {
+      "sha256": "04cd394618e4981c13181364ddfa5b12954e39771b33e0cb9807f6cc091d0708",
+      "bytes": 3346
+    },
+    "logo/pdf/open-conventions-logo-stacked-white-on-dark.pdf": {
+      "sha256": "31a75b7bcf376822bb176176988c66c1ecc37cc93c788afe72fade0ec7042f98",
+      "bytes": 3342
+    },
+    "logo/pdf/open-conventions-symbol-black-on-light.pdf": {
+      "sha256": "bd1cbda8e9db15adad1fab31bcc42bcc09ae37e496835210c96af02fdabd8b74",
+      "bytes": 1795
+    },
+    "logo/pdf/open-conventions-symbol-color-on-dark.pdf": {
+      "sha256": "e73e9a74cba10e343cdfd381980505e629701be06bfd48d440463592acbc32ad",
+      "bytes": 1804
+    },
+    "logo/pdf/open-conventions-symbol-color-on-light.pdf": {
+      "sha256": "093110b3ab0af3e11a970443562812a08ffac94acc2c889086950a8fcfbeb36e",
+      "bytes": 1808
+    },
+    "logo/pdf/open-conventions-symbol-grayscale-on-light.pdf": {
+      "sha256": "1198b46ed54254c7b0295e675227f7c8ccf40d9ab6a67ac6038ac35a45382b68",
+      "bytes": 1799
+    },
+    "logo/pdf/open-conventions-symbol-white-on-dark.pdf": {
+      "sha256": "47bd2f7069d94655083e486114207075adedc201014577e4a763ac077d0bb067",
+      "bytes": 1795
+    },
+    "logo/pdf/open-conventions-wordmark-black-on-light.pdf": {
+      "sha256": "dc6511407153a74e40356f5ea0d8e3866643e0648a2eb72e547eb06f4eb58c6d",
+      "bytes": 2294
+    },
+    "logo/pdf/open-conventions-wordmark-color-on-dark.pdf": {
+      "sha256": "93a5b8b59b158e2a75a81929ff42b9fd042324068f4ead5bc4a9e9811ea40ee7",
+      "bytes": 2303
+    },
+    "logo/pdf/open-conventions-wordmark-color-on-light.pdf": {
+      "sha256": "1d03b4f8bda2ab3e2a68b14593492e16678a3dc4db864ac1cb9e3bf370bfc42f",
+      "bytes": 2308
+    },
+    "logo/pdf/open-conventions-wordmark-grayscale-on-light.pdf": {
+      "sha256": "3b114efd4a2a86a5401f92a34834981be616e28fd966c5f32fbc46bf5feca00f",
+      "bytes": 2299
+    },
+    "logo/pdf/open-conventions-wordmark-white-on-dark.pdf": {
+      "sha256": "249694f823d0c7be5ebb3ca2a462183ee026ce92c1bdf94ad66310e4b6d84dfc",
+      "bytes": 2295
+    },
+    "logo/png/open-conventions-logo-horizontal-black-on-light-1280.png": {
+      "sha256": "2d76035f903144f00ea0d0fc6d0c5a2bb01b56b41a341c3e3f6cff8128ae5ea1",
+      "bytes": 22565,
+      "width": 1280,
+      "height": 226
+    },
+    "logo/png/open-conventions-logo-horizontal-black-on-light-2560.png": {
+      "sha256": "1bc90d11e39fef0db166acd3d827b3acdbac05eb3e71c57861c2a73caf4be5a0",
+      "bytes": 50986,
+      "width": 2560,
+      "height": 451
+    },
+    "logo/png/open-conventions-logo-horizontal-black-on-light-640.png": {
+      "sha256": "131653a4fc1a70555198f1b363550a880e01224b8558115162077ea4c1493408",
+      "bytes": 10407,
+      "width": 640,
+      "height": 113
+    },
+    "logo/png/open-conventions-logo-horizontal-color-on-dark-1280.png": {
+      "sha256": "fc927f502041033dfe9e16a22c08e4eb12218c5742050639586fd89b7c02641d",
+      "bytes": 32760,
+      "width": 1280,
+      "height": 226
+    },
+    "logo/png/open-conventions-logo-horizontal-color-on-dark-2560.png": {
+      "sha256": "055280cbd847cfe5579468438253cc137c832d9cbff710a0bf6b8a23abff3e43",
+      "bytes": 69125,
+      "width": 2560,
+      "height": 451
+    },
+    "logo/png/open-conventions-logo-horizontal-color-on-dark-640.png": {
+      "sha256": "938706403a15712e8118254dafb932c6f7440f3bb4b82155e27a1a09cd197899",
+      "bytes": 15496,
+      "width": 640,
+      "height": 113
+    },
+    "logo/png/open-conventions-logo-horizontal-color-on-light-1280.png": {
+      "sha256": "985e805448f394a47f7236faafdabcefb99f63a328df51b010b5990914c715d3",
+      "bytes": 36576,
+      "width": 1280,
+      "height": 226
+    },
+    "logo/png/open-conventions-logo-horizontal-color-on-light-2560.png": {
+      "sha256": "e9080c3b40bb738d4d77f6caa6a4dc81a36d09370f29a871f642f2dc8c0f2a40",
+      "bytes": 76628,
+      "width": 2560,
+      "height": 451
+    },
+    "logo/png/open-conventions-logo-horizontal-color-on-light-640.png": {
+      "sha256": "c215dd7b4e6fd46363607f205aeb7dce92e06b9d9348cfafd663f6a211566a60",
+      "bytes": 17446,
+      "width": 640,
+      "height": 113
+    },
+    "logo/png/open-conventions-logo-horizontal-grayscale-on-light-1280.png": {
+      "sha256": "0e60be7049ece4d9df8f43676a7930481373af221d04ea8992567a38c5680e87",
+      "bytes": 34754,
+      "width": 1280,
+      "height": 226
+    },
+    "logo/png/open-conventions-logo-horizontal-grayscale-on-light-2560.png": {
+      "sha256": "dcb79890cae721be4f4f23e86ddd3de161880b6dbc82480aa2c97ceb1a79fc85",
+      "bytes": 72754,
+      "width": 2560,
+      "height": 451
+    },
+    "logo/png/open-conventions-logo-horizontal-grayscale-on-light-640.png": {
+      "sha256": "0e11efd0d8a679b09f9fca50dbbdb9ec79ff4a895099b2e90137c33cb51cc60e",
+      "bytes": 16397,
+      "width": 640,
+      "height": 113
+    },
+    "logo/png/open-conventions-logo-horizontal-white-on-dark-1280.png": {
+      "sha256": "a53b3786849c81dba33e84ea285135a5d987780885b9c983fe494fcf4fb9db7a",
+      "bytes": 26905,
+      "width": 1280,
+      "height": 226
+    },
+    "logo/png/open-conventions-logo-horizontal-white-on-dark-2560.png": {
+      "sha256": "0568e91859379f4673e6b64dfe5143ccd4fac17c14ff91dda2aae3d7d537b07e",
+      "bytes": 57974,
+      "width": 2560,
+      "height": 451
+    },
+    "logo/png/open-conventions-logo-horizontal-white-on-dark-640.png": {
+      "sha256": "9917af8aa4f03d28b894d9518e75f539bfc3df18bb81e8fa211a14057f7c8fb6",
+      "bytes": 11983,
+      "width": 640,
+      "height": 113
+    },
+    "logo/png/open-conventions-logo-stacked-black-on-light-1024.png": {
+      "sha256": "dcf5375e5392dbd0301b7545759f1240745bb0a10d2378399d2a89c768637693",
+      "bytes": 49179,
+      "width": 1024,
+      "height": 1014
+    },
+    "logo/png/open-conventions-logo-stacked-black-on-light-256.png": {
+      "sha256": "31a247801933a0f956e67c3b2d491a55dda1fea5739d23057af1c0ea4cd347b1",
+      "bytes": 9652,
+      "width": 256,
+      "height": 254
+    },
+    "logo/png/open-conventions-logo-stacked-black-on-light-512.png": {
+      "sha256": "b221dabba58c90aec5868afec87e640c814f52a73d88c9f47206cd18c8cf3a75",
+      "bytes": 21272,
+      "width": 512,
+      "height": 507
+    },
+    "logo/png/open-conventions-logo-stacked-color-on-dark-1024.png": {
+      "sha256": "0438eff70cc139e7476136a7b0b90a3fb73d2f3b0e09f8e1227d723dfb771736",
+      "bytes": 66508,
+      "width": 1024,
+      "height": 1014
+    },
+    "logo/png/open-conventions-logo-stacked-color-on-dark-256.png": {
+      "sha256": "208a6e093a9ce762877a42f7aceb698ae1e054ecc469ccb9e663de3edca10fea",
+      "bytes": 14638,
+      "width": 256,
+      "height": 254
+    },
+    "logo/png/open-conventions-logo-stacked-color-on-dark-512.png": {
+      "sha256": "4f07752b5814ab2d5d35376f44cbd3fde32790aebd7536a7bb38e9d767130975",
+      "bytes": 31140,
+      "width": 512,
+      "height": 507
+    },
+    "logo/png/open-conventions-logo-stacked-color-on-light-1024.png": {
+      "sha256": "68e1aaf260b26ae198d810a5c16bfdfc63e290fd6f590c327e9dd9cd9418119a",
+      "bytes": 73327,
+      "width": 1024,
+      "height": 1014
+    },
+    "logo/png/open-conventions-logo-stacked-color-on-light-256.png": {
+      "sha256": "8a24c76fde0fc5add7e4ce9e006c94bedd866851f14509a27e74d77584f172e7",
+      "bytes": 16381,
+      "width": 256,
+      "height": 254
+    },
+    "logo/png/open-conventions-logo-stacked-color-on-light-512.png": {
+      "sha256": "1905789757aec8388a9baae18c6322631da9bdc603adb6619ac24ae75a5aa043",
+      "bytes": 34465,
+      "width": 512,
+      "height": 507
+    },
+    "logo/png/open-conventions-logo-stacked-grayscale-on-light-1024.png": {
+      "sha256": "d37e51a6b8977a08c4858aeb3e4bbe57bf1554575aed40c02ca6b8bfc13d843e",
+      "bytes": 70354,
+      "width": 1024,
+      "height": 1014
+    },
+    "logo/png/open-conventions-logo-stacked-grayscale-on-light-256.png": {
+      "sha256": "5c987bbd0acda9d868e8e30ef361be8ec7e34fc22e9a5b750b6c3288281dce84",
+      "bytes": 15548,
+      "width": 256,
+      "height": 254
+    },
+    "logo/png/open-conventions-logo-stacked-grayscale-on-light-512.png": {
+      "sha256": "e5a6f294a6e9c9de9780ea4dad3637786b21bd297eb97639dbaa036787121a6c",
+      "bytes": 32855,
+      "width": 512,
+      "height": 507
+    },
+    "logo/png/open-conventions-logo-stacked-white-on-dark-1024.png": {
+      "sha256": "88cfef0f25845cd9f67355170e47cbc26f5f29c787f81dbb2866ed3db3958e52",
+      "bytes": 56049,
+      "width": 1024,
+      "height": 1014
+    },
+    "logo/png/open-conventions-logo-stacked-white-on-dark-256.png": {
+      "sha256": "2e27c7f8b97856dc83e507182ed9f78e3803c3aba7e85ce1fac63e0d62374bd1",
+      "bytes": 11584,
+      "width": 256,
+      "height": 254
+    },
+    "logo/png/open-conventions-logo-stacked-white-on-dark-512.png": {
+      "sha256": "68fb55f4dc8e7c33427182000393d424071240e5bbda038c6d542d4f043a2702",
+      "bytes": 25405,
+      "width": 512,
+      "height": 507
+    },
+    "logo/png/open-conventions-symbol-black-on-light-1024.png": {
+      "sha256": "cc160c56c128c76d212c92cbed68df857eca62c286b48308f723ef8b643fcb35",
+      "bytes": 48944,
+      "width": 1024,
+      "height": 1183
+    },
+    "logo/png/open-conventions-symbol-black-on-light-256.png": {
+      "sha256": "e1d92db82041d3df10d6264a59c7cfe38ce543aca65265e6e6ea42b83798ec72",
+      "bytes": 8960,
+      "width": 256,
+      "height": 296
+    },
+    "logo/png/open-conventions-symbol-black-on-light-512.png": {
+      "sha256": "a7bd02982ec487cc5b89bd676bd816744735da09b0fb1affe7f9c193583a7374",
+      "bytes": 20800,
+      "width": 512,
+      "height": 592
+    },
+    "logo/png/open-conventions-symbol-color-on-dark-1024.png": {
+      "sha256": "ad541e13f259064e3baecc0b654214b5ed3e5477bc705b9dac0da5036faa271e",
+      "bytes": 62874,
+      "width": 1024,
+      "height": 1183
+    },
+    "logo/png/open-conventions-symbol-color-on-dark-256.png": {
+      "sha256": "fbc16a77e0a59c61a0366d177e201344210112bc60bdba94282048c4d86bc96d",
+      "bytes": 13562,
+      "width": 256,
+      "height": 296
+    },
+    "logo/png/open-conventions-symbol-color-on-dark-512.png": {
+      "sha256": "3b8f62d4473e40156ea00ba3c0b6179fbd236c434e34cd21355b7b7bb00da3e1",
+      "bytes": 28918,
+      "width": 512,
+      "height": 592
+    },
+    "logo/png/open-conventions-symbol-color-on-light-1024.png": {
+      "sha256": "8c7c9311aa0649d99f1d1f1a5c9b6de78e7d181682bcd86dff955e3af7abb02a",
+      "bytes": 69066,
+      "width": 1024,
+      "height": 1183
+    },
+    "logo/png/open-conventions-symbol-color-on-light-256.png": {
+      "sha256": "e6c49b7c3ff60cc27f8ebdadc163476f04bdd2255325cba70bc44385472a227b",
+      "bytes": 15031,
+      "width": 256,
+      "height": 296
+    },
+    "logo/png/open-conventions-symbol-color-on-light-512.png": {
+      "sha256": "85263ad891e7828bd80858addad9ffe79234ef1c7008dcd4c3da7977b1ba96ce",
+      "bytes": 32079,
+      "width": 512,
+      "height": 592
+    },
+    "logo/png/open-conventions-symbol-grayscale-on-light-1024.png": {
+      "sha256": "04d5c10275e76e6e3de3c3b64bf9e12e492a65f219e5a390a3b2334a5d850729",
+      "bytes": 66809,
+      "width": 1024,
+      "height": 1183
+    },
+    "logo/png/open-conventions-symbol-grayscale-on-light-256.png": {
+      "sha256": "b4333993fe1a3416b18598442c42d4af7d6c571a5a3a4cdc8d9705625462213d",
+      "bytes": 14488,
+      "width": 256,
+      "height": 296
+    },
+    "logo/png/open-conventions-symbol-grayscale-on-light-512.png": {
+      "sha256": "f7e1560d891a7faa9e52e85eb69cb18227552d09205906be6a73466604c1c939",
+      "bytes": 30960,
+      "width": 512,
+      "height": 592
+    },
+    "logo/png/open-conventions-symbol-white-on-dark-1024.png": {
+      "sha256": "c5a0b458dba5214b38b94da3146c53d4e070eabbdb021451f6f0124a3b99e520",
+      "bytes": 54131,
+      "width": 1024,
+      "height": 1183
+    },
+    "logo/png/open-conventions-symbol-white-on-dark-256.png": {
+      "sha256": "f7edb28473be969a495e202c0b2cfeb29a12dbf259863e2db92e987559359500",
+      "bytes": 11259,
+      "width": 256,
+      "height": 296
+    },
+    "logo/png/open-conventions-symbol-white-on-dark-512.png": {
+      "sha256": "03f47fa63f59734d3f4c5532e50e42596c59abfb6cce52ad990f313eb80969be",
+      "bytes": 24593,
+      "width": 512,
+      "height": 592
+    },
+    "logo/png/open-conventions-wordmark-black-on-light-1280.png": {
+      "sha256": "33afb94a28c0895db832695c66ef58cac4fa9bebaa6ffb3e7ebd3f6c55417148",
+      "bytes": 18563,
+      "width": 1280,
+      "height": 142
+    },
+    "logo/png/open-conventions-wordmark-black-on-light-2560.png": {
+      "sha256": "6fa5c946cdd9b39b12ec2db2f15f691ff7b28deee1bff7d286d8b23662cc8e25",
+      "bytes": 40688,
+      "width": 2560,
+      "height": 284
+    },
+    "logo/png/open-conventions-wordmark-black-on-light-640.png": {
+      "sha256": "0dbdfa190e5be01afb9a1ae3b3b864c5e0a50d216a6c8f628428c435c7679ec0",
+      "bytes": 8546,
+      "width": 640,
+      "height": 71
+    },
+    "logo/png/open-conventions-wordmark-color-on-dark-1280.png": {
+      "sha256": "03acef177238dcd13a38cc9f95a76b3ba13ed63144fcaffaa4910101ca7e271c",
+      "bytes": 25976,
+      "width": 1280,
+      "height": 142
+    },
+    "logo/png/open-conventions-wordmark-color-on-dark-2560.png": {
+      "sha256": "11c4c056ea0cbfcd2c7f76ee35d496d85bf03e91ddd56011908990cf0297661a",
+      "bytes": 54612,
+      "width": 2560,
+      "height": 284
+    },
+    "logo/png/open-conventions-wordmark-color-on-dark-640.png": {
+      "sha256": "088b27d7d571b679b7399ccb2665f3c4075ef3f90ea62d660a776ec81403ca52",
+      "bytes": 12613,
+      "width": 640,
+      "height": 71
+    },
+    "logo/png/open-conventions-wordmark-color-on-light-1280.png": {
+      "sha256": "4e57a0f48db7329a15aa8c5f504a4845ba28a0edc1458fd9c7cb8c823ff09feb",
+      "bytes": 28993,
+      "width": 1280,
+      "height": 142
+    },
+    "logo/png/open-conventions-wordmark-color-on-light-2560.png": {
+      "sha256": "708392dbfc005acf1e746194abf013c3cae39cc58bc3dd4afac4cfa39e5c9682",
+      "bytes": 60687,
+      "width": 2560,
+      "height": 284
+    },
+    "logo/png/open-conventions-wordmark-color-on-light-640.png": {
+      "sha256": "27fc3c3da0dd4417320dc2d73c1d3681b4c6e6bd78f35694f7fcc62532bd8e51",
+      "bytes": 14122,
+      "width": 640,
+      "height": 71
+    },
+    "logo/png/open-conventions-wordmark-grayscale-on-light-1280.png": {
+      "sha256": "6fb7fe33b7fa5940b6f2d124d64876650709b4c2572e09c1256ca12698662a33",
+      "bytes": 27434,
+      "width": 1280,
+      "height": 142
+    },
+    "logo/png/open-conventions-wordmark-grayscale-on-light-2560.png": {
+      "sha256": "15ed6ac7f2dee992032789aa4608cf078773a6343250259204e26f2242557bf4",
+      "bytes": 57572,
+      "width": 2560,
+      "height": 284
+    },
+    "logo/png/open-conventions-wordmark-grayscale-on-light-640.png": {
+      "sha256": "b0d7ee20d49d085523e6c283ec1bc7fb0f1ed7a358d79ca056edf95dacc42ea6",
+      "bytes": 13217,
+      "width": 640,
+      "height": 71
+    },
+    "logo/png/open-conventions-wordmark-white-on-dark-1280.png": {
+      "sha256": "c1838de8baac673dfa08976f4b4b1e01dbfe0d29f88e417dd8cfe0666cd28967",
+      "bytes": 21309,
+      "width": 1280,
+      "height": 142
+    },
+    "logo/png/open-conventions-wordmark-white-on-dark-2560.png": {
+      "sha256": "e9f044b8c319050bf58ee6493a8dc30756ef8fc1ac5432081ecafd698d8753c7",
+      "bytes": 45800,
+      "width": 2560,
+      "height": 284
+    },
+    "logo/png/open-conventions-wordmark-white-on-dark-640.png": {
+      "sha256": "b21d89cda362d9b4909abec71aa65685d5256197c1cacdd2238e7d6d595d9d5c",
+      "bytes": 9779,
+      "width": 640,
+      "height": 71
+    },
+    "logo/svg/open-conventions-logo-horizontal-black-on-light.svg": {
+      "sha256": "86f7dfc1cf565d89ab8564f0585d08f5a3cfe6dcbae52ea457b2481f21659e88",
+      "bytes": 3072
+    },
+    "logo/svg/open-conventions-logo-horizontal-color-on-dark.svg": {
+      "sha256": "0d280a41dc8d9c38c7b9e4ae34d5d0b9c8e8cf07d30ca1a10d3a8a0dea501e50",
+      "bytes": 3072
+    },
+    "logo/svg/open-conventions-logo-horizontal-color-on-light.svg": {
+      "sha256": "f2755ee636cd262ac5fbff0b6546619c0af992e976eec41acfc7a5a76885a1af",
+      "bytes": 3072
+    },
+    "logo/svg/open-conventions-logo-horizontal-grayscale-on-light.svg": {
+      "sha256": "bd14221dd98fafeca50aa9d9eee03239abec306d3e60e3a9b7614999b20ae22c",
+      "bytes": 3072
+    },
+    "logo/svg/open-conventions-logo-horizontal-white-on-dark.svg": {
+      "sha256": "4834a764e75872cc36482cbabc6415a9627a83b2e0d9b23fd3e49f5358fe54b5",
+      "bytes": 3072
+    },
+    "logo/svg/open-conventions-logo-stacked-black-on-light.svg": {
+      "sha256": "ba884dc3e34924773b3da6fd590657909a8a5cf582341bc61fed9d553a7f8d04",
+      "bytes": 3089
+    },
+    "logo/svg/open-conventions-logo-stacked-color-on-dark.svg": {
+      "sha256": "16de886fab75e6581e92921156de9ac8a27162b17e92007bbc68ce794a7d46aa",
+      "bytes": 3089
+    },
+    "logo/svg/open-conventions-logo-stacked-color-on-light.svg": {
+      "sha256": "e07f4f8c37bf24f10b93c3e94f6e858e8f713db5268a7113b4fc8654a8a65436",
+      "bytes": 3089
+    },
+    "logo/svg/open-conventions-logo-stacked-grayscale-on-light.svg": {
+      "sha256": "8c447687a0e69fddb7e588565ac36be132e7f171794fa3b799b9cd4aa6fd950b",
+      "bytes": 3089
+    },
+    "logo/svg/open-conventions-logo-stacked-white-on-dark.svg": {
+      "sha256": "9188ebf1c745eb62dd35be536a9386559185658a1548e9e6cefd5e5765bcae42",
+      "bytes": 3089
+    },
+    "logo/svg/open-conventions-symbol-black-on-light.svg": {
+      "sha256": "e329020dce164299898fad4c1a55e1f910ed721b925783f818fe5ef2cfbb6a88",
+      "bytes": 1069
+    },
+    "logo/svg/open-conventions-symbol-color-on-dark.svg": {
+      "sha256": "a7ab58bfc7da6cea096b245efc15bd93fd6e7a60de3aed076d1a48fe416331ea",
+      "bytes": 1069
+    },
+    "logo/svg/open-conventions-symbol-color-on-light.svg": {
+      "sha256": "983476cb2c244c241877abdcfa6b10942c0174b24936a7e06fe7dbddfd61621b",
+      "bytes": 1069
+    },
+    "logo/svg/open-conventions-symbol-grayscale-on-light.svg": {
+      "sha256": "81dfcb88257da377b70fa3fd77f89ec3a3641c5e70db68b585e87e24bede7604",
+      "bytes": 1069
+    },
+    "logo/svg/open-conventions-symbol-white-on-dark.svg": {
+      "sha256": "337514205a02a6a0b3c22427e479a2bcc189e8b7d5ea332950328113209847fd",
+      "bytes": 1069
+    },
+    "logo/svg/open-conventions-wordmark-black-on-light.svg": {
+      "sha256": "7c135cde8cce141a6266856499c0c1a017d050ceda28050f8289ac8864aa62e2",
+      "bytes": 2090
+    },
+    "logo/svg/open-conventions-wordmark-color-on-dark.svg": {
+      "sha256": "3d85844690f0c7577c6f445668299225a6ce19a4702d85578349fd706e244eed",
+      "bytes": 2090
+    },
+    "logo/svg/open-conventions-wordmark-color-on-light.svg": {
+      "sha256": "582a3d4c3c350be4a35ea1547c5cb89b017cfbe97c2cd24607a83770089c4d58",
+      "bytes": 2090
+    },
+    "logo/svg/open-conventions-wordmark-grayscale-on-light.svg": {
+      "sha256": "2fa3020e45338a3996cd2dc94bd0c204db9846a747c5a0e18896ffc73516bace",
+      "bytes": 2090
+    },
+    "logo/svg/open-conventions-wordmark-white-on-dark.svg": {
+      "sha256": "ce01c185bd51edd06b979aa5c4511841e7f703dd149ee40bd89ebbb86147b519",
+      "bytes": 2090
+    },
+    "preview/index.html": {
+      "sha256": "565e29bff4ca112091496de5b32599e9ec569de703f95109d202a57b1092ebc6",
+      "bytes": 16279
+    },
+    "social/open-conventions-avatar-800.png": {
+      "sha256": "bd180d7915a7ba64dd1d0e011fbbed313cd92d97035bffcb6a574054a97d40b2",
+      "bytes": 32805,
+      "width": 800,
+      "height": 800
+    },
+    "social/open-conventions-og-1200.png": {
+      "sha256": "64868546bebcafa885fd85d170961a4ca4f49d78d8f7f4c0724d14dd3d619223",
+      "bytes": 31510,
+      "width": 1200,
+      "height": 630
+    },
+    "tokens/brand.css": {
+      "sha256": "39b61ed7200136c591a0e4749766b933cb2b140dfcfb4acfa3560bf4387cd51e",
+      "bytes": 860
+    },
+    "tokens/contrast.json": {
+      "sha256": "f29e3cb99a754b8628ad45a003e5abb8eda33c8107def1481947f0090d658800",
+      "bytes": 1428
+    },
+    "tokens/tokens.json": {
+      "sha256": "eaeebd3d8fa236ca0334ed1385345c4591ec9158976453bbd07b782654499ba0",
+      "bytes": 1896
+    }
+  },
+  "brand": {
+    "slug": "open-conventions",
+    "name": "Open Conventions",
+    "cssPrefix": "oc"
+  },
+  "licence": "LicenseRef-OpenConventions-Brand",
+  "copyright": "2026 Open Conventions contributors",
+  "usage": {
+    "favicon": "favicon/favicon.svg",
+    "appIcon": "app/web/icon-512.png",
+    "maskable": "app/web/icon-maskable-512.png",
+    "onLight": "logo/svg/open-conventions-logo-horizontal-color-on-light.svg",
+    "onDark": "logo/svg/open-conventions-logo-horizontal-color-on-dark.svg",
+    "avatar": "social/open-conventions-avatar-800.png",
+    "openGraph": "social/open-conventions-og-1200.png",
+    "print": "logo/pdf/open-conventions-logo-horizontal-color-on-light.pdf"
+  },
+  "assets": {
+    "logo-horizontal-color-on-light": {
+      "svg": "logo/svg/open-conventions-logo-horizontal-color-on-light.svg",
+      "png": {
+        "640": "logo/png/open-conventions-logo-horizontal-color-on-light-640.png",
+        "1280": "logo/png/open-conventions-logo-horizontal-color-on-light-1280.png",
+        "2560": "logo/png/open-conventions-logo-horizontal-color-on-light-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-horizontal-color-on-light.pdf",
+      "aspect": 5.6731,
+      "minWidth": 264,
+      "surface": "light"
+    },
+    "logo-horizontal-color-on-dark": {
+      "svg": "logo/svg/open-conventions-logo-horizontal-color-on-dark.svg",
+      "png": {
+        "640": "logo/png/open-conventions-logo-horizontal-color-on-dark-640.png",
+        "1280": "logo/png/open-conventions-logo-horizontal-color-on-dark-1280.png",
+        "2560": "logo/png/open-conventions-logo-horizontal-color-on-dark-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-horizontal-color-on-dark.pdf",
+      "aspect": 5.6731,
+      "minWidth": 264,
+      "surface": "dark"
+    },
+    "logo-horizontal-black-on-light": {
+      "svg": "logo/svg/open-conventions-logo-horizontal-black-on-light.svg",
+      "png": {
+        "640": "logo/png/open-conventions-logo-horizontal-black-on-light-640.png",
+        "1280": "logo/png/open-conventions-logo-horizontal-black-on-light-1280.png",
+        "2560": "logo/png/open-conventions-logo-horizontal-black-on-light-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-horizontal-black-on-light.pdf",
+      "aspect": 5.6731,
+      "minWidth": 264,
+      "surface": "light"
+    },
+    "logo-horizontal-white-on-dark": {
+      "svg": "logo/svg/open-conventions-logo-horizontal-white-on-dark.svg",
+      "png": {
+        "640": "logo/png/open-conventions-logo-horizontal-white-on-dark-640.png",
+        "1280": "logo/png/open-conventions-logo-horizontal-white-on-dark-1280.png",
+        "2560": "logo/png/open-conventions-logo-horizontal-white-on-dark-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-horizontal-white-on-dark.pdf",
+      "aspect": 5.6731,
+      "minWidth": 264,
+      "surface": "dark"
+    },
+    "logo-horizontal-grayscale-on-light": {
+      "svg": "logo/svg/open-conventions-logo-horizontal-grayscale-on-light.svg",
+      "png": {
+        "640": "logo/png/open-conventions-logo-horizontal-grayscale-on-light-640.png",
+        "1280": "logo/png/open-conventions-logo-horizontal-grayscale-on-light-1280.png",
+        "2560": "logo/png/open-conventions-logo-horizontal-grayscale-on-light-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-horizontal-grayscale-on-light.pdf",
+      "aspect": 5.6731,
+      "minWidth": 264,
+      "surface": "light"
+    },
+    "logo-stacked-color-on-light": {
+      "svg": "logo/svg/open-conventions-logo-stacked-color-on-light.svg",
+      "png": {
+        "256": "logo/png/open-conventions-logo-stacked-color-on-light-256.png",
+        "512": "logo/png/open-conventions-logo-stacked-color-on-light-512.png",
+        "1024": "logo/png/open-conventions-logo-stacked-color-on-light-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-stacked-color-on-light.pdf",
+      "aspect": 1.0094,
+      "minWidth": 180,
+      "surface": "light"
+    },
+    "logo-stacked-color-on-dark": {
+      "svg": "logo/svg/open-conventions-logo-stacked-color-on-dark.svg",
+      "png": {
+        "256": "logo/png/open-conventions-logo-stacked-color-on-dark-256.png",
+        "512": "logo/png/open-conventions-logo-stacked-color-on-dark-512.png",
+        "1024": "logo/png/open-conventions-logo-stacked-color-on-dark-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-stacked-color-on-dark.pdf",
+      "aspect": 1.0094,
+      "minWidth": 180,
+      "surface": "dark"
+    },
+    "logo-stacked-black-on-light": {
+      "svg": "logo/svg/open-conventions-logo-stacked-black-on-light.svg",
+      "png": {
+        "256": "logo/png/open-conventions-logo-stacked-black-on-light-256.png",
+        "512": "logo/png/open-conventions-logo-stacked-black-on-light-512.png",
+        "1024": "logo/png/open-conventions-logo-stacked-black-on-light-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-stacked-black-on-light.pdf",
+      "aspect": 1.0094,
+      "minWidth": 180,
+      "surface": "light"
+    },
+    "logo-stacked-white-on-dark": {
+      "svg": "logo/svg/open-conventions-logo-stacked-white-on-dark.svg",
+      "png": {
+        "256": "logo/png/open-conventions-logo-stacked-white-on-dark-256.png",
+        "512": "logo/png/open-conventions-logo-stacked-white-on-dark-512.png",
+        "1024": "logo/png/open-conventions-logo-stacked-white-on-dark-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-stacked-white-on-dark.pdf",
+      "aspect": 1.0094,
+      "minWidth": 180,
+      "surface": "dark"
+    },
+    "logo-stacked-grayscale-on-light": {
+      "svg": "logo/svg/open-conventions-logo-stacked-grayscale-on-light.svg",
+      "png": {
+        "256": "logo/png/open-conventions-logo-stacked-grayscale-on-light-256.png",
+        "512": "logo/png/open-conventions-logo-stacked-grayscale-on-light-512.png",
+        "1024": "logo/png/open-conventions-logo-stacked-grayscale-on-light-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-logo-stacked-grayscale-on-light.pdf",
+      "aspect": 1.0094,
+      "minWidth": 180,
+      "surface": "light"
+    },
+    "symbol-color-on-light": {
+      "svg": "logo/svg/open-conventions-symbol-color-on-light.svg",
+      "png": {
+        "256": "logo/png/open-conventions-symbol-color-on-light-256.png",
+        "512": "logo/png/open-conventions-symbol-color-on-light-512.png",
+        "1024": "logo/png/open-conventions-symbol-color-on-light-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-symbol-color-on-light.pdf",
+      "aspect": 0.8654,
+      "minWidth": 40,
+      "surface": "light"
+    },
+    "symbol-color-on-dark": {
+      "svg": "logo/svg/open-conventions-symbol-color-on-dark.svg",
+      "png": {
+        "256": "logo/png/open-conventions-symbol-color-on-dark-256.png",
+        "512": "logo/png/open-conventions-symbol-color-on-dark-512.png",
+        "1024": "logo/png/open-conventions-symbol-color-on-dark-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-symbol-color-on-dark.pdf",
+      "aspect": 0.8654,
+      "minWidth": 40,
+      "surface": "dark"
+    },
+    "symbol-black-on-light": {
+      "svg": "logo/svg/open-conventions-symbol-black-on-light.svg",
+      "png": {
+        "256": "logo/png/open-conventions-symbol-black-on-light-256.png",
+        "512": "logo/png/open-conventions-symbol-black-on-light-512.png",
+        "1024": "logo/png/open-conventions-symbol-black-on-light-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-symbol-black-on-light.pdf",
+      "aspect": 0.8654,
+      "minWidth": 40,
+      "surface": "light"
+    },
+    "symbol-white-on-dark": {
+      "svg": "logo/svg/open-conventions-symbol-white-on-dark.svg",
+      "png": {
+        "256": "logo/png/open-conventions-symbol-white-on-dark-256.png",
+        "512": "logo/png/open-conventions-symbol-white-on-dark-512.png",
+        "1024": "logo/png/open-conventions-symbol-white-on-dark-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-symbol-white-on-dark.pdf",
+      "aspect": 0.8654,
+      "minWidth": 40,
+      "surface": "dark"
+    },
+    "symbol-grayscale-on-light": {
+      "svg": "logo/svg/open-conventions-symbol-grayscale-on-light.svg",
+      "png": {
+        "256": "logo/png/open-conventions-symbol-grayscale-on-light-256.png",
+        "512": "logo/png/open-conventions-symbol-grayscale-on-light-512.png",
+        "1024": "logo/png/open-conventions-symbol-grayscale-on-light-1024.png"
+      },
+      "pdf": "logo/pdf/open-conventions-symbol-grayscale-on-light.pdf",
+      "aspect": 0.8654,
+      "minWidth": 40,
+      "surface": "light"
+    },
+    "wordmark-color-on-light": {
+      "svg": "logo/svg/open-conventions-wordmark-color-on-light.svg",
+      "png": {
+        "640": "logo/png/open-conventions-wordmark-color-on-light-640.png",
+        "1280": "logo/png/open-conventions-wordmark-color-on-light-1280.png",
+        "2560": "logo/png/open-conventions-wordmark-color-on-light-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-wordmark-color-on-light.pdf",
+      "aspect": 9.0093,
+      "minWidth": 156,
+      "surface": "light"
+    },
+    "wordmark-color-on-dark": {
+      "svg": "logo/svg/open-conventions-wordmark-color-on-dark.svg",
+      "png": {
+        "640": "logo/png/open-conventions-wordmark-color-on-dark-640.png",
+        "1280": "logo/png/open-conventions-wordmark-color-on-dark-1280.png",
+        "2560": "logo/png/open-conventions-wordmark-color-on-dark-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-wordmark-color-on-dark.pdf",
+      "aspect": 9.0093,
+      "minWidth": 156,
+      "surface": "dark"
+    },
+    "wordmark-black-on-light": {
+      "svg": "logo/svg/open-conventions-wordmark-black-on-light.svg",
+      "png": {
+        "640": "logo/png/open-conventions-wordmark-black-on-light-640.png",
+        "1280": "logo/png/open-conventions-wordmark-black-on-light-1280.png",
+        "2560": "logo/png/open-conventions-wordmark-black-on-light-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-wordmark-black-on-light.pdf",
+      "aspect": 9.0093,
+      "minWidth": 156,
+      "surface": "light"
+    },
+    "wordmark-white-on-dark": {
+      "svg": "logo/svg/open-conventions-wordmark-white-on-dark.svg",
+      "png": {
+        "640": "logo/png/open-conventions-wordmark-white-on-dark-640.png",
+        "1280": "logo/png/open-conventions-wordmark-white-on-dark-1280.png",
+        "2560": "logo/png/open-conventions-wordmark-white-on-dark-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-wordmark-white-on-dark.pdf",
+      "aspect": 9.0093,
+      "minWidth": 156,
+      "surface": "dark"
+    },
+    "wordmark-grayscale-on-light": {
+      "svg": "logo/svg/open-conventions-wordmark-grayscale-on-light.svg",
+      "png": {
+        "640": "logo/png/open-conventions-wordmark-grayscale-on-light-640.png",
+        "1280": "logo/png/open-conventions-wordmark-grayscale-on-light-1280.png",
+        "2560": "logo/png/open-conventions-wordmark-grayscale-on-light-2560.png"
+      },
+      "pdf": "logo/pdf/open-conventions-wordmark-grayscale-on-light.pdf",
+      "aspect": 9.0093,
+      "minWidth": 156,
+      "surface": "light"
+    }
+  },
+  "alt": {
+    "social/open-conventions-og-1200.png": "Open Conventions with a branching oak leaf in porcelain white on ultramarine blue."
+  },
+  "renderer": {
+    "rsvg-convert": "2.63.4",
+    "cairo": "1.18.6"
+  },
+  "roles": {
+    "light": [
+      "text",
+      "brand",
+      "on-brand",
+      "brand-text",
+      "focus",
+      "focus-on-brand"
+    ],
+    "dark": [
+      "text",
+      "brand",
+      "on-brand",
+      "brand-text",
+      "focus",
+      "focus-on-brand"
+    ]
+  }
+}

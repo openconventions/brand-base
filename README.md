@@ -1,109 +1,92 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)"
+    srcset="external/brand/logo/svg/open-conventions-logo-horizontal-color-on-dark.svg">
+  <img alt="Open Conventions" width="340"
+    src="external/brand/logo/svg/open-conventions-logo-horizontal-color-on-light.svg">
+</picture>
+
 # brand-base
 
-A brand kept as versioned files, for organisations whose logo or colours appear on websites, in
-apps, documents or print. Part of [Open Conventions][open-conventions]: shared, versioned
-conventions for handbooks, brands and design systems.
+**Your brand as versioned files.**<br>
+For organisations whose logo or colours appear on websites, in apps, documents or print.
 
-> [!NOTE]
-> Pre-release, draft 0.1.0. Nothing is published yet; links to other Open Conventions
-> repositories work once they are.
+[Quick start](#-quick-start) ·
+[Documentation](#-documentation) ·
+[Example][examples] ·
+[Open&nbsp;Conventions][open-conventions]
 
-For any organisation whose work lives in at least one repository: a company, a club, an agency for
-its clients. The designer delivers SVG sources ([a page of its own](spec/designers.md)); the
-reference tool `brand.py` builds one release from them, which websites, apps and documents vendor
-(keep an unchanged, checked copy of).
+<sub>Pre-release: formats can still change before 1.0.</sub>
 
-You get:
+</div>
 
-- **One place for the artwork**: SVG sources, colours and fonts with their licences, described in
-  one identity file.
-- **One release**: logos in SVG, PNG and PDF, favicons, app icons, the link preview, colour tokens
-  with checked contrast and a preview page.
-- **Names you can rely on**: every file name is built from what the artwork is, so every brand
-  looks the same to its consumers.
+## 🌱 What you get
 
-## Quick start
+- **One place for the artwork.** SVG sources, colours and fonts with their licences, described in
+  one file.
+- **One release for everyone.** Logos as SVG, PNG and PDF, favicons, app icons, a link preview,
+  colour tokens and a preview page.
+- **Checked contrast.** The colours are tested in every context, such as light and dark.
+- **Names you can rely on.** Every brand built with this base names its files the same way.
 
-You need: Python 3.11 or later with `jsonschema` 4.18 or later, `rsvg-convert` of librsvg, and
-[vendir](https://carvel.dev/vendir/) to vendor releases. Byte-identical PNG and PDF files need the
-same librsvg and cairo ([renderer](docs/reference-tool.md#build)).
+## 🚀 Quick start
 
-### With an agent
+Give your agent the skill [`adopt-open-conventions`][skill] and say:
 
-Give your agent the skill [`adopt-open-conventions`][skill] of handbook-base, for example: "Set up
-our brand with the skill adopt-open-conventions." It asks you the decisions that are yours, then
-runs the commands below with `--json` ([findings][tooling]) and proves the result.
+> Set up our brand with the skill adopt-open-conventions.
 
-### By hand
+It asks for the decisions that are yours, sets up the rest and proves the result.
 
-1. Get a release: the `dist/` folder of a brand-base tag, vendored into your brand repository as
-   `external/brand-base/` (an entry in `vendir.yml`, then `vendir sync`; the skill's
-   [brand reference][skill-brand] has the entry).
-2. Write a brand that builds at once. The owner of the brand chooses the licence: an SPDX
-   identifier, or `LicenseRef-<name>` for own terms. `--embedded` writes into `design/brand/` of a
-   product instead.
+You would rather do it yourself? Follow the [quick start by hand](docs/quick-start.md).
 
-   ```sh
-   python3 external/brand-base/tools/brand.py init . --licence <id> --copyright "<year> <holder>"
-   ```
+## 🧭 How it works
 
-3. Replace the placeholders: the SVGs from the designer, the colours in `src/tokens.json`, the terms
-   in `LICENSES/` and `RIGHTS.md`; describe the release in `CHANGELOG.md`.
-4. Check until it reports no error or warning (each finding says what to change), then build the
-   release into `dist/`:
+1. A designer delivers SVG files. [What we need from designers](spec/designers.md) fits on one page.
+2. You describe the logos, colours and fonts in `src/`.
+3. The tool `brand.py` checks them and builds one release.
+4. Websites, apps and documents keep an unchanged, checked copy of that release.
 
-   ```sh
-   python3 external/brand-base/tools/brand.py check .
-   python3 external/brand-base/tools/brand.py build .
-   ```
+## 🔧 Make it yours
 
-## What you can adapt
+- **Add** own kinds of artwork, layouts and brand roles, each with a name that starts with `x-`.
+- **Extend** the release with platform profiles, icons, patterns, images and office templates.
+- **Derive** a sub-brand or a client brand from a parent brand.
+- **Tighten** the contrast minimums.
 
-- Own vocabulary values `x-…` for asset kinds, layouts, treatments and surfaces.
-- Own brand roles `x-<name>` with their contrast pair, and stricter contrast minimums.
-- Own platform profiles, collections of icons, patterns, images and office templates.
-- A parent brand for a sub-brand or a client brand, and `deviations` for a missing required
-  variant.
+The [extension model](spec/README.md#extension-model) names the place for each.
 
-Each place with its document: [extension model](spec/README.md#extension-model).
-
-## Documentation
+## 📖 Documentation
 
 | I want to … | Read |
 | --- | --- |
-| find every document, and where to start | [spec/README.md](spec/README.md) |
-| deliver the artwork as a designer | [spec/designers.md](spec/designers.md) |
-| know which assets a brand needs, and name them | [spec/assets.md](spec/assets.md), [spec/naming.md](spec/naming.md) |
-| describe my assets and platform profiles | [spec/identity.md](spec/identity.md) |
-| define colours, own roles, print values and fonts | [spec/colour.md](spec/colour.md) |
-| use the release, for example on a website | [spec/release.md](spec/release.md) |
-| model a sub-brand, a client brand or an embedded brand | [spec/architecture.md](spec/architecture.md) |
-| look up the commands, options and mechanics of `brand.py`, or a term | [docs/reference-tool.md](docs/reference-tool.md), the [glossary][glossary] |
+| find every document | [Specification](spec/README.md) |
+| deliver artwork as a designer | [For designers](spec/designers.md) |
+| know which assets a brand needs | [Assets](spec/assets.md) |
+| name a file | [Naming](spec/naming.md) |
+| describe assets and platforms | [Identity file](spec/identity.md) |
+| define colours and fonts | [Colours and type](spec/colour.md) |
+| use a brand, for example on a website | [Release](spec/release.md) |
+| model a sub-brand or client brand | [Brand architecture](spec/architecture.md) |
+| look up a command | [`brand.py`](docs/reference-tool.md) |
+| look up a term | [Glossary][glossary] |
 
-## Example
+The tests contain a complete [example brand](tests/fixtures/example-co/) and a
+[sub-brand](tests/fixtures/example-pay/).
 
-[`tests/fixtures/example-co/`](tests/fixtures/example-co/) is a complete example brand, with a
-sub-brand in [`tests/fixtures/example-pay/`](tests/fixtures/example-pay/); the fictional Example
-Co uses every base in [examples][examples].
+## 🤝 Contribute
 
-## Working on this repository
+`scripts/check` is the gate and `scripts/build` rebuilds `dist/`, both in the Nix dev shell. Start
+with [how to contribute][contributing] and [AGENTS.md](AGENTS.md).
 
-Inside the dev shell (`nix develop` or direnv), `scripts/check` is the gate, with the tests in
-`tests/` and the freshness of `dist/`, and `scripts/build` rebuilds `dist/`, the release of
-brand-base. The rules for people and agents are in [AGENTS.md](AGENTS.md); how to contribute is
-in [CONTRIBUTING][contributing].
+## 📜 Licence
 
-## Licence
-
-Code and schemas: Apache-2.0. Specification and documentation: CC BY 4.0. A brand built with this
-base keeps its own rights; the base grants none for anyone's artwork. See
-[`REUSE.toml`](REUSE.toml) and [`LICENSES/`](LICENSES/); every release carries its licence texts
-and a `REUSE.toml` of its own.
+Code and schemas: Apache-2.0. Specification and documentation: CC BY 4.0. Your brand keeps its own
+rights; this base grants none for anyone's artwork. The Open Conventions logo keeps
+[its own terms](LICENSES/LicenseRef-OpenConventions-Brand.txt). Details: [`REUSE.toml`](REUSE.toml).
 
 [open-conventions]: https://github.com/openconventions
 [examples]: https://github.com/openconventions/examples
 [contributing]: https://github.com/openconventions/.github/blob/main/CONTRIBUTING.md
 [skill]: https://github.com/openconventions/handbook-base/tree/main/skills/adopt-open-conventions
-[skill-brand]: https://github.com/openconventions/handbook-base/blob/main/skills/adopt-open-conventions/references/brand.md
-[tooling]: external/common/spec/tooling.md
 [glossary]: external/common/spec/glossary.md

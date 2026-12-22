@@ -1,0 +1,3 @@
+Copyright 2026 Open Conventions contributors. All rights reserved.
+
+You may use the Open Conventions logo to name the Open Conventions project.

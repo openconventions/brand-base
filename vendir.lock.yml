@@ -7,5 +7,11 @@ directories:
       tags:
       - v0.3.0
     path: common
+  - git:
+      commitTitle: 'feat(brand): release the Open Conventions identity v1.0.0...'
+      sha: e3567938ba2048a3e482f2dadd5848952aa34d9f
+      tags:
+      - v1.0.0
+    path: brand
   path: external
 kind: LockConfig

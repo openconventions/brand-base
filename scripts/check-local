@@ -17,6 +17,9 @@ if grep -qE '^[[:space:]]+path: \.\./common/dist[[:space:]]*$' vendir.yml && [ -
   exit 1
 fi
 
+# The vendored logo, only for the pages for people, is unchanged.
+python3 external/common/tools/oc_release.py verify --vendir vendir.yml external/brand
+
 python3 scripts/validate_examples.py
 nixfmt --check flake.nix
 scripts/build --check

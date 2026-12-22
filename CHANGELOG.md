@@ -6,6 +6,18 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The README is shorter and starts with the logo, what this repository is, for whom and how to
+  start; its sections follow the order of every repository of the project (decision 0034 of the
+  project handbook). The way without an agent moved to
+  `docs/quick-start.md`.
+- The pages in `docs/` have one emoji in the title and in every second-level heading, each with one
+  meaning. The links of their headings change, for example `#build` to `#-build`; the links in the
+  specification follow.
+- The logo is vendored from the release of `brand` into `external/brand/`, only for the README; it
+  is no part of the release.
+
 ## [0.2.1] - 2026-12-22
 
 Licence texts keep their hash; ships common 0.3.0.
