@@ -25,3 +25,12 @@ directories:
           - dist/logo/svg/open-conventions-logo-horizontal-color-on-light.svg
           - dist/logo/svg/open-conventions-logo-horizontal-color-on-dark.svg
         newRootPath: dist
+      # The handbook this repository follows (AGENTS.md).
+      - path: handbook
+        lazy: true
+        git:
+          url: https://github.com/openconventions/handbook.git
+          ref: v0.1.1
+        includePaths:
+          - dist/**/*
+        newRootPath: dist

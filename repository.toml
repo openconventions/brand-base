@@ -1,0 +1,6 @@
+# The declaration of this repository (spec/profiles.md of handbook-base): its kind, and where it departs
+# from the project's handbook.
+name = "brand-base"
+kind = ["code", "docs"]
+# Written for the public and held to its rules, although GitHub still keeps the repository private.
+visibility = "public"

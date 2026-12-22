@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconventions.github.io/handbook-base/schemas/v1/amendment.schema.json",
+  "title": "Amendment front matter",
+  "description": "The TOML front matter of an amendment, amend/<ID>.<lang>.md of an organisation's handbook repository, parsed to JSON. Its Markdown text follows the front matter.",
+  "type": "object",
+  "required": [
+    "rule"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "rule": {
+      "type": "string",
+      "pattern": "^(X-)?[A-Z]{2,6}-[1-9][0-9]*$",
+      "description": "The catalogue rule the amendment adds to; it equals the <ID> of the file name. An own rule (X-…) is changed in its own file instead, which check reports."
+    },
+    "applies_to": {
+      "$ref": "rule.schema.json#/properties/applies_to",
+      "description": "Optional: the repository kinds and visibility the text applies to, within those the rule applies to."
+    },
+    "widen": {
+      "$ref": "rule.schema.json#/properties/applies_to",
+      "description": "Optional: a wider applies_to of the rule for the whole organisation: every kind and visibility of the rule's own, and more."
+    },
+    "short": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional: the addition in one line that is true on its own (at most 120 characters are recommended); the agents' core shows it after the rule's short text."
+    }
+  }
+}

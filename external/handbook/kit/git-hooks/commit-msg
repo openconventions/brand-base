@@ -1,0 +1,28 @@
+#!/bin/sh
+# Checks the first line of a commit message against Conventional Commits 1.0.0 (rule GIT-1).
+# Activate it with: git config core.hooksPath .githooks
+# Own types of a repository: git config handbook.commitTypes "content design"
+set -eu
+
+first=$(sed -n '/^[^#]/{p;q;}' "$1")
+case "$first" in
+  "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+types="feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
+extra=$(git config --get handbook.commitTypes 2>/dev/null | tr -s ' ,' '||' | sed 's/^|//; s/|$//') || true
+[ -n "$extra" ] && types="$types|$extra"
+
+if printf '%s\n' "$first" | grep -Eq "^($types)(\([^()]+\))?!?: [^ ]" &&
+  ! printf '%s\n' "$first" | grep -Eq '\.$'; then
+  exit 0
+fi
+
+cat >&2 <<MESSAGE
+commit-msg: the first line is not a Conventional Commit (rule GIT-1):
+  $first
+Expected: <type>(<scope>)!: <description>, no full stop at the end, e.g.
+  fix(auth): <what changes>
+Types: $(printf '%s' "$types" | tr '|' ' ')
+MESSAGE
+exit 1

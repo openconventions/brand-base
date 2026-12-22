@@ -1,0 +1,456 @@
+"""The release contract of Open Conventions (spec/releases.md), shared by every base.
+
+Python standard library only. Functions:
+
+- write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True)
+- write_sha256sums(dist)
+- verify(dist, include=(), exclude=(), root="") -> list of problems (offline: manifest, hashes, sizes,
+  executable bits where the file system has them, no strays, no symbolic links, SHA256SUMS); with
+  include or exclude, of a vendored subset of the release
+- advice(dist) -> what verify could not check but nothing contradicts, such as the executable bits of
+  a release whose manifest has no list of executable files
+- glob_match(pattern, path) -> whether a path matches a pattern of vendir's includePaths
+- vendir_contents(vendir_file) -> the contents of a vendir.yml (folder, source, git url and ref,
+  include, exclude, root), or None when the file uses YAML beyond the plain block form vendir.yml is written in
+- vendir_selection(vendir_file, dist) -> (include, exclude, root) of the vendir.yml content that fills
+  dist, or None
+- vendir_ref_problem(vendir_file, dist) -> why dist is not the release whose tag vendir.yml names, or None
+- replace_problem(out, name) -> why out may not be replaced by a release called name, or None
+- deterministic_zip(dist, out, top) -> Path
+- SEMVER: a regular expression for a version X.Y.Z[-pre-release] without leading zeros
+
+Text files are written with \n line endings on every system, so hashes are the same everywhere.
+
+Command line:
+    python3 oc_release.py verify [--vendir <vendir.yml>] <dist> [<dist> ...]
+    python3 oc_release.py zip <dist> <out.zip> <top-folder>
+    python3 oc_release.py --help
+
+verify checks each folder and prints its problems as <folder>: <problem>, and what it could not check
+as <folder>: warning: <text>, then one line per folder;
+the exit code is 0 when every folder matches its manifest, 1 when one does not and 2 for a wrong
+command line (spec/tooling.md). With --vendir, a folder that vendir.yml fills with includePaths or
+excludePaths is checked as the subset they select (spec/releases.md); every other folder, and every
+folder when vendir.yml cannot be read, is checked in full. A folder whose version is not that of the tag
+vX.Y.Z in vendir.yml has a problem as well: vendir sync did not run after the tag changed.
+"""
+
+import hashlib
+import json
+import os
+import posixpath
+import re
+import stat
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+MANIFEST = "manifest.json"
+SUMS = "SHA256SUMS"
+ZIP_DATE = (1980, 1, 1, 0, 0, 0)
+SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$")
+# Windows file systems have no executable bit: there, verify checks only that executable files are
+# files of the release, and the bit is set when the release is checked out or unpacked elsewhere.
+_EXECUTABLE_BITS = os.name != "nt"
+
+
+def _files(dist: Path):
+    """Every file of the release except the top-level manifest and checksum list."""
+    for path in sorted(dist.rglob("*")):
+        if path.is_file() and path.relative_to(dist).as_posix() not in (MANIFEST, SUMS):
+            yield path
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _png_size(path: Path):
+    head = path.read_bytes()[:24]
+    if head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+        return struct.unpack(">II", head[16:24])
+    return None
+
+
+def write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True):
+    """Writes dist/manifest.json listing every file of dist with SHA-256 and size."""
+    dist = Path(dist)
+    files = {}
+    for path in _files(dist):
+        rel = path.relative_to(dist).as_posix()
+        entry = {"sha256": _sha256(path), "bytes": path.stat().st_size}
+        size = _png_size(path) if image_sizes and path.suffix == ".png" else None
+        if size:
+            entry["width"], entry["height"] = size
+        files[rel] = entry
+    manifest = {"name": name, "version": version}
+    if standard:
+        manifest["standard"] = standard
+    manifest["executable"] = sorted(executable)
+    manifest["files"] = files
+    if extra:
+        manifest.update(extra)
+    (dist / MANIFEST).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
+                              newline="\n")
+    return manifest
+
+
+def _sums_text(dist: Path) -> str:
+    lines = [
+        f"{_sha256(path)}  {path.relative_to(dist).as_posix()}"
+        for path in sorted(dist.rglob("*"))
+        if path.is_file() and path.relative_to(dist).as_posix() != SUMS
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def write_sha256sums(dist):
+    """Writes dist/SHA256SUMS in the format of sha256sum, including manifest.json."""
+    dist = Path(dist)
+    (dist / SUMS).write_text(_sums_text(dist), encoding="utf-8", newline="\n")
+
+
+def replace_problem(out, name):
+    """Why the folder out may not be replaced by a release called name, or None if it may.
+
+    A missing or empty folder may be replaced, and so may an earlier release of the same name.
+    Anything else (a file, a foreign release, a folder of other files) is refused.
+    """
+    out = Path(out)
+    if out.is_symlink():
+        return f"{out} is a symbolic link; give the folder itself"
+    if not out.exists():
+        return None
+    if not out.is_dir():
+        return f"{out} is not a folder"
+    if not any(out.iterdir()):
+        return None
+    try:
+        manifest = json.loads((out / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return f"{out} is not empty and holds no release; refusing to replace it"
+    found = manifest.get("name") if isinstance(manifest, dict) else None
+    if found != name:
+        return f"{out} holds the release '{found}', not '{name}'; refusing to replace it"
+    return None
+
+
+def glob_match(pattern, path):
+    """Whether a path relative to a source matches a pattern of vendir's includePaths or excludePaths:
+    `*` and `?` stay within one folder, `**` spans folders (`a/**/b` also matches `a/b`), `{x,y}` is
+    either, and `[...]` one character of a class. Raises re.error for a pattern that is not valid,
+    such as the class [z-a]; verify reports such a pattern as a problem."""
+    return re.fullmatch(_glob_regex(pattern), path) is not None
+
+
+def _glob_regex(pattern):
+    out, i = "", 0
+    while i < len(pattern):
+        char = pattern[i]
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif char == "*":
+            out, i = out + "[^/]*", i + 1
+        elif char == "?":
+            out, i = out + "[^/]", i + 1
+        elif char == "{" and "}" in pattern[i:]:
+            end = pattern.index("}", i)
+            out += "(?:" + "|".join(_glob_regex(part) for part in pattern[i + 1:end].split(",")) + ")"
+            i = end + 1
+        elif char == "[" and "]" in pattern[i + 1:]:
+            end = pattern.index("]", i + 1)
+            body = pattern[i + 1:end]
+            body = body.replace("\\", "\\\\")
+            out += "[" + ("^" + body[1:] if body[:1] in ("!", "^") else body) + "]"
+            i = end + 1
+        else:
+            out, i = out + re.escape(char), i + 1
+    return out
+
+
+def verify(dist, include=(), exclude=(), root=""):
+    """Checks a vendored release offline; returns a list of problems (empty if it matches).
+
+    With include or exclude, the folder holds a subset of the release, selected as vendir's
+    includePaths and excludePaths do, matched against root/<path in the release> (root is vendir's
+    newRootPath, so the patterns are those of vendir.yml): a listed file that the selection leaves out
+    may be missing, while every present file is checked as always, every selected one must be
+    present, and a pattern of include that selects no file of the release is a problem.
+    """
+    dist = Path(dist)
+    problems = []
+    include, exclude = list(include), list(exclude)
+    subset = bool(include or exclude)
+    root = root.strip("/")
+
+    def source(rel):
+        return f"{root}/{rel}" if root else rel
+
+    def selected(rel):
+        return ((not include or any(glob_match(p, source(rel)) for p in include))
+                and not any(glob_match(p, source(rel)) for p in exclude))
+
+    for pattern in [*include, *exclude]:
+        try:
+            re.compile(_glob_regex(pattern))
+        except re.error as error:
+            problems.append(f"the pattern {pattern!r} is not valid: {error}")
+    if problems:
+        return problems
+
+    try:
+        manifest = json.loads((dist / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"no readable {MANIFEST}: {error}"]
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
+        return [f"{MANIFEST} has no files table"]
+    links = sorted(p.relative_to(dist).as_posix() for p in dist.rglob("*") if p.is_symlink())
+    if links:  # a release holds only files and folders; a link could lead anywhere
+        return [f"{rel}: is a symbolic link; a release holds no links" for rel in links]
+    listed = manifest["files"]
+    present = {p.relative_to(dist).as_posix() for p in _files(dist)}
+    for rel in sorted(set(listed) - present):
+        if not subset or selected(rel):
+            problems.append(f"{rel}: listed but missing")
+    for pattern in include:
+        if not any(glob_match(pattern, source(rel)) for rel in [*listed, MANIFEST, SUMS]):
+            problems.append(f"the pattern {pattern!r} of includePaths selects no file of the release")
+    for rel in sorted(present - set(listed)):
+        problems.append(f"{rel}: present but not listed")
+    for rel in sorted(set(listed) & present):
+        entry = listed[rel]
+        if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str):
+            problems.append(f"{rel}: the manifest entry has no sha256")
+            continue
+        if _sha256(dist / rel) != entry["sha256"]:
+            problems.append(f"{rel}: content differs from the manifest")
+        elif "bytes" in entry and entry["bytes"] != (dist / rel).stat().st_size:
+            problems.append(f"{rel}: size differs from the manifest")
+    executable = manifest.get("executable", [])  # missing in a release from before the contract: advice()
+    if not isinstance(executable, list):
+        problems.append(f"{MANIFEST}: executable is not a list")
+        executable = []
+    for rel in executable:
+        if not isinstance(rel, str) or rel not in listed:
+            problems.append(f"{MANIFEST}: executable entry {rel!r} is not a file of the release")
+            continue
+        path = dist / rel
+        if subset and rel not in present and not selected(rel):
+            continue  # left out of the subset; reported above when it should be there
+        if not path.is_file() or (_EXECUTABLE_BITS and not path.stat().st_mode & stat.S_IXUSR):
+            problems.append(f"{rel}: must be executable")
+    sums = dist / SUMS
+    if sums.is_file() and not subset and sums.read_text(encoding="utf-8") != _sums_text(dist):
+        problems.append(f"{SUMS}: does not match the files of the release")
+    elif sums.is_file() and subset:  # the lines of the files that are there
+        lines = dict(reversed(line.split("  ", 1)) for line in sums.read_text(encoding="utf-8").split("\n")
+                     if "  " in line)
+        if any(lines.get(rel) != digest for digest, rel in
+               (line.split("  ", 1) for line in _sums_text(dist).split("\n") if line)):
+            problems.append(f"{SUMS}: does not match the files of the release")
+    return problems
+
+
+def advice(dist):
+    """What verify could not check in a release that it accepts; [] for one that follows the contract.
+    A manifest without the list of executable files comes from a release made before the contract: its
+    hashes were checked like any other's, only the executable bits were not."""
+    try:
+        manifest = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []  # a problem of verify
+    if isinstance(manifest, dict) and "executable" not in manifest:
+        return [f"{MANIFEST} has no list of executable files, so their executable bits are not checked"]
+    return []
+
+
+_YAML_KEY = re.compile(r"^(?P<key>[A-Za-z_][A-Za-z0-9_.-]*):(?:\s+(?P<value>.*))?$")
+
+
+def _yaml_scalar(text):
+    """A plain or quoted scalar of one line, or ValueError for a form this reader does not take."""
+    text = text.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+        return text[1:-1].replace("''", "'") if text[0] == "'" else json.loads(text)
+    if text in ("[]", "{}"):  # the empty list or mapping, such as `legalPaths: []`
+        return json.loads(text)
+    if text[:1] in "[{&*!|>%@`" or text.startswith(("'", '"')):
+        raise ValueError(f"not a plain scalar: {text}")
+    return text
+
+
+def _yaml_lines(text):
+    """(indent, content) of the lines that carry content, without comments."""
+    for raw in text.split("\n"):
+        line = raw.rstrip()
+        content = line.lstrip(" ")
+        if not content or content.startswith("#") or content == "---":
+            continue
+        if "\t" in line[:len(line) - len(content)]:
+            raise ValueError("a tab in the indentation")
+        quoted = None
+        for index, char in enumerate(content):  # a comment starts at " #" outside quotes
+            if quoted:
+                quoted = None if char == quoted else quoted
+            elif char in "'\"":
+                quoted = char
+            elif char == "#" and index and content[index - 1] == " ":
+                content = content[:index].rstrip()
+                break
+        yield len(line) - len(line.lstrip(" ")), content
+
+
+def _yaml_block(lines, at, indent):
+    """The block mapping or sequence that starts at lines[at] with this indent, and the next index."""
+    if lines[at][1].startswith("- ") or lines[at][1] == "-":
+        items = []
+        while at < len(lines) and lines[at][0] == indent and (lines[at][1].startswith("- ") or lines[at][1] == "-"):
+            rest = lines[at][1][1:].lstrip(" ")
+            if not rest:
+                if at + 1 >= len(lines) or lines[at + 1][0] <= indent:
+                    raise ValueError("an empty item")
+                value, at = _yaml_block(lines, at + 1, lines[at + 1][0])
+            elif _YAML_KEY.match(rest):  # "- key: value" starts a mapping one column deeper
+                inner = indent + len(lines[at][1]) - len(rest)
+                lines[at] = (inner, rest)
+                value, at = _yaml_block(lines, at, inner)
+            else:
+                value, at = _yaml_scalar(rest), at + 1
+            items.append(value)
+        return items, at
+    mapping = {}
+    while at < len(lines) and lines[at][0] == indent:
+        match = _YAML_KEY.match(lines[at][1])
+        if not match or match["key"] in mapping:
+            raise ValueError(f"not a key of a block mapping: {lines[at][1]}")
+        if match["value"]:
+            mapping[match["key"]], at = _yaml_scalar(match["value"]), at + 1
+        elif at + 1 < len(lines) and (lines[at + 1][0] > indent or (
+                lines[at + 1][0] == indent and lines[at + 1][1].startswith("- "))):
+            mapping[match["key"]], at = _yaml_block(lines, at + 1, lines[at + 1][0])
+        else:
+            mapping[match["key"]], at = None, at + 1
+    if at < len(lines) and lines[at][0] > indent:
+        raise ValueError(f"an unexpected indentation: {lines[at][1]}")
+    return mapping, at
+
+
+def vendir_contents(vendir_file):
+    """The contents of a vendir.yml as dicts with folder (the vendored folder relative to the file's
+    folder), source (git, directory, …), url and ref (of a git source, else None), include and exclude
+    (includePaths, excludePaths) and root (newRootPath); None when the file cannot be read or uses YAML
+    beyond the plain block form of mappings, lists and one-line scalars that vendir.yml is written in."""
+    try:
+        text = Path(vendir_file).read_text(encoding="utf-8")
+        lines = list(_yaml_lines(text))
+        data, end = _yaml_block(lines, 0, lines[0][0]) if lines else ({}, 0)
+        if end != len(lines) or not isinstance(data, dict):
+            return None
+        found = []
+        for directory in data.get("directories") or []:
+            for content in directory.get("contents") or []:
+                source = next((key for key in ("git", "directory", "githubRelease", "http", "image", "imgpkgBundle",
+                                               "helmChart", "manual", "inline") if key in content), None)
+                settings = content.get(source) if isinstance(content.get(source), dict) else {}
+                found.append({
+                    "folder": posixpath.normpath(posixpath.join(str(directory["path"]), str(content["path"]))),
+                    "source": source,
+                    "url": settings.get("url") if source == "git" else None,
+                    "ref": settings.get("ref") if source == "git" else None,
+                    "include": [str(p) for p in content.get("includePaths") or []],
+                    "exclude": [str(p) for p in content.get("excludePaths") or []],
+                    "root": str(content.get("newRootPath") or ""),
+                })
+        return found
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return None
+
+
+def _vendir_content(vendir_file, dist):
+    """The content of vendir.yml that fills the folder dist, or None when it names no such folder or
+    cannot be read."""
+    try:
+        folder = Path(dist).resolve().relative_to(Path(vendir_file).resolve().parent).as_posix()
+    except ValueError:
+        return None
+    return next((content for content in vendir_contents(vendir_file) or [] if content["folder"] == folder), None)
+
+
+def vendir_selection(vendir_file, dist):
+    """(include, exclude, root) of the content of vendir.yml that fills the folder dist, or None when
+    vendir.yml names no such folder or cannot be read: then the folder is verified in full."""
+    content = _vendir_content(vendir_file, dist)
+    return (content["include"], content["exclude"], content["root"]) if content else None
+
+
+def vendir_ref_problem(vendir_file, dist):
+    """Why the folder dist does not hold the release whose tag vX.Y.Z vendir.yml names, or None. An
+    update that changes only the tag, without vendir sync, leaves an older release that still matches
+    its own manifest. Another ref (a branch, a commit) or a manifest without a version says nothing."""
+    ref = str((_vendir_content(vendir_file, dist) or {}).get("ref") or "")
+    try:
+        version = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError, AttributeError):
+        return None  # a problem of verify
+    if not (ref.startswith("v") and SEMVER.match(ref[1:]) and isinstance(version, str)) or version == ref[1:]:
+        return None
+    return f"vendir.yml names {ref}, but the folder holds version {version}; run vendir sync"
+
+
+def deterministic_zip(dist, out, top):
+    """Packs exactly the files of dist under one top folder, with fixed dates and modes."""
+    dist, out = Path(dist), Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    executable = set(json.loads((dist / MANIFEST).read_text(encoding="utf-8")).get("executable", []))
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(p for p in dist.rglob("*") if p.is_file()):
+            rel = path.relative_to(dist).as_posix()
+            info = zipfile.ZipInfo(f"{top}/{rel}", ZIP_DATE)
+            info.external_attr = (0o755 if rel in executable else 0o644) << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, path.read_bytes())
+    return out
+
+
+def usage():
+    """The command-line part of the module's documentation."""
+    return __doc__[__doc__.index("Command line:"):].strip()
+
+
+def main(argv):
+    args = argv[1:]
+    if args and args[0] in ("-h", "--help", "help"):
+        print(usage())
+        return 0
+    vendir = None
+    if len(args) >= 3 and args[0] == "verify" and args[1] == "--vendir":
+        vendir, args = args[2], [args[0], *args[3:]]
+    if len(args) >= 2 and args[0] == "verify" and not any(arg.startswith("-") for arg in args[1:]):
+        failed = 0
+        for folder in args[1:]:
+            selection = vendir_selection(vendir, folder) if vendir else None
+            problems = verify(folder, *selection) if selection else verify(folder)
+            stale = vendir_ref_problem(vendir, folder) if vendir else None
+            problems += [stale] if stale else []
+            for problem in problems:
+                print(f"{folder}: {problem}")
+            for text in advice(folder):
+                print(f"{folder}: warning: {text}")
+            print(f"verify: {folder}: {'ok' if not problems else f'{len(problems)} problem(s)'}")
+            failed += bool(problems)
+        return 1 if failed else 0
+    if len(args) == 4 and args[0] == "zip":
+        print(deterministic_zip(args[1], args[2], args[3]))
+        return 0
+    print(f"oc_release.py: wrong command line: {' '.join(args) or '(none)'}\n\n{usage()}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    os.umask(0o022)
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    sys.exit(main(sys.argv))
