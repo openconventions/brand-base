@@ -50,13 +50,13 @@ try:
     from jsonschema import Draft202012Validator, FormatChecker
     from referencing import Registry, Resource
 except ImportError as missing:  # the tool cannot run: exit code 2, in the findings format with --json
-    message = f"{missing.name} not found; brand.py needs Python 3.11+ with jsonschema"
+    message = f"{missing.name} not found; brand.py needs Python 3.11 or later with jsonschema 4.18 or later"
     _base = Path(__file__).resolve().parent.parent
     try:
         _version = json.loads((_base / "manifest.json").read_text(encoding="utf-8"))["version"]
     except (OSError, ValueError, KeyError):
         _version = (_base / "VERSION").read_text(encoding="utf-8").strip()
-    hint = "Install jsonschema (for example from the dev shell or `pip install jsonschema`)."
+    hint = "Enter the dev shell, or install it into a virtual environment: `pip install 'jsonschema>=4.18'`."
     if "--json" in sys.argv:
         print(json.dumps({"tool": "brand.py", "version": _version, "command": next(iter(sys.argv[1:2]), ""),
                           "target": next(iter(sys.argv[2:3]), ""), "ok": False,
@@ -129,10 +129,10 @@ SEMVER = oc_release.SEMVER  # Semantic Versioning 2.0.0 without leading zeros, s
 REF = re.compile(r"^\{([^{}]+)\}$")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_DEPTH = 100  # deeper nesting is no logo, and the serialisation is recursive
-# CSS functions that load a resource from a string; a logo needs none of them.
 # Properties whose url(#id) names an element of the SVG itself and never fetches anything.
 REF_PROPERTIES = {"fill", "stroke", "clip-path", "mask", "filter", "marker", "marker-start",
                   "marker-mid", "marker-end"}
+# CSS functions that load a resource from a string; a logo needs none of them.
 CSS_FETCHING = re.compile(r"(?<![\w-])((?:-webkit-)?(?:image-set|image|cross-fade)|src)\(", re.I)
 # The only url() a logo may use: a local #id, or an embedded raster image or font, without quotes,
 # comment markers or parentheses inside.
@@ -242,11 +242,15 @@ def registry():
     return Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
 
 
-def schema_problems(instance, schema_file, where, problems):
+def schema_problems(instance, schema_file, where, problems, foreign=False):
+    """Adds what does not follow the schema. A foreign file, from a release made elsewhere, may have fields
+    this version does not know (spec/releases.md of common)."""
     validator = Draft202012Validator(
         read_json(SCHEMAS / schema_file), registry=registry(), format_checker=FormatChecker()
     )
     for error in sorted(validator.iter_errors(instance), key=lambda e: list(e.absolute_path)):
+        if foreign and (error.validator == "additionalProperties" or "propertyNames" in error.absolute_schema_path):
+            continue
         path = "/".join(map(str, error.absolute_path)) or "(root)"
         problems.add(where, f"{path}: {error.message}", hint=f"Correct {path} in {where} so that it follows {schema_file}.")
 
@@ -314,9 +318,22 @@ def svg_aspect(svg):
 
 
 def check_svg(path, where, problems, notes=None):
-    """Checks one SVG source (spec/release.md, Build) and returns its aspect ratio, or None. A
+    """Checks one SVG source and what the build makes of it; returns its aspect ratio, or None. The
+    serialisation removes text (untag), and what is left can join to something the source did not
+    show, such as a url( with a tag inside, so its output passes the same checks."""
+    data, before = path.read_bytes(), len(problems)
+    aspect = check_svg_data(data, where, problems, notes)
+    if aspect is not None:
+        shipped = sanitise_svg(data)
+        if len(problems) == before:
+            check_svg_data(shipped, where, problems)
+        rights_problem(shipped, "logo.svg", where, problems)  # a notice survives the serialisation
+    return aspect
+
+
+def check_svg_data(data, where, problems, notes=None):
+    """Checks the bytes of an SVG (spec/release.md, Build) and returns its aspect ratio, or None. A
     missing role="img" or <title> is a warning in notes: the build adds them (sanitise_svg)."""
-    data = path.read_bytes()
     try:
         if b"\x00" in data:  # UTF-16 and UTF-32 hide every marker from a byte search
             raise UnicodeError
@@ -407,7 +424,6 @@ def check_svg(path, where, problems, notes=None):
     aspect = svg_aspect(svg)
     if aspect is None:
         problems.add(where, "has no usable viewBox or width and height", hint=f'Give the <svg> of {where} a viewBox such as viewBox="0 0 256 64".')
-    rights_problem(sanitise_svg(data), "logo.svg", where, problems)  # a notice survives the serialisation
     return aspect
 
 
@@ -475,12 +491,8 @@ def treatment_problem(data, treatment):
 
 
 OOXML = {"docx", "dotx", "xlsx", "xltx", "pptx", "potx"}
-# Active content of a PDF: scripts, actions on opening or on events, launched or embedded files,
-# forms that send data. Links (/URI) stay allowed; a brand PDF may link to its website.
-PDF_ACTIVE = re.compile(rb"/(JavaScript|JS|Launch|OpenAction|AA|EmbeddedFiles?|SubmitForm)(?![A-Za-z0-9])")
 OOXML_ACTIVE = re.compile(r"vbaproject|macroenabled|macrosheet|activex", re.I)
-# Ordinary hyperlinks are the only external relationships an office file may keep, like /URI in a
-# PDF: a link the reader follows by clicking, to a web page or a mail address. Every other external
+# Ordinary hyperlinks are the only external relationships an office file may keep: a link the reader follows by clicking, to a web page or a mail address. Every other external
 # target (an attached template, a linked image, an OLE object) loads something when the file opens.
 HYPERLINK_TYPES = {
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
@@ -674,8 +686,8 @@ def opendoc_link_problem(data):
 
 
 def content_problem(data, kind):
-    """Why a collection file is not of its type (by extension) or carries active content, or None.
-    It compares magic numbers and the structure of containers, not the full validity of a file."""
+    """Why a collection file is not of its type (by extension) or an office file with active content, or
+    None. It compares magic numbers and the structure of containers, not the full validity of a file."""
     magic = {
         "png": data.startswith(b"\x89PNG\r\n\x1a\n"),
         "jpg": data.startswith(b"\xff\xd8\xff"),
@@ -685,15 +697,7 @@ def content_problem(data, kind):
         "pdf": data.startswith(b"%PDF-"),
     }
     if kind in magic:
-        if not magic[kind]:
-            return f"is no {kind} file"
-        if kind == "pdf":
-            # Names may hide letters as #xx escapes; compressed object streams stay unread.
-            names = re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m[1], 16)]), data)
-            found = PDF_ACTIVE.search(names)
-            if found:
-                return f"has {found[0].decode()}, which is active content"
-        return None
+        return None if magic[kind] else f"is no {kind} file"
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             return zip_problem(archive) or office_problem(archive, kind)
@@ -705,6 +709,8 @@ def content_problem(data, kind):
 # copyright notices. Written so that this file itself carries none of them.
 RIGHTS_TAG = re.compile(r"SPDX-[A-Za-z]+(?:-[A-Za-z]+)*\s*:|REUSE-Ignore(?:Start|End)", re.I)
 RIGHTS_NOTICE = re.compile(r"Copyright\s+\S|\u00a9")
+# The contents of a PDF's streams are compressed: a notice found there is chance.
+PDF_STREAM = re.compile(rb"(?<!end)stream\r?\n.*?endstream", re.S)
 
 
 def untag(text):
@@ -720,7 +726,7 @@ def rights_marker(data, rel):
     fonts may carry copyright notices, which say who holds the rights, but no tags."""
     if rel.startswith("LICENSES/") or rel == "REUSE.toml" or b"\x00" in data[:512]:
         return None
-    text = data.decode("utf-8", "replace")
+    text = (PDF_STREAM.sub(b"", data) if rel.endswith(".pdf") else data).decode("utf-8", "replace")
     found = RIGHTS_TAG.search(text)
     if not found and rel != "RIGHTS.md" and not (rel.startswith("fonts/") and rel.endswith(".txt")):
         found = RIGHTS_NOTICE.search(text)
@@ -1074,7 +1080,13 @@ def check_parent(brand, problems):
     except ValueError:
         return  # verify has reported it
     before = len(problems)
-    schema_problems(manifest, "manifest.schema.json", f"{where}/{oc_release.MANIFEST}", problems)
+    built_with = mapping(manifest.get("standard")).get("version", "")
+    if oc_tools.is_version(built_with) and oc_tools.version_key(built_with) > oc_tools.version_key(base_version()):
+        newer_major = oc_tools.version_tuple(built_with)[0] > oc_tools.version_tuple(base_version())[0]
+        finding = Finding(where, f"was built with brand-base {built_with}, newer than this {base_version()}", level="error" if newer_major else "warning", hint=(
+            f"Vendor brand-base {built_with} or later."))
+        (problems if newer_major else brand["notes"]).append(finding)
+    schema_problems(manifest, "manifest.schema.json", f"{where}/{oc_release.MANIFEST}", problems, foreign=True)
     if len(problems) > before:
         return
     info = manifest["brand"]
@@ -1102,21 +1114,12 @@ def licence_text(brand, licence, text):
     return next((path for path in (brand["root"] / "LICENSES" / f"{licence}.txt", inherited) if path.is_file()), text)
 
 
-def check_font_set(brand):
-    """Warnings about fonts together: two web files for one face, and several texts of one licence."""
-    faces, texts = {}, {}
+def check_font_licences(brand):
+    """Warns about fonts of one licence with different texts and no general one."""
+    texts = {}
     for font in brand["fonts"]:
-        if not font.get("redistribute", True):
-            continue
-        texts.setdefault(font["licence"], set()).add(brand["font_dir"] / font_licence_text(font))
-        if font.get("web", True):
-            key = (font["family"], font["style"], str(font.get("weight", 400)), font.get("unicodeRange"))
-            faces.setdefault(key, []).append(font["file"])
-    for (family, style, weight, _), files in faces.items():
-        if len(files) > 1:
-            brand["notes"].append(Finding("fonts", f"{' and '.join(files)} are both {family} {style} {weight} in "
-                                          "fonts.css, where the last one wins", level="warning", hint=(
-                f'Set "web": false on the file meant for office programs, or a unicodeRange on each subset.')))
+        if font.get("redistribute", True):
+            texts.setdefault(font["licence"], set()).add(brand["font_dir"] / font_licence_text(font))
     for licence, paths in texts.items():
         contents = {path.read_bytes() for path in paths if path.is_file()}
         general = brand["root"] / "LICENSES" / f"{licence}.txt"
@@ -1130,7 +1133,7 @@ def check_font_set(brand):
 
 def check_fonts(brand, problems):
     identity, parent = brand["identity"], brand.get("parent")
-    if "fonts" not in identity and parent and parent["relation"] in ("sub", "endorsed"):
+    if "fonts" not in identity and parent:
         brand["fonts"], brand["font_dir"], own = parent["manifest"].get("fonts", []), parent["dir"], False
     else:
         brand["fonts"], brand["font_dir"], own = identity.get("fonts", []), brand["identity_dir"], True
@@ -1157,7 +1160,7 @@ def check_fonts(brand, problems):
             rel = path.relative_to(base).as_posix()
             if path.suffix in (".woff2", ".ttf") and rel not in listed:
                 brand["notes"].append(Finding("fonts", f"{rel} is not listed in the identity file and not shipped", level="warning", hint=f"List {rel} under fonts in identity.json, or move the file out of fonts/."))
-    check_font_set(brand)
+    check_font_licences(brand)
 
 
 def load_profile(path, where, problems):
@@ -1289,7 +1292,7 @@ def check_collections(brand, problems):
             if ext == "svg":
                 check_svg(path, label, problems, brand["notes"])
             elif problem := content_problem(path.read_bytes(), ext):
-                problems.add(label, problem, hint=f"Export {label} again as a plain {ext} file without macros, scripts, actions, attachments, linked templates, images or objects; hyperlinks may use https: or mailto:.")
+                problems.add(label, problem, hint=f"Export {label} again as a plain {ext} file without macros, linked templates, images or objects; hyperlinks may use https: or mailto:.")
             else:
                 rights_problem(path.read_bytes(), f"{kind}/{rel}", label, problems)
             files.append(rel)
@@ -1342,22 +1345,15 @@ def check_variants(brand):
             brand["notes"].append(Finding(f"deviations.{key}", "the brand has this variant", level="warning", hint=f"Remove deviations.{key} from identity.json."))
 
 
-def schema_version_problem(identity, rel, root, problems, notes):
-    """Reports a $schema other than the v1 identity schema; True if the file follows another major
-    version, whose fields this brand-base cannot read."""
-    declared = identity.get("$schema")
+def schema_version_problem(identity, rel, problems):
+    """Reports a $schema other than the v1 identity schema, which a file without one follows; True if the
+    file follows another major version, whose fields this brand-base cannot read."""
+    declared = identity.get("$schema", IDENTITY_ID)
     if declared == IDENTITY_ID:
         return False
-    if declared is None:
-        notes.append(Finding(rel, "has no $schema; read as v1", level="warning", hint=f'Add "$schema": "{IDENTITY_ID}" as the first field of {rel}.'))
-        return False
-    other = IDENTITY_IDS.fullmatch(str(declared))
-    if other:
-        if int(other[1][1:]) > 1:
-            hint = f"Vendor a brand-base release that reads {other[1]}; the section Migration of its CHANGELOG.md says what changed."
-        else:
-            hint = f"Migrate {rel} to v1 as the section Migration of {doc('CHANGELOG.md', root)} describes."
-        problems.add(rel, f"follows the identity schema {other[1]}; this brand-base reads v1", hint=hint)
+    if other := IDENTITY_IDS.fullmatch(str(declared)):
+        problems.add(rel, f"follows the identity schema {other[1]}; this brand-base reads v1", hint=(
+            f"Vendor a brand-base release that reads {other[1]}; the section Migration of its CHANGELOG.md says what changed."))
         return True
     problems.add(rel, f"$schema {declared!r} is not the identity schema", hint=f'Set "$schema" in {rel} to "{IDENTITY_ID}".')
     return False
@@ -1384,7 +1380,7 @@ def check(root, release=False):
         problems.add(rel, f"does not parse: {error}", hint=f"Repair the JSON of {rel}.")
         return brand, problems
     if isinstance(identity, dict):
-        if schema_version_problem(identity, rel, root, problems, brand["notes"]):
+        if schema_version_problem(identity, rel, problems):
             return brand, problems
         identity["$schema"] = IDENTITY_ID  # a wrong one is reported above; the rest is still checked
     schema_problems(identity, "identity.schema.json", rel, problems)
@@ -1504,8 +1500,8 @@ def renderer():
 
 
 def renderer_change(current, rebuilt):
-    """Why a release differs from its rebuild if the renderer changed (B3: the bytes of PNG and PDF
-    depend on it), or None."""
+    """Why a release differs from its rebuild if the renderer changed, on which the bytes of PNG
+    and PDF depend, or None."""
     def recorded(folder):
         try:
             return read_json(Path(folder) / oc_release.MANIFEST).get("renderer")
@@ -1751,7 +1747,7 @@ def build(root, out, notes=None):
     if problems:
         return problems
     if not shutil.which("rsvg-convert"):
-        raise ToolError("rsvg-convert not found; it comes with librsvg, for example in the dev shell")
+        raise ToolError("rsvg-convert not found; it comes with librsvg")
     with tempfile.TemporaryDirectory() as tmp:
         try:
             return write_release(brand, root, out, Path(tmp))
@@ -2145,6 +2141,10 @@ def add_commands(path, embedded, findings):
         handle.write("\n".join(lines))
 
 
+# What a folder may hold before init: the vendored releases and Git.
+VENDORED = {"external", "vendir.yml", "vendir.lock.yml", ".git"}
+
+
 def init(args):
     """Writes a minimal brand that checks and builds at once; returns its findings."""
     findings = Problems()
@@ -2156,8 +2156,8 @@ def init(args):
         return findings
     root = args.dir
     target = root / "design/brand" if args.embedded else root
-    if target.is_dir() and any(target.iterdir()) and not args.force:
-        findings.add(shown(target, root), "is not empty", hint="Choose an empty folder, or pass --force to add only the missing files.")
+    if target.is_dir() and any(p.name not in VENDORED for p in target.iterdir()) and not args.force:
+        findings.add(shown(target, root), "is not empty", hint="Pass --force to add only the missing files, or choose a folder without files of your own.")
         return findings
     home = "design/brand" if args.embedded else "src"
     new = [rel for rel in files if not ((root / rel).exists() or (root / rel).is_symlink())]
@@ -2239,7 +2239,7 @@ def main(argv=None):
     init_parser.add_argument("--copyright", required=True, help="the holder line, such as 2026 Example Co")
     init_parser.add_argument("--dark", action="store_true", help="add a dark context to the tokens")
     init_parser.add_argument("--embedded", action="store_true", help="write into design/brand/ of a product")
-    init_parser.add_argument("--force", action="store_true", help="add only the missing files to a non-empty folder")
+    init_parser.add_argument("--force", action="store_true", help="add only the missing files to a folder with files of your own")
     for sub in (check_parser, build_parser, init_parser):
         sub.add_argument("--json", action="store_true", help="print the findings as one JSON object")
     argv = [str(a) for a in (sys.argv[1:] if argv is None else argv)]
@@ -2266,7 +2266,8 @@ def main(argv=None):
             findings = init(args)
     except ToolError as error:
         return report(args, [Finding("brand.py", str(error), level="error",
-                                     hint="Install librsvg (rsvg-convert), for example by entering the dev shell.")], 2)
+                                     hint="Enter the dev shell, or install librsvg: `apt install librsvg2-bin`, "
+                                          "`dnf install librsvg2-tools` or `brew install librsvg`.")], 2)
     return report(args, findings, 1 if any(f.level == "error" for f in findings) else 0)
 
 

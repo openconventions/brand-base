@@ -30,9 +30,10 @@ verify checks each folder and prints its problems as <folder>: <problem>, and wh
 as <folder>: warning: <text>, then one line per folder;
 the exit code is 0 when every folder matches its manifest, 1 when one does not and 2 for a wrong
 command line (spec/tooling.md). With --vendir, a folder that vendir.yml fills with includePaths or
-excludePaths is checked as the subset they select (spec/releases.md); every other folder, and every
-folder when vendir.yml cannot be read, is checked in full. A folder whose version is not that of the tag
-vX.Y.Z in vendir.yml has a problem as well: vendir sync did not run after the tag changed.
+excludePaths is checked as the subset they select (spec/releases.md); every other folder is checked in
+full. A folder whose version is not that of the tag vX.Y.Z in vendir.yml has a problem as well: the
+folder was not updated after the tag changed. A vendir.yml that does not exist is a problem; one in a
+form this tool does not read gives a warning, since the tag and the selection are then not checked.
 """
 
 import hashlib
@@ -49,7 +50,8 @@ from pathlib import Path
 MANIFEST = "manifest.json"
 SUMS = "SHA256SUMS"
 ZIP_DATE = (1980, 1, 1, 0, 0, 0)
-SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$")
+_PRE = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"  # one identifier of a pre-release
+SEMVER = re.compile(rf"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-{_PRE}(?:\.{_PRE})*)?$")
 # Windows file systems have no executable bit: there, verify checks only that executable files are
 # files of the release, and the bit is set when the release is checked out or unpacked elsewhere.
 _EXECUTABLE_BITS = os.name != "nt"
@@ -397,7 +399,8 @@ def vendir_ref_problem(vendir_file, dist):
         return None  # a problem of verify
     if not (ref.startswith("v") and SEMVER.match(ref[1:]) and isinstance(version, str)) or version == ref[1:]:
         return None
-    return f"vendir.yml names {ref}, but the folder holds version {version}; run vendir sync"
+    return (f"vendir.yml names {ref}, but the folder holds version {version}; update the folder "
+            "(vendir sync --lazy=false, or copy the release by hand) or correct the tag")
 
 
 def deterministic_zip(dist, out, top):
@@ -430,6 +433,12 @@ def main(argv):
         vendir, args = args[2], [args[0], *args[3:]]
     if len(args) >= 2 and args[0] == "verify" and not any(arg.startswith("-") for arg in args[1:]):
         failed = 0
+        if vendir and not Path(vendir).is_file():
+            print(f"{vendir}: does not exist; leave out --vendir for a folder without vendir.yml")
+            failed = 1
+        elif vendir and vendir_contents(vendir) is None:
+            print(f"{vendir}: warning: not in the plain block form this tool reads, so its tags are not compared with "
+                  "the folders, and every folder is checked in full")
         for folder in args[1:]:
             selection = vendir_selection(vendir, folder) if vendir else None
             problems = verify(folder, *selection) if selection else verify(folder)

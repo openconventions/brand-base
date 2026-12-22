@@ -248,7 +248,7 @@
           },
           "web": {
             "type": "boolean",
-            "description": "false: a file for office programs, without a rule in fonts.css."
+            "description": "false: a file for office programs, without a rule in fonts.css; a design system does not take it."
           },
           "unicodeRange": {
             "type": "string",
@@ -286,7 +286,7 @@
         "uniqueItems": true,
         "items": {
           "type": "string",
-          "pattern": "^(text|brand|on-brand|brand-text|focus|focus-on-brand|x-[a-z0-9]+(-[a-z0-9]+)*)$"
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         }
       }
     },

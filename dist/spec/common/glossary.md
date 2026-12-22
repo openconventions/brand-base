@@ -1,6 +1,6 @@
 # Glossary
 
-> Copy of `spec/glossary.md` of the release openconventions/common 0.4.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/glossary.md` of the release openconventions/common 0.5.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 The terms of every base of Open Conventions, one meaning per word. handbook-base, brand-base and
 design-system-base link here instead of defining the terms again; each entry names the document
@@ -41,13 +41,13 @@ kind, asset kind) and listed under [words with more than one meaning](#words-wit
 | Canonical file | The one file of a rule with the full front matter: English for the catalogue, the handbook's language for own rules; translations carry only `id`, `revision`, `title` and `short`. | [Rules](https://github.com/openconventions/handbook-base/blob/main/spec/rules.md#file-format) |
 | Deviation | Not following a rule: an explanation for a `SHOULD` rule or an exception for a `MUST` rule. | [Deviations](https://github.com/openconventions/handbook-base/blob/main/spec/deviations.md) |
 | Explanation | The reason why an organisation or a repository does not follow a `SHOULD` rule ("comply or explain"). | [Deviations](https://github.com/openconventions/handbook-base/blob/main/spec/deviations.md#explanations) |
-| Exception | A registered, time-limited permission not to follow a `MUST` rule, with risk, mitigation and approver. | [Deviations](https://github.com/openconventions/handbook-base/blob/main/spec/deviations.md#exceptions) |
+| Exception | A registered permission not to follow a `MUST` rule, with its reason; an end date, the risk and who approved it are optional. | [Deviations](https://github.com/openconventions/handbook-base/blob/main/spec/deviations.md#exceptions) |
 | Repository declaration | `repository.toml` of a repository: its name, repository kinds, visibility and deselected kit components. | [Profiles](https://github.com/openconventions/handbook-base/blob/main/spec/profiles.md#repository-declaration) |
 | Repository kind | What a repository holds: `code`, `docs`, `assets`, `data` or `infra`; rules and kit components name the kinds they apply to. | [Profiles](https://github.com/openconventions/handbook-base/blob/main/spec/profiles.md#repository-declaration) |
 | Kit | The files besides rules that a handbook release carries, one kit component per folder. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md) |
 | Kit component | One part of the kit, such as an agent skill, a hook or a template; never a part of a user interface. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#components) |
 | Component kind | What a kit component is: `skill`, `hook`, `config`, `template`, `workflow`, `script`, `check` or an own `x-` kind. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#components) |
-| Delivery | How a kit component reaches a repository: **reference**, a link into the vendored release, or **scaffold**, a copy that then belongs to the repository. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#delivery) |
+| Delivery | How a kit component reaches a repository: **reference**, a link into the vendored release, **scaffold**, a copy that then belongs to the repository, or **fetched**, read from the handbook's repository by a tool such as an update service. | [Kit](https://github.com/openconventions/handbook-base/blob/main/spec/kit.md#delivery) |
 | Agents' core | `agents/handbook.md` of a handbook release, linked to `.agents/handbook.md` in every repository. | [Profiles](https://github.com/openconventions/handbook-base/blob/main/spec/profiles.md#build-output) |
 | Audit | The check of the organisation's deviations and of its repositories against the handbook, with the conformance report. | [Deviations](https://github.com/openconventions/handbook-base/blob/main/spec/deviations.md#audit-and-conformance-report) |
 

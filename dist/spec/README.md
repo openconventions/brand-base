@@ -1,6 +1,6 @@
 # Brand specification
 
-Version 0.1.0 (draft). This specification defines how a brand is kept as versioned files: its
+This specification defines how a brand is kept as versioned files: its
 sources, the names and formats of its exports, its colours and the release that websites, apps,
 documents and print use.
 
@@ -66,8 +66,8 @@ A brand at a glance:
 3. [Identity file](identity.md): the registry in `identity.json`.
 4. [Colours and type](colour.md): palette, brand roles, values per medium, fonts.
 5. [Release](release.md): the `dist/` layout and the manifest.
-6. [Brand architecture](architecture.md): parent brands, sub-brands, co-branding and the
-   placement of a brand.
+6. [Brand architecture](architecture.md): parent brands, sub-brands and the placement
+   of a brand.
 7. [For designers](designers.md): what a designer delivers, the export, treatments, clear space
    and guidelines.
 

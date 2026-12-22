@@ -1,6 +1,6 @@
 # Releases
 
-> Copy of `spec/releases.md` of the release openconventions/common 0.4.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/releases.md` of the release openconventions/common 0.5.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 This contract is shared by every base repository of Open Conventions, by the repository `common`
 that holds it and by every release an organisation builds from them (handbook, brand, design
@@ -34,6 +34,10 @@ system).
   verifier checks the release in full. A verifier that reads the record of the origin SHOULD also
   report a release whose version is not the one the record names: such a copy matches its own
   manifest, but the repository claims a version it does not have.
+- A consumer MUST ignore fields it does not know in `manifest.json` and in the other data files of a
+  release made by someone else, so that a new optional field is a minor change. Only the tool that
+  writes a file is strict about its fields. A consumer that knows a base only up to a certain
+  version SHOULD warn about a newer one and refuse only a newer major version.
 - A release of a base carries its documentation: `dist/` of every base holds its `VERSION`, its
   `CHANGELOG.md` and its `spec/`, so that the hints of its tools and the adoption skill point into
   the vendored release, in the version that is in use, instead of to a moving branch.
@@ -82,6 +86,18 @@ therefore keeps the licence texts of its vendored releases in its own `LICENSES/
   warns about texts that the vendored release does not ship and that nothing else in the
   repository names.
 
+## Publishing
+
+A published release never changes: its tag does not move and its files are not replaced; a mistake
+gets a new version. Where the platform can enforce that, the setting SHOULD be on, such as GitHub's
+[immutable releases][immutable], which also sign what was published (`gh release verify <tag>`).
+
+An update service or vendir can record the subject of the release's commit in the consumer's
+repository, as `commitTitle` of `vendir.lock.yml`. Where a private release is vendored into a public
+repository, the subject SHOULD therefore hold nothing private; `chore(release): <version>` says enough.
+
+[immutable]: https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases
+
 ## Version source
 
 The version of the next release MUST come from one file `VERSION` next to the sources of the
@@ -95,10 +111,12 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 | Change | Version |
 | --- | --- |
 | Removing or renaming a file, a token, a rule ID or a parameter, other than by retiring a rule | major |
+| A new required field in a configuration, or a change after which a valid file is invalid | major |
 | A new `MUST` rule, or a rule raised to `MUST` | major, announced one minor version earlier as `SHOULD` |
 | A new `revision` of a `MUST` rule that tightens it; a rule moved to another pack | major |
 | A new `revision` that refines or loosens a rule; a rule lowered from `MUST` to `SHOULD` | minor |
 | Retiring a rule: its ID stays known and is never reused, and every entry about it (an amendment, an explanation, an exception, a mapping of an old ID) becomes a note, so nothing breaks | minor, without a deprecation step |
+| A new optional field in a configuration, a manifest or another data file | minor |
 | A new `SHOULD` or `MAY` rule, a new pack, a wider `applies_to`, a new parameter with a default, a new file | minor |
 | Wording, translations, fixes that keep the meaning | patch |
 
@@ -116,6 +134,7 @@ version that follows an earlier release MUST come with migration notes in a subs
 `### Migration` of its section: what consumers change when they update. A first release, also
 `1.0.0`, has none, since nobody updates to it. These two headings are all that tools check: a tool that
 checks or builds a release reports a `VERSION` without its section, and one that compares a
-release with the previous one reports a major version without `### Migration`. A tool MAY also
+release with the previous one reports a major version without `### Migration`. A missing section is
+a warning while someone works on the release and an error when it is made. A tool MAY also
 accept the migration heading translated into the language of the changelog and after one emoji,
 such as `### 🧭 Migration`.

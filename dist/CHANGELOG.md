@@ -6,10 +6,55 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+A safer check of SVG files, fewer false alarms and a quick start that works as written.
+
+### Migration
+
+- Most brands change nothing: vendor the release, run `check`, build again and commit `dist/`. The
+  files change only in the version of brand-base they name.
+- A `parent` with the relation `co-brand` or `independent` inherited nothing: remove `parent`.
+- Update design-system-base to 0.5.0 in the design systems that use the brand before or together with
+  the first release of the brand built with this version; earlier ones refuse it.
+
+### Added
+
+- `docs/quick-start.md` has the entry for `vendir.yml`, the way without vendir and the packages to
+  install without Nix; `brand.py` names them where one is missing.
+- `init` accepts a folder that holds only `external/`, `vendir.yml`, `vendir.lock.yml` and `.git`,
+  so it follows vendoring without `--force`.
+
 ### Changed
 
+- `check` ignores fields of a parent's manifest that it does not know, warns about a parent built
+  with a newer brand-base and refuses only one built with a newer major version. A new field of
+  `manifest.json` is no breaking change any more (`spec/release.md`).
+- An identity file without `$schema` follows `v1`, without a warning.
+- The identity file refuses a `parent.version` that is no version of Semantic Versioning, such as
+  `1.0.0-01`; common 0.5.0 does so everywhere.
+- The specification no longer carries a version of its own; the release has one.
 - This repository follows the handbook of the project, vendored in `external/handbook/`: a
   declaration in `repository.toml`, the same check gate as the other repositories and Git hooks.
+
+### Removed
+
+- The relations `co-brand` and `independent` of a parent.
+- The warning about two web files for one face. It was wrong, and so was the sentence about it in
+  0.3.0: a browser takes the characters that the last file lacks from an earlier one, so subsets
+  need no `unicodeRange` to work.
+- The search for scripts, actions and attachments in PDF files: it stopped builds because of chance
+  bytes in compressed data and missed what is compressed. `check` does not look for active content in
+  a PDF; export it without any (`spec/release.md`).
+
+### Fixed
+
+- Chance bytes in the compressed streams of a PDF no longer read as a copyright notice.
+
+### Security
+
+- An SVG source could hide a script or an external reference by an SPDX tag in the middle of a word,
+  which the build then removed. The check now also reads what the build writes.
 
 ## [0.3.0] - 2026-12-22
 

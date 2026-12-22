@@ -6,6 +6,41 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+One name for the same thing in every base, and room to grow without breaking anyone.
+
+### Added
+
+- `spec/extension-model.md`: the configuration of every base calls the name of the release
+  `release`, the display name `name` and the prefix of CSS variables `cssPrefix`; a file that names
+  no schema follows `v1`, and a change that makes valid files invalid gets `schemas/v2/`.
+- `spec/releases.md`: consumers ignore fields they do not know, so a new optional field is a minor
+  change. A published release never changes; GitHub's immutable releases enforce it. The subject of
+  a private release's commit can reach a public repository through `vendir.lock.yml` and should
+  hold nothing private.
+- `docs/reference-tool.md` shows the CI job that publishes a tag a person signed.
+
+### Changed
+
+- `oc_release.py verify --vendir` reports a `vendir.yml` that does not exist, and warns about one it
+  cannot read, instead of leaving out the comparison of the tags in silence.
+- Versions follow Semantic Versioning in full: `1.0.0-01` and `1.0.0-..` are no versions, and
+  `version_key` puts `rc.2` before `rc.10`.
+- `oc_publish.py` writes the notes as `release/<name>-notes.txt`, which a check gate that lints
+  Markdown leaves alone.
+- A missing section of the changelog is a warning while someone works and an error at the release.
+- This repository follows the handbook of the project, vendored in `external/handbook/`: a
+  declaration in `repository.toml`, the same check gate as the other repositories and Git hooks.
+- The specification no longer carries a version of its own; the release has one.
+
+### Fixed
+
+- `oc_publish.py` no longer writes `__pycache__` into the release it lies in, which then did not
+  verify any more.
+- The glossary described an exception stricter than the specification and did not name the delivery
+  `fetched`.
+
 ## [0.4.0] - 2026-12-22
 
 One tool for the releases of brands and design systems.

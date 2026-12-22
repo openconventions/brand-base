@@ -271,6 +271,20 @@ class CheckTest(Case):
                 end, f'<g {attribute}="https://example.com/"/></svg>')
         self.assertSvgProblems((message.strip(), change) for message, change in cases.items())
 
+    def test_removing_a_tag_builds_nothing_forbidden(self):
+        tag, end, fill = "SPDX-" + "X:", "</svg>", 'fill="#0f766e"'
+        self.assertSvgProblems([
+            ("<set> animates href", (
+                end, f'<a href="#a"><set attributeName="hr{tag}ef" to="javascript:alert(1)"/></a></svg>')),
+            ("references 'https://example.com/f.svg#g'", (fill, f'fill="u{tag}rl(https://example.com/f.svg#g)"')),
+            ("imports an external style sheet", (
+                end, f'<style>@{tag}import "https://example.com/a.css";</style></svg>')),
+        ])
+        root = self.fixture()  # a tag that hides nothing is removed, as before
+        svg = root / "src/logo/symbol.svg"
+        svg.write_text(svg.read_text().replace(fill, f'{fill} class="a{tag}b"', 1))
+        self.assertEqual(self.problems(root), [])
+
     def test_deep_nesting_is_refused_before_the_build(self):
         root = self.fixture()
         svg = root / "src/logo/symbol.svg"
@@ -644,8 +658,8 @@ class CheckTest(Case):
                           "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), **extra})
         (root / "src/fonts/OFL-1.1.txt").write_text("Licence text\n")
         edit_json(root / "src/identity.json", lambda d: d.update(fonts=[*faces, {**faces[2]}]))
-        self.assertTrue([n for n in brand.check(root)[0]["notes"] if "are both Example Serif normal 400" in n
-                         and n.level == "warning"])
+        # The browser takes what one file lacks from the other, so several files of one face are fine.
+        self.assertEqual([n for n in brand.check(root)[0]["notes"] if n.where == "fonts"], [])
         faces[2]["web"] = False
         edit_json(root / "src/identity.json", lambda d: d.update(fonts=faces))
         loaded, problems = brand.check(root)
@@ -1258,13 +1272,6 @@ class CheckTest(Case):
             "has the entry '/abs.xml' outside the container": ("docx", container(types, ("/abs.xml", "x"))),
             "has an entry twice": ("docx", container(types, ("word/a.xml", "1"), ("word/A.xml", "2"))),
             "is no docx file": ("docx", b"%PDF-1.7"),
-            "has /JavaScript, which is active content": ("pdf", b"%PDF-1.7\n<< /S /JavaScript /JS (app.alert(1)) >>"),
-            "has /JS, which is active content": ("pdf", b"%PDF-1.7\n<< /J#53 (app.alert(1)) >>"),  # #53 is S
-            "has /OpenAction, which is active content": ("pdf", b"%PDF-1.7\n<< /OpenAction 3 0 R >>"),
-            "has /Launch, which is active content": ("pdf", b"%PDF-1.7\n<< /S /Launch /F (cmd) >>"),
-            "has /AA, which is active content": ("pdf", b"%PDF-1.7\n<< /AA << /O 4 0 R >> >>"),
-            "has /EmbeddedFile, which is active content": ("pdf", b"%PDF-1.7\n<< /Type /EmbeddedFile >>"),
-            "has /SubmitForm, which is active content": ("pdf", b"%PDF-1.7\n<< /S /SubmitForm >>"),
             "is no pdf file": ("pdf", b"<html>"),
         }
         for message, (kind, data) in cases.items():
@@ -1328,6 +1335,9 @@ class CheckTest(Case):
         notice = ("Copy" + "right 2026 Someone").encode()
         self.assertIsNone(brand.rights_marker(b"\x89PNG\r\n\x1a\n\x00" + notice, "images/a.png"))
         self.assertEqual(brand.rights_marker(b"%PDF-1.7\n" + notice, "images/a.pdf"), "Copy" "right 2")
+        stream = b"%PDF-1.7\n1 0 obj\n<< /Length 9 >>\nstream\r\n\xff\xc2\xa9 " + notice + b"\nendstream\nendobj\n"
+        self.assertIsNone(brand.rights_marker(stream * 2, "images/a.pdf"))
+        self.assertEqual(brand.rights_marker(stream + b"% " + notice + b"\n" + stream, "images/a.pdf"), "Copy" "right 2")
         self.assertIsNone(brand.rights_marker(b"OFL " + notice, "fonts/OFL-1.1.txt"))
         self.assertIsNone(brand.rights_marker(notice, "LICENSES/OFL-1.1.txt"))
 
@@ -1338,7 +1348,7 @@ class CheckTest(Case):
 
     def test_versions_follow_semver_without_leading_zeros(self):
         root = self.fixture()
-        for version in ("01.0.0", "1.00.0", "1.0.07", "1.0"):
+        for version in ("01.0.0", "1.00.0", "1.0.07", "1.0", "1.0.0-01", "1.0.0-.."):
             with self.subTest(version):
                 (root / "VERSION").write_text(f"{version}\n")
                 self.assertProblem(root, "VERSION: missing or not a semantic version")
@@ -1346,15 +1356,16 @@ class CheckTest(Case):
         (root / "CHANGELOG.md").write_text("# Changelog\n\n## [10.0.0-rc.1]\n")
         self.assertEqual(self.problems(root), [])
         pay = self.fixture("example-pay")
-        edit_json(pay / "src/identity.json", lambda d: d["parent"].update(version="2.01.0"))
-        self.assertProblem(pay, "src/identity.json: parent/version: '2.01.0' does not match")
+        for version in ("2.01.0", "2.1.0-01"):
+            edit_json(pay / "src/identity.json", lambda d: d["parent"].update(version=version))
+            self.assertProblem(pay, f"src/identity.json: parent/version: '{version}' does not match")
 
     def test_the_identity_file_names_its_schema(self):
         root = self.fixture()
         identity = root / "src/identity.json"
         edit_json(identity, lambda d: (d.pop("$schema"), d.update(slug="Not A Slug")))
         loaded, problems = brand.check(root)
-        self.assertIn("src/identity.json: has no $schema; read as v1", loaded["notes"])  # a warning
+        self.assertEqual([n for n in loaded["notes"] if "$schema" in n], [])  # a file without one follows v1
         self.assertTrue(any("slug: 'Not A Slug' does not match" in p for p in problems), problems)
         self.assertEqual([p for p in problems if "$schema" in p], [], problems)
         later = brand.IDENTITY_ID.replace("/v1/", "/v2/")
@@ -1685,16 +1696,36 @@ class BuildTest(Case):
         self.assertIn("paper", tokens["color"]["palette"])
         self.assertIn("--exp-palette-teal: #0d7a71;", (self.tmp / "dist/tokens/brand.css").read_text())
 
-    def test_endorsed_and_co_brands_inherit_only_fonts_or_nothing(self):
+    def test_an_endorsed_brand_inherits_only_fonts(self):
         root = self.vendored_child()
         shutil.copy(FIXTURES / "example-co/src/tokens.json", root / "src/tokens.json")
-        for relation, fonts in (("endorsed", self.manifest["fonts"]), ("co-brand", [])):
-            with self.subTest(relation):
-                edit_json(root / "src/identity.json", lambda d: d["parent"].update(relation=relation))
-                loaded, problems = brand.check(root)
-                self.assertEqual(problems, [])
-                self.assertFalse(loaded["tokens_merged"])
-                self.assertEqual(loaded["fonts"], fonts)
+        edit_json(root / "src/identity.json", lambda d: d["parent"].update(relation="endorsed"))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertFalse(loaded["tokens_merged"])
+        self.assertEqual(loaded["fonts"], self.manifest["fonts"])
+
+    def test_a_parent_of_a_newer_brand_base(self):
+        root = self.vendored_child()
+        manifest = root / "external/brand-example/manifest.json"
+        (root / "external/brand-example/SHA256SUMS").unlink()  # it names the hash of the manifest
+
+        def newer(version):
+            def change(data):
+                data["standard"]["version"] = version
+                data["newField"] = data["brand"]["newField"] = data["usage"]["newOptional"] = "x"
+                data["roles"]["print"] = ["text"]
+            edit_json(manifest, change)
+            loaded, problems = brand.check(root)
+            return [n for n in loaded["notes"] if "newer than this" in n], problems
+
+        warnings, problems = newer("0.99.0")  # unknown fields are ignored, a newer version is a warning
+        self.assertEqual((len(warnings), problems), (1, []))
+        warnings, problems = newer("99.0.0")
+        self.assertEqual(warnings, [])
+        self.assertIn("was built with brand-base 99.0.0, newer than this", problems[0])
+        edit_json(manifest, lambda d: d["usage"].pop("onLight"))  # what this version needs stays required
+        self.assertProblem(root, "usage: 'onLight' is a required property")
 
     def test_a_child_keeps_its_own_slug_and_prefix(self):
         root = self.vendored_child()
@@ -1867,6 +1898,16 @@ class InitTest(Case):
         self.assertTrue((root / "src/web/favicon.svg").is_file())
         self.assertEqual((root / "VERSION").read_text(), "2.0.0\n")
         self.assertIn({"level": "note", "where": "VERSION", "message": "exists and was kept"}, result["findings"])
+
+    def test_init_follows_vendoring(self):
+        root = self.tmp / "brand"
+        (root / ".git").mkdir(parents=True)
+        shutil.copytree(ROOT / "dist", root / "external/brand-base")
+        for name in ("vendir.yml", "vendir.lock.yml"):
+            (root / name).write_text("directories: []\n")
+        self.init("--name", "Example Co", "--slug", "example-co", target=root)
+        self.assertBuilds(root, root / "dist")
+        self.assertEqual((root / "vendir.yml").read_text(), "directories: []\n")
 
     def test_init_makes_no_licence_choice(self):
         for missing in ("--licence", "--copyright"):

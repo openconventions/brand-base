@@ -6,8 +6,8 @@ tool must do is in the [specification](../spec/README.md); another implementatio
 wherever this document goes beyond it.
 
 It needs Python 3.11 or later with `jsonschema` 4.18 or later, and `rsvg-convert` of librsvg for
-PNG and PDF files. Findings, `--json` and the exit codes follow the
-[tooling contract](../external/common/spec/tooling.md) of common.
+PNG and PDF files; without them it names the packages to install. Findings, `--json` and the exit
+codes follow the [tooling contract](../external/common/spec/tooling.md) of common.
 
 ## 💻 Command lines
 
@@ -35,9 +35,10 @@ logo and the symbol in colour and a favicon, `VERSION` and `CHANGELOG.md` (in `d
 `AGENTS.md` with a section Commands, a README naming the placeholders and, for a separate brand,
 `scripts/release`, which [makes a release](#-scriptsrelease).
 
-- It never overwrites a file and refuses a non-empty folder unless `--force` adds the missing
-  files; to an `AGENTS.md` that does not name `brand.py` yet it adds the brand's commands, at the
-  end of its section Commands or as a new one.
+- It never overwrites a file and refuses a folder with files other than `external/`, `vendir.yml`,
+  `vendir.lock.yml` and `.git`, unless `--force` adds the missing ones; to an `AGENTS.md` that does
+  not name `brand.py` yet it adds the brand's commands, at the end of its section Commands or as a
+  new one.
 - A text of a `LicenseRef-…` licence, or of an SPDX licence that brand-base does not carry, is a
   placeholder too; the placeholder of own terms says that the text travels into every consumer's
   `LICENSES/` and so names the holder and the terms in full.
@@ -66,7 +67,8 @@ holds only the SVG elements and attributes the check allows, SVG elements unpref
 namespace, `xlink:` declared only where used, all text escaped, attributes in a fixed order; no
 comments, CDATA sections, processing instructions, DOCTYPE or `<metadata>`. Elements and attributes
 of other namespaces, such as an editor's, are dropped, and so are SPDX tags and REUSE's
-`REUSE-Ignore…` markers in text and attributes.
+`REUSE-Ignore…` markers in text and attributes. The result passes the check once more, since a tag that
+is gone joins the text around it.
 
 ### Colours of an artwork
 

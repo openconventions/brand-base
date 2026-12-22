@@ -85,7 +85,7 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `$schema` | recommended | The `$id` of the schema, `https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json`, so a tool tells a file of another major version and points to its migration; without it, tools read the file as v1 and warn. |
+| `$schema` | recommended | The `$id` of the schema, `https://openconventions.github.io/brand-base/schemas/v1/identity.schema.json`, so a tool tells a file of another major version and points to its migration; a file without it follows v1. |
 | `slug` | yes | Lower-case ASCII; the first part of every file name. |
 | `name` | yes | Display name of the brand. |
 | `cssPrefix` | yes | Prefix of the brand's CSS variables, for example `ex` for `--ex-brand`. |
@@ -98,7 +98,7 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
 | `shapes` | no | Default PNG width series per shape; `wide` applies when width ÷ height ≥ 2.5, `square` to every other asset. Without it the tooling uses `wide` 640, 1280, 2560 and `square` 256, 512, 1024. |
 | `vocabulary` | no | Own vocabulary values per name part; each MUST start with `x-`, and an asset MAY use an own value only if it is listed here. |
 | `collections[]` | no | Sets of files beyond logos, see [collections](assets.md#collections): the collection kind `kind`, `source` folder, allowed `types`, and an own `licence` or `copyright`. |
-| `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`, or `licenceText` names another file in `fonts/`, see [naming](naming.md#fonts)) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`); `web = false` for a file meant for office programs, which ships without a rule in `fonts.css`; `unicodeRange` for a file that holds a subset, such as `U+0000-00FF`, see [type](colour.md#type). |
+| `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`, or `licenceText` names another file in `fonts/`, see [naming](naming.md#fonts)) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`); `web = false` for a file meant for office programs, which ships without a rule in `fonts.css` and which a design system built on the brand does not take either; `unicodeRange` for a file that holds a subset, such as `U+0000-00FF`, see [type](colour.md#type). |
 | `web` | no | Sources of the platform files of a brand on the web, see below. |
 | `parent` | no | The parent brand, its vendored release and version, and the relation, see [brand architecture](architecture.md). |
 | `deviations` | no | Recommended variants the brand does not have, each with its reason, shown as a note, see [assets](assets.md#recommended-variants). |

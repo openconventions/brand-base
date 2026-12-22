@@ -22,12 +22,13 @@ python3 oc_release.py --help
 - `verify --vendir <vendir.yml>` checks a folder that a content of `vendir.yml` fills with
   `includePaths` or `excludePaths` as the subset they select, matched against the paths of the
   source before `newRootPath`, as vendir matches them; the selection must include `manifest.json`.
-  Every other folder is checked in full, and so is every folder when `vendir.yml` uses YAML beyond
-  the plain block form it is usually written in (mappings, lists, one-line scalars and the empty
-  `[]` and `{}`; no other flow style, anchors or multi-line scalars), so a file the reader does not
-  understand never makes verification laxer. A folder whose manifest has another version than the
-  tag `vX.Y.Z` in `vendir.yml` is a problem too: an update service that cannot read one of the
-  sources changes only the tag, and the old release still matches its own manifest.
+  Every other folder is checked in full. A folder whose manifest has another version than the tag
+  `vX.Y.Z` in `vendir.yml` is a problem too: an update service that cannot read one of the sources
+  changes only the tag, and the old release still matches its own manifest.
+- `--vendir` reads the plain block form `vendir.yml` is usually written in (mappings, lists, one-line
+  scalars and the empty `[]` and `{}`; no other flow style, anchors or multi-line scalars). For a
+  file in another form it checks every folder in full and warns that it could not compare the tags;
+  a `vendir.yml` that does not exist is a problem.
 - `zip` writes the archive of a release, see below, and prints its path.
 - Output is UTF-8 on every system; files are written with the permissions of the umask `022`.
 
@@ -48,8 +49,8 @@ python3 oc_release.py --help
 ## 📦 Making a release: oc_publish.py
 
 `tools/oc_publish.py` makes the release of a repository whose `dist/` follows the contract, such as
-a brand or a design system. brand-base and design-system-base ship it in `tools/`, and their `init`
-writes `scripts/release`, a short script that calls it. It needs Git and, only for `--publish`, the
+a handbook, a brand or a design system. Every base ships it in `tools/`, and `init` writes
+`scripts/release`, a short script that calls it. It needs Git and, only for `--publish`, the
 GitHub CLI `gh`.
 
 ```sh
@@ -64,7 +65,8 @@ scripts/release --publish    # also push the tag and create the GitHub release
 2. It runs the check gate: `scripts/check`, or the command after `--gate`, such as
    `--gate "nix flake check"`. The gate does not see `GH_TOKEN` and `GITHUB_TOKEN`.
 3. It writes the notes, the section of the version, and the ZIP of `dist/` (`deterministic_zip`)
-   into `release/`, which ignores itself in Git.
+   into `release/`, which ignores itself in Git; the notes are a text file, so that a check gate that
+   lints Markdown leaves them alone.
 4. It creates the tag `v<VERSION>` with `git tag -s`. An annotated tag that already marks `HEAD` is
    used as it is, so CI can run `--publish` for a tag that a person signed and pushed.
 
@@ -82,6 +84,18 @@ An existing repository copies this script to `scripts/release`, with its own bas
 #!/bin/sh
 cd "$(dirname "$0")/.." || exit 1
 exec python3 -B external/brand-base/tools/oc_publish.py . --title "Example Co" "$@"
+```
+
+The dry run needs a `VERSION` that has no tag yet, or one whose tag marks this commit; raise `VERSION`
+in the commit of the release, before the dry run. In CI, a job for pushed tags publishes what a
+person signed; it needs `permissions: { contents: write }`:
+
+```yaml
+- uses: actions/checkout@<commit>
+  with: { fetch-depth: 0 }
+- run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+- run: scripts/release --publish
+  env: { GH_TOKEN: "${{ github.token }}" }
 ```
 
 ## 📱 Platform differences
@@ -112,7 +126,7 @@ it in `tools/` of every base release. It has no command line.
 | `GITATTRIBUTES` | The `.gitattributes` that every `init` writes: LF line endings, and no conversion for releases and licence texts. |
 | `toml_string(text, ascii=False)`, `toml_value(value, ascii=False)` | A TOML basic string (JSON's escapes); a boolean, number, array or string. `ascii` also escapes every character outside ASCII. |
 | `reuse_annotation(path, licence, copyright=None, precedence=None, comment=None, ascii=False)`, `reuse_toml(annotations, comment=None)` | One `[[annotations]]` table of `REUSE.toml`, and the file from such tables in order (the last match wins) with a comment above `version = 1`. |
-| `is_version(text)`, `version_tuple(version)`, `version_key(version)` | Whether a text is a version `X.Y.Z[-pre-release]` without leading zeros; its major, minor and patch; a key in the order of Semantic Versioning, a pre-release before its release. |
+| `is_version(text)`, `version_tuple(version)`, `version_key(version)` | Whether a text is a version `X.Y.Z[-pre-release]` without leading zeros; its major, minor and patch; a key in the order of Semantic Versioning, a pre-release before its release and `rc.2` before `rc.10`. |
 | `breaking(previous, version)`, `next_breaking(version)` | Whether a version may break an earlier one (a higher major, or a higher minor below 1.0.0), and the first version that may. |
 | `changelog_section(text, version)` | The text below the heading `## [X.Y.Z]` (brackets optional) of a changelog up to the next second-level heading, or nothing. |
 | `LICENCE_ID`, `own_terms(licence)`, `spdx_url(licence)`, `holds_placeholder(path, marker, at_start=False)` | One SPDX identifier or `LicenseRef-…`; whether a licence is own terms; the link of an official text; whether a file holds the placeholder an `init` wrote. |
