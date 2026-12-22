@@ -70,7 +70,7 @@ brand's, such as icons under an open licence.
 - Each collection kind has one collection; subfolders of the source folder are kept.
 - The check fails for a file of another type, a name that is not lower-case ASCII with hyphens
   ([naming](naming.md#collections)), content that does not match its type, active content or an
-  external reference in an office or PDF file ([release](release.md#collection-files)), or a link
+  external reference in an office file ([release](release.md#collection-files)), or a link
   out of the brand. SVGs pass the same check as logos and ship in the same canonical
   serialisation; other files ship unchanged, listed with their hash in the manifest.
 - HTML is no type: a template that people fill in and print, such as a letterhead or a mail

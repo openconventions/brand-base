@@ -51,8 +51,8 @@ that REUSE would read: the canonical serialisation removes SPDX tags (such as
 the text and attributes of every SVG, and the check refuses what it cannot remove: a copyright
 notice (the word `Copyright` or the copyright sign before a holder) in an SVG, and a tag or notice
 in `tokens.json`, in the strings of the identity file (so a `copyright` line names only the holder,
-`2026 Example Co`), and in a collection file that REUSE reads as text, such as a PDF without binary
-data at its start.
+`2026 Example Co`), and in a collection file that REUSE reads as text, such as a PDF, outside its
+compressed streams.
 `RIGHTS.md` and the licence texts of fonts may carry notices, which is what they are for, but no
 tags.
 
@@ -100,11 +100,8 @@ plus
 - `roles`: per context the brand roles in the order of `tokens/brand.css`: the five,
   `focus-on-brand` if the brand has it, and own roles `x-<name>` ([colours](colour.md#in-the-release)).
 
-The objects `brand`, `usage`, the entries of `assets` and the entries of `collections` are closed:
-a consumer such as design-system-base validates a brand release against the schema of the
-brand-base version it supports, so a new field in one of them is a breaking change for consumers
-and needs the next minor version before 1.0 (the next major version after it), whatever it would
-count as for the release itself.
+A consumer ignores the fields it does not know ([releases][releases]), although the schema closes
+some objects: only the tool that writes the manifest holds itself to that.
 
 <!-- validate: manifest.schema.json -->
 ```json
@@ -222,8 +219,8 @@ warns.
   safeguard, not a sandbox for SVGs from strangers, which a page shows through `<img>`.
 - The check fails on anything dangerous in a source; elements and attributes of other namespaces,
   such as an editor's, are not shipped. The reference tool ships every SVG as a
-  [canonical serialisation](../docs/reference-tool.md#svg-files) of the checked tree. The check
-  allows only what a logo needs:
+  [canonical serialisation](../docs/reference-tool.md#svg-files) of the checked tree. A tool that changes
+  an SVG after the check MUST check the result too. The check allows only what a logo needs:
   - UTF-8 only; no DOCTYPE or ENTITY declarations, no processing instructions (such as
     `xml-stylesheet`) and no `<` or `>` in comments or CDATA sections;
   - only SVG elements a logo uses: no `<script>` or `<foreignObject>`, no XHTML or MathML
@@ -270,21 +267,20 @@ refuses:
   entry that does not parse, an `xml:base` that leaves the file, and an `xlink:href` (on any
   element, such as an image, an object, a section source or a template) that has a scheme or leaves
   the file, except on a hyperlink (`<text:a>`, `<draw:a>`) to `https:` or `mailto:`;
-- in PDF files: the names `/JavaScript`, `/JS`, `/Launch`, `/OpenAction`, `/AA`, `/EmbeddedFile`
-  and `/SubmitForm`, also written with `#xx` escapes. Links (`/URI`) are allowed, since a brand
-  PDF may link to its website. Compressed object streams are not inspected, so a PDF SHOULD come
-  from an export without scripts, actions or attachments.
+- in PDF files: nothing but a wrong magic number. Their objects are often compressed, so a search
+  for scripts, actions or attachments would miss many of them; a PDF SHOULD come from an export
+  without any.
 
 A reference leaves the file when, after percent-decoding, it has a scheme or a drive letter, starts
 with `/` or `\`, contains `//` or `\`, or climbs out of the container with `..`; a `#fragment` and
 a path inside the container, such as `Pictures/a.png`, stay.
 
-Ordinary hyperlinks in office files, like `/URI` in a PDF, are followed only when a reader clicks
-them, so a letterhead or a slide master may link to the website or a mail address. Everything that
-an office application loads by itself on opening or updating, such as an attached template, a
-linked image, an OLE object, a field that includes a file or a DDE link, stays refused, whatever its
-target. Not inspected are formulas in cells, such as a DDE formula `=cmd|…`, which the application
-asks about before it runs.
+Ordinary hyperlinks in office files are followed only when a reader clicks them, so a letterhead or
+a slide master may link to the website or a mail address. Everything that an office application
+loads by itself on opening or updating, such as an attached template, a linked image, an OLE
+object, a field that includes a file or a DDE link, stays refused, whatever its target. Not
+inspected are formulas in cells, such as a DDE formula `=cmd|…`, which the application asks about
+before it runs.
 
 ## Tooling
 

@@ -24,6 +24,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # __pycache__ would be a stray file of the release this tool lies in
+
 from oc_release import MANIFEST, deterministic_zip, verify
 from oc_tools import ArgumentParser, UsageError, changelog_section, is_version, read_json, utf8_output, write_text
 
@@ -216,7 +218,7 @@ def release(args):
     if not (folder / ".gitignore").exists():
         write_text(folder / ".gitignore", "*\n")
     archive = deterministic_zip(dist, folder / f"{name}.zip", name)
-    notes_file = folder / f"{name}.md"
+    notes_file = folder / f"{name}-notes.txt"  # no .md: a check gate that lints Markdown would read it
     write_text(notes_file, notes + "\n")
     title = f"{args.title or manifest['name']} {tag}"
     print(f"release: {title}: {FOLDER}/{archive.name} and {FOLDER}/{notes_file.name}")

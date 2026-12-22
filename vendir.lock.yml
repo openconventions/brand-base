@@ -2,10 +2,11 @@ apiVersion: vendir.k14s.io/v1alpha1
 directories:
 - contents:
   - git:
-      commitTitle: 'chore(release): 0.4.0...'
-      sha: d814fd9ba4a7a5963d9ba3c34abd509b0b3b304a
+      commitTitle: 'feat: release 0.5.0, one name for the same thing in every base
+        (#2)...'
+      sha: a7296c234095fecc0551bd905928018edc3edef7
       tags:
-      - v0.4.0
+      - v0.5.0
     path: common
   - git:
       commitTitle: 'feat(brand): release the Open Conventions identity v1.0.0...'

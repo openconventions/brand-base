@@ -122,8 +122,8 @@ stays missing; tooling MUST NOT derive it from sRGB.
   `fonts/fonts.css` with one `@font-face` rule per file for the web, and an entry per font in its
   `REUSE.toml`; the release manifest lists all font entries under `fonts`.
 - A file for office programs, such as a static TTF next to a WOFF2, says `web = false` and gets no
-  rule; a file with a subset says its `unicodeRange`, which its rule repeats. `check` warns about two
-  files for the same face, of which a browser takes only the last.
+  rule; a file with a subset says its `unicodeRange`, which its rule repeats. Of two files for the same
+  face, a browser takes a character from the last one that has it.
 - An own `@font-face` names the file by a relative path, not by an import alias such as
   `url("#brand/…")`, which Vite leaves as it is: the font is then missing without an error. Look
   whether the output of the build holds the font files.

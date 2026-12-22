@@ -40,12 +40,14 @@ shows a client's brand next to its own.
 - `relation` is one of:
   - `sub`: a part of the parent that shares its look; it inherits palette, fonts and roles and
     overrides only what differs;
-  - `endorsed`: an own look backed by the parent; it MAY inherit the fonts;
-  - `co-brand`: two equal brands shown together; nothing is inherited;
-  - `independent`: no shared look; nothing is inherited.
+  - `endorsed`: an own look backed by the parent; it MAY inherit the fonts.
+
+  A brand that inherits nothing, such as a partner shown next to this one, names no parent.
 - A child always keeps its own slug and `cssPrefix`, so two brands on one page never collide.
 - The check verifies the vendored parent offline against its manifest and compares its version
-  and `brand.slug` with `parent`.
+  and `brand.slug` with `parent`. It ignores fields of the parent's manifest that it does not know,
+  warns about a parent built with a newer brand-base and refuses one built with a newer major
+  version.
 - A `sub` brand's tokens are the parent's `tokens/tokens.json` merged with its own `tokens.json`,
   which holds only what differs and MAY be absent. Groups merge; a token replaces the parent's
   token as a whole, so none of its parent's values (such as CMYK or Pantone) carry over. A `sub`

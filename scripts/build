@@ -4,7 +4,7 @@ the shared release library tools/oc_release.py, the shared code tools/oc_tools.p
 tools/oc_publish.py of common), the schemas (with the manifest and
 findings schemas of common in schemas/common/), the platform profiles and the documentation of
 the release (VERSION, CHANGELOG.md, spec/ with the specification of common in spec/common/, and
-docs/reference-tool.md, the documentation of brand.py), with
+docs/ with the quick start and the documentation of brand.py), with
 their licence texts in LICENSES/, a REUSE.toml, manifest.json and SHA256SUMS.
 
     scripts/build            writes dist/
@@ -38,7 +38,7 @@ SOURCES = {
     "VERSION": ROOT / "VERSION",
     "CHANGELOG.md": ROOT / "CHANGELOG.md",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "spec").glob("*.md"))},
-    "docs/reference-tool.md": ROOT / "docs/reference-tool.md",
+    **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "docs").glob("*.md"))},
     # The specification of common, in the version of the shipped oc_release.py and schemas, so that
     # hints and the specification point into the release (shipped_spec).
     **{f"spec/common/{p.name}": p for p in sorted((ROOT / "external/common/spec").glob("*.md"))},

@@ -241,12 +241,14 @@ def version_tuple(version):
 
 
 def version_key(version):
-    """A version in the order of Semantic Versioning, a pre-release before its release."""
+    """A version in the order of Semantic Versioning: a pre-release comes before its release, numbers of
+    a pre-release are compared as numbers and come before words (rc.2 before rc.10, 1 before rc)."""
     match = SEMVER.fullmatch(version)
     if not match:
         raise ValueError(f"{version!r} is not a version X.Y.Z")
     major, minor, patch, pre = match.groups()
-    return int(major), int(minor), int(patch), pre is None
+    parts = tuple((0, int(part), "") if part.isdigit() else (1, 0, part) for part in (pre or "")[1:].split(".")) if pre else ()
+    return int(major), int(minor), int(patch), pre is None, parts
 
 
 def breaking(previous, version):

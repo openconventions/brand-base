@@ -1,6 +1,6 @@
 # Shared specification
 
-Version 0.1.0 (draft). This specification holds what every base of Open Conventions shares: how a
+This specification holds what every base of Open Conventions shares: how a
 release looks, how tools report their results, how a base is extended and what the shared terms
 mean. The specification of each base builds on it.
 
