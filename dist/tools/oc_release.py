@@ -7,11 +7,14 @@ Python standard library only. Functions:
 - verify(dist, include=(), exclude=(), root="") -> list of problems (offline: manifest, hashes, sizes,
   executable bits where the file system has them, no strays, no symbolic links, SHA256SUMS); with
   include or exclude, of a vendored subset of the release
+- advice(dist) -> what verify could not check but nothing contradicts, such as the executable bits of
+  a release whose manifest has no list of executable files
 - glob_match(pattern, path) -> whether a path matches a pattern of vendir's includePaths
-- vendir_contents(vendir_file) -> the contents of a vendir.yml (folder, source, git url, include,
-  exclude, root), or None when the file uses YAML beyond the plain block form vendir.yml is written in
+- vendir_contents(vendir_file) -> the contents of a vendir.yml (folder, source, git url and ref,
+  include, exclude, root), or None when the file uses YAML beyond the plain block form vendir.yml is written in
 - vendir_selection(vendir_file, dist) -> (include, exclude, root) of the vendir.yml content that fills
   dist, or None
+- vendir_ref_problem(vendir_file, dist) -> why dist is not the release whose tag vendir.yml names, or None
 - replace_problem(out, name) -> why out may not be replaced by a release called name, or None
 - deterministic_zip(dist, out, top) -> Path
 - SEMVER: a regular expression for a version X.Y.Z[-pre-release] without leading zeros
@@ -23,11 +26,13 @@ Command line:
     python3 oc_release.py zip <dist> <out.zip> <top-folder>
     python3 oc_release.py --help
 
-verify checks each folder and prints its problems as <folder>: <problem>, then one line per folder;
+verify checks each folder and prints its problems as <folder>: <problem>, and what it could not check
+as <folder>: warning: <text>, then one line per folder;
 the exit code is 0 when every folder matches its manifest, 1 when one does not and 2 for a wrong
 command line (spec/tooling.md). With --vendir, a folder that vendir.yml fills with includePaths or
 excludePaths is checked as the subset they select (spec/releases.md); every other folder, and every
-folder when vendir.yml cannot be read, is checked in full.
+folder when vendir.yml cannot be read, is checked in full. A folder whose version is not that of the tag
+vX.Y.Z in vendir.yml has a problem as well: vendir sync did not run after the tag changed.
 """
 
 import hashlib
@@ -224,9 +229,9 @@ def verify(dist, include=(), exclude=(), root=""):
             problems.append(f"{rel}: content differs from the manifest")
         elif "bytes" in entry and entry["bytes"] != (dist / rel).stat().st_size:
             problems.append(f"{rel}: size differs from the manifest")
-    executable = manifest.get("executable")
+    executable = manifest.get("executable", [])  # missing in a release from before the contract: advice()
     if not isinstance(executable, list):
-        problems.append(f"{MANIFEST}: executable is missing or not a list")
+        problems.append(f"{MANIFEST}: executable is not a list")
         executable = []
     for rel in executable:
         if not isinstance(rel, str) or rel not in listed:
@@ -249,6 +254,19 @@ def verify(dist, include=(), exclude=(), root=""):
     return problems
 
 
+def advice(dist):
+    """What verify could not check in a release that it accepts; [] for one that follows the contract.
+    A manifest without the list of executable files comes from a release made before the contract: its
+    hashes were checked like any other's, only the executable bits were not."""
+    try:
+        manifest = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []  # a problem of verify
+    if isinstance(manifest, dict) and "executable" not in manifest:
+        return [f"{MANIFEST} has no list of executable files, so their executable bits are not checked"]
+    return []
+
+
 _YAML_KEY = re.compile(r"^(?P<key>[A-Za-z_][A-Za-z0-9_.-]*):(?:\s+(?P<value>.*))?$")
 
 
@@ -257,6 +275,8 @@ def _yaml_scalar(text):
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
         return text[1:-1].replace("''", "'") if text[0] == "'" else json.loads(text)
+    if text in ("[]", "{}"):  # the empty list or mapping, such as `legalPaths: []`
+        return json.loads(text)
     if text[:1] in "[{&*!|>%@`" or text.startswith(("'", '"')):
         raise ValueError(f"not a plain scalar: {text}")
     return text
@@ -320,7 +340,7 @@ def _yaml_block(lines, at, indent):
 
 def vendir_contents(vendir_file):
     """The contents of a vendir.yml as dicts with folder (the vendored folder relative to the file's
-    folder), source (git, directory, …), url (of a git source, else None), include and exclude
+    folder), source (git, directory, …), url and ref (of a git source, else None), include and exclude
     (includePaths, excludePaths) and root (newRootPath); None when the file cannot be read or uses YAML
     beyond the plain block form of mappings, lists and one-line scalars that vendir.yml is written in."""
     try:
@@ -339,6 +359,7 @@ def vendir_contents(vendir_file):
                     "folder": posixpath.normpath(posixpath.join(str(directory["path"]), str(content["path"]))),
                     "source": source,
                     "url": settings.get("url") if source == "git" else None,
+                    "ref": settings.get("ref") if source == "git" else None,
                     "include": [str(p) for p in content.get("includePaths") or []],
                     "exclude": [str(p) for p in content.get("excludePaths") or []],
                     "root": str(content.get("newRootPath") or ""),
@@ -348,21 +369,35 @@ def vendir_contents(vendir_file):
         return None
 
 
+def _vendir_content(vendir_file, dist):
+    """The content of vendir.yml that fills the folder dist, or None when it names no such folder or
+    cannot be read."""
+    try:
+        folder = Path(dist).resolve().relative_to(Path(vendir_file).resolve().parent).as_posix()
+    except ValueError:
+        return None
+    return next((content for content in vendir_contents(vendir_file) or [] if content["folder"] == folder), None)
+
+
 def vendir_selection(vendir_file, dist):
     """(include, exclude, root) of the content of vendir.yml that fills the folder dist, or None when
     vendir.yml names no such folder or cannot be read: then the folder is verified in full."""
-    contents = vendir_contents(vendir_file)
-    if not contents:
-        return None
-    base = Path(vendir_file).resolve().parent
+    content = _vendir_content(vendir_file, dist)
+    return (content["include"], content["exclude"], content["root"]) if content else None
+
+
+def vendir_ref_problem(vendir_file, dist):
+    """Why the folder dist does not hold the release whose tag vX.Y.Z vendir.yml names, or None. An
+    update that changes only the tag, without vendir sync, leaves an older release that still matches
+    its own manifest. Another ref (a branch, a commit) or a manifest without a version says nothing."""
+    ref = str((_vendir_content(vendir_file, dist) or {}).get("ref") or "")
     try:
-        folder = Path(dist).resolve().relative_to(base).as_posix()
-    except ValueError:
+        version = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError, AttributeError):
+        return None  # a problem of verify
+    if not (ref.startswith("v") and SEMVER.match(ref[1:]) and isinstance(version, str)) or version == ref[1:]:
         return None
-    for content in contents:
-        if content["folder"] == folder:
-            return content["include"], content["exclude"], content["root"]
-    return None
+    return f"vendir.yml names {ref}, but the folder holds version {version}; run vendir sync"
 
 
 def deterministic_zip(dist, out, top):
@@ -398,8 +433,12 @@ def main(argv):
         for folder in args[1:]:
             selection = vendir_selection(vendir, folder) if vendir else None
             problems = verify(folder, *selection) if selection else verify(folder)
+            stale = vendir_ref_problem(vendir, folder) if vendir else None
+            problems += [stale] if stale else []
             for problem in problems:
                 print(f"{folder}: {problem}")
+            for text in advice(folder):
+                print(f"{folder}: warning: {text}")
             print(f"verify: {folder}: {'ok' if not problems else f'{len(problems)} problem(s)'}")
             failed += bool(problems)
         return 1 if failed else 0

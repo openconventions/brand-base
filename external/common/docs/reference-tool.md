@@ -16,15 +16,18 @@ python3 oc_release.py --help
 
 - `verify` checks each folder against its manifest and prints its problems as
   `<folder>: <problem>`, then one line per folder, `verify: <folder>: ok` or the number of its
-  problems. It exits with 0 when every folder matches, 1 when one does not, and 2 for a wrong
+  problems; what it could not check is a line `<folder>: warning: <text>`, which does not count. It
+  exits with 0 when every folder matches, 1 when one does not, and 2 for a wrong
   command line, which also prints the usage.
 - `verify --vendir <vendir.yml>` checks a folder that a content of `vendir.yml` fills with
   `includePaths` or `excludePaths` as the subset they select, matched against the paths of the
   source before `newRootPath`, as vendir matches them; the selection must include `manifest.json`.
   Every other folder is checked in full, and so is every folder when `vendir.yml` uses YAML beyond
-  the plain block form it is usually written in (mappings, lists and one-line scalars; no flow
-  style, anchors or multi-line scalars), so a file the reader does not understand never makes
-  verification laxer.
+  the plain block form it is usually written in (mappings, lists, one-line scalars and the empty
+  `[]` and `{}`; no other flow style, anchors or multi-line scalars), so a file the reader does not
+  understand never makes verification laxer. A folder whose manifest has another version than the
+  tag `vX.Y.Z` in `vendir.yml` is a problem too: an update service that cannot read one of the
+  sources changes only the tag, and the old release still matches its own manifest.
 - `zip` writes the archive of a release, see below, and prints its path.
 - Output is UTF-8 on every system; files are written with the permissions of the umask `022`.
 
@@ -34,9 +37,10 @@ python3 oc_release.py --help
 | --- | --- |
 | `write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True)` | Writes `manifest.json`: every file of `dist` except the manifest and `SHA256SUMS` with its SHA-256 and size, the width and height of every PNG (unless `image_sizes` is false), the sorted `executable` list and the fields of `extra`; JSON indented by two spaces, UTF-8 without escapes, `\n` line endings. |
 | `write_sha256sums(dist)` | Writes `SHA256SUMS` in the format of `sha256sum`, every file including the manifest, sorted by path. |
-| `verify(dist, include=(), exclude=(), root="")` | Returns the problems of a release, empty when it matches its manifest: an unreadable manifest, symbolic links (reported alone, since a link could lead anywhere), files listed but missing or present but not listed, a different hash or size, an `executable` list that is missing or names no file of the release, a missing executable bit where the file system has one, and a `SHA256SUMS` that does not match. With `include` or `exclude`, the patterns of vendir matched against `root/<path>`, it checks a subset: listed files that the selection leaves out may be missing (also under `executable`), the lines of `SHA256SUMS` count for the files that are there, and a pattern of `include` that selects no file of the release is a problem, as is a pattern that is not valid, such as `[z-a]`, which stops the verification. A missing `executable` list stays a problem, since the manifest schema requires it. |
+| `verify(dist, include=(), exclude=(), root="")` | Returns the problems of a release, empty when it matches its manifest: an unreadable manifest, symbolic links (reported alone, since a link could lead anywhere), files listed but missing or present but not listed, a different hash or size, an `executable` that is no list or names no file of the release, a missing executable bit where the file system has one, and a `SHA256SUMS` that does not match. With `include` or `exclude`, the patterns of vendir matched against `root/<path>`, it checks a subset: listed files that the selection leaves out may be missing (also under `executable`), the lines of `SHA256SUMS` count for the files that are there, and a pattern of `include` that selects no file of the release is a problem, as is a pattern that is not valid, such as `[z-a]`, which stops the verification. |
+| `advice(dist)` | Returns what `verify` could not check in a release it accepts: the executable bits, when the manifest has no `executable` list, as in a release made before the contract. Its hashes are checked like any other's. |
 | `glob_match(pattern, path)` | Whether a path matches a pattern of `includePaths` or `excludePaths`: `*` and `?` within one folder, `**` across folders (also none), `{a,b}` and `[...]`. |
-| `vendir_contents(vendir_file)`, `vendir_selection(vendir_file, dist)` | The contents of a `vendir.yml` (vendored folder, kind of source, URL of a git source, `includePaths`, `excludePaths`, `newRootPath`), read without a YAML library, or `None` for a file in another form; the selection of the content that fills `dist`, or `None`. |
+| `vendir_contents(vendir_file)`, `vendir_selection(vendir_file, dist)`, `vendir_ref_problem(vendir_file, dist)` | The contents of a `vendir.yml` (vendored folder, kind of source, URL and ref of a git source, `includePaths`, `excludePaths`, `newRootPath`), read without a YAML library, or `None` for a file in another form; the selection of the content that fills `dist`, or `None`; why `dist` does not hold the release of the tag that `vendir.yml` names, or `None`. |
 | `replace_problem(out, name)` | Says why a build may not replace the folder `out` with a release called `name`, or nothing when it may: a missing or empty folder and an earlier release of the same name may be replaced; a symbolic link, a file, a foreign release and a folder of other files are refused. |
 | `deterministic_zip(dist, out, top)` | Packs exactly the files of `dist` below one top folder, sorted by path, with the fixed date 1980-01-01 and the modes `0755` for executable files and `0644` for the others. |
 | `SEMVER` | A regular expression for a version `X.Y.Z[-pre-release]` without leading zeros. |
@@ -66,6 +70,7 @@ it in `tools/` of every base release. It has no command line.
 | `read_json(path)`, `write_text(path, text)` | Reads UTF-8 JSON; writes UTF-8 text with `\n` line endings and creates the folders above it. |
 | `release_version(base)` | The version of a base: from `manifest.json` when it is a vendored release, else from `VERSION`. |
 | `compare_trees(expected, actual)` | The files that `actual` lacks, has in addition or holds with other bytes than `expected`, each as sorted relative paths. |
+| `GITATTRIBUTES` | The `.gitattributes` that every `init` writes: LF line endings, and no conversion for releases and licence texts. |
 | `toml_string(text, ascii=False)`, `toml_value(value, ascii=False)` | A TOML basic string (JSON's escapes); a boolean, number, array or string. `ascii` also escapes every character outside ASCII. |
 | `reuse_annotation(path, licence, copyright=None, precedence=None, comment=None, ascii=False)`, `reuse_toml(annotations, comment=None)` | One `[[annotations]]` table of `REUSE.toml`, and the file from such tables in order (the last match wins) with a comment above `version = 1`. |
 | `is_version(text)`, `version_tuple(version)`, `version_key(version)` | Whether a text is a version `X.Y.Z[-pre-release]` without leading zeros; its major, minor and patch; a key in the order of Semantic Versioning, a pre-release before its release. |

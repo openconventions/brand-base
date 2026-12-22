@@ -6,6 +6,22 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
+Licence texts keep their hash; ships common 0.3.0.
+
+### Fixed
+
+- `init` writes a `.gitattributes` that also keeps the bytes of vendored and built releases and of
+  licence texts (`-text` for `external/**`, `dist/**`, `LICENSES/**` and `OFL*.txt`): the licence text
+  of a font may have CRLF line endings, which Git changed on commit, so the hash in the manifest no
+  longer matched. An existing brand adds these lines, runs `git add --renormalize .` once and builds
+  again.
+
+### Changed
+
+- common 0.3.0: a vendored release whose manifest has no list `executable` verifies with a warning.
+
 ## [0.2.0] - 2026-12-21
 
 Less ceremony: logo variants and the contact point are recommended; optional web colours, font
@@ -70,7 +86,8 @@ Ships common 0.2.0.
   canonical SVG, rendered PNG and PDF and checked office files; documented in
   `docs/reference-tool.md`.
 
-[Unreleased]: https://github.com/openconventions/brand-base/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/openconventions/brand-base/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/openconventions/brand-base/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/openconventions/brand-base/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/openconventions/brand-base/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/openconventions/brand-base/releases/tag/v0.1.0

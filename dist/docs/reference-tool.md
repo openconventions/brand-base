@@ -30,8 +30,9 @@ python3 tools/brand.py build <brand root> --out <folder>
 file (`--release` names the release, `--layout stacked` or `none` gives a primary logo that is no
 horizontal logo, such as a crest), tokens (`--dark` adds a dark context), placeholder SVGs of the
 logo and the symbol in colour and a favicon, `VERSION` and `CHANGELOG.md` (in `design/` with
-`--embedded`), a `RIGHTS.md` stub, the licence text, a `REUSE.toml` for the files it writes, a `.gitattributes`
-with LF line endings, an `AGENTS.md` with a section Commands and a README naming the placeholders.
+`--embedded`), a `RIGHTS.md` stub, the licence text, a `REUSE.toml` for the files it writes, a
+`.gitattributes` with LF line endings that leaves releases and licence texts as they are, an
+`AGENTS.md` with a section Commands and a README naming the placeholders.
 
 - It never overwrites a file and refuses a non-empty folder unless `--force` adds the missing
   files; to an `AGENTS.md` that does not name `brand.py` yet it adds the brand's commands, at the

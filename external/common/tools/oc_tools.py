@@ -7,7 +7,7 @@ of the tools share:
 - Findings and their output: Finding, Findings, findings_object, findings_json, print_findings,
   exit_code, and utf8_output for UTF-8 on every system.
 - The command line: UsageError and ArgumentParser, which raises it instead of exiting.
-- Files: read_json, write_text, release_version and compare_trees.
+- Files: read_json, write_text, release_version, compare_trees and GITATTRIBUTES.
 - TOML and REUSE.toml: toml_string, toml_value, reuse_annotation and reuse_toml.
 - Versions and changelogs: is_version, version_tuple, version_key, breaking, next_breaking and
   changelog_section.
@@ -153,6 +153,20 @@ def release_version(base):
 
 
 TreeDifferences = namedtuple("TreeDifferences", "missing stray differing")
+
+
+# The .gitattributes that every init writes (spec/releases.md): LF in every checkout, but the bytes of
+# releases and licence texts as they are, because manifests hold their hashes. A font's licence text
+# with CRLF line endings would otherwise change in Git and no longer verify.
+GITATTRIBUTES = """\
+# Text files keep LF line endings in every checkout, also on Windows.
+* text=auto eol=lf
+# Vendored and built releases and licence texts keep their bytes: manifests list their hashes.
+external/** linguist-generated -text
+dist/** -text
+LICENSES/** -text
+OFL*.txt -text
+"""
 
 
 def compare_trees(expected, actual):

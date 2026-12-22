@@ -1803,7 +1803,7 @@ class InitTest(Case):
         self.assertEqual(json.loads((root / "src/identity.json").read_text())["release"], "example-co/brand-assets")
         self.assertEqual(json.loads((root / "src/identity.json").read_text())["$schema"], brand.IDENTITY_ID)
         self.assertIsNone(brand.changelog_problem(root / "CHANGELOG.md", "0.1.0"))
-        self.assertEqual((root / ".gitattributes").read_text(), "* text=auto eol=lf\n")
+        self.assertEqual((root / ".gitattributes").read_text(), brand.oc_tools.GITATTRIBUTES)
         agents = (root / "AGENTS.md").read_text()
         self.assertIn("## Commands", agents)
         self.assertIn("`python3 external/brand-base/tools/brand.py build .` – builds the release of the brand "

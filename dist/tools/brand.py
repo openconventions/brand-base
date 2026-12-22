@@ -1980,7 +1980,7 @@ def init_files(args):
                       f"- Licence of the release: `{licence}`, see `LICENSES/{licence}.txt`.\n"
                       "- What consumers may do: ...\n- Contact: ...\n"),
         f"LICENSES/{licence}.txt": licence_text,
-        ".gitattributes": "* text=auto eol=lf\n",  # LF everywhere, so every platform builds the same bytes
+        ".gitattributes": oc_tools.GITATTRIBUTES,
         "AGENTS.md": "\n".join([
             f"# AGENTS.md – {args.dir.resolve().name if args.embedded else name}", "",
             (f"This product embeds its brand in `{home}/`, built with brand-base into `dist/brand/`." if args.embedded

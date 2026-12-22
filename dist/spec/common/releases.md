@@ -1,6 +1,6 @@
 # Releases
 
-> Copy of `spec/releases.md` of the release openconventions/common 0.2.1, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/releases.md` of the release openconventions/common 0.3.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 This contract is shared by every base repository of Open Conventions, by the repository `common`
 that holds it and by every release an organisation builds from them (handbook, brand, design
@@ -14,8 +14,10 @@ system).
 - `dist/manifest.json` MUST validate against [`manifest.schema.json`](../../schemas/common/v1/manifest.schema.json)
   and list every file of `dist/` with its SHA-256 and size, except itself and `SHA256SUMS`,
   which is derived from it.
-- Files that must be executable MUST be listed under `executable`; the list MAY be empty but MUST
-  be present.
+- Files that must be executable MUST be listed under `executable`; a release SHOULD carry the list
+  also when it is empty. A manifest without it, as in a release made before this contract, is
+  accepted: verification checks every hash as always and warns that it could not check the
+  executable bits.
 - `dist/` MUST hold only files and folders, no symbolic links, which could lead out of the
   release; verification reports every link. A matching manifest proves that a folder is complete
   and unchanged since it was written, not who wrote it: whoever can change the files can also
@@ -29,7 +31,9 @@ system).
   listed files that the selection leaves out; it still checks every file that is there, reports
   files that are not listed and selected files that are missing, and reports a pattern that selects
   no file of the release, such as one for a file a later release removed. Without the selection, a
-  verifier checks the release in full.
+  verifier checks the release in full. A verifier that reads the record of the origin SHOULD also
+  report a release whose version is not the one the record names: such a copy matches its own
+  manifest, but the repository claims a version it does not have.
 - A release of a base carries its documentation: `dist/` of every base holds its `VERSION`, its
   `CHANGELOG.md` and its `spec/`, so that the hints of its tools and the adoption skill point into
   the vendored release, in the version that is in use, instead of to a moving branch.
@@ -38,8 +42,13 @@ system).
 
 - Every text file of a release is written with `\n` line endings on every system, and every
   repository that vendors or builds releases keeps them in its checkouts with a `.gitattributes`
-  of `* text=auto eol=lf`, which every `init` writes; otherwise a checkout on Windows changes the
-  bytes and the release no longer verifies.
+  of `* text=auto eol=lf`; otherwise a checkout on Windows changes the bytes and the release no
+  longer verifies.
+- Files that a release takes from elsewhere keep the line endings they came with, such as the
+  licence text of a font with CRLF. So that Git does not change them, the same `.gitattributes`
+  turns the conversion off, `-text`, for `external/**`, `dist/**`, `LICENSES/**` and `OFL*.txt`.
+  Every `init` writes these lines; a repository that adds them later runs
+  `git add --renormalize .` once.
 - Windows file systems have no executable bit: there, verification checks only that the files
   listed under `executable` are files of the release. The bit is set again where the release is
   checked out or unpacked on a system that has it.

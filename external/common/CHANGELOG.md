@@ -6,6 +6,30 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+Partial updates are found, older manifests verify with a warning, and licence texts keep their hash.
+
+### Added
+
+- `oc_release.py verify --vendir` reports a folder whose version is not the one of its tag in
+  `vendir.yml` (`vendir_ref_problem` in the library): `vendir sync` fails as a whole when one source
+  cannot be read, and an update that changed only the tag passed the gate with the old release. Run
+  `vendir sync`.
+
+### Changed
+
+- The reader of `vendir.yml` takes the empty list `[]`, such as `legalPaths: []`; before, it read
+  nothing of such a file and verified a partly vendored release in full.
+- `vendir_contents` also gives the `ref` of a Git source.
+- `oc_release.py verify` accepts a manifest without the list `executable`, as in releases made before
+  the contract: every hash is checked as before, and a warning says that the executable bits are not
+  (`advice(dist)` in the library). The list is optional in the manifest schema.
+- `.gitattributes` for repositories with releases (`spec/releases.md`, `GITATTRIBUTES` in
+  `oc_tools.py`): besides `* text=auto eol=lf`, `external/**`, `dist/**`, `LICENSES/**` and `OFL*.txt`
+  are `-text`, so that a licence text with CRLF line endings keeps its hash. An existing repository
+  adds the lines and runs `git add --renormalize .` once.
+
 ## [0.2.1] - 2026-12-21
 
 Logo variants recommended; retiring a rule is a minor change.
@@ -57,7 +81,8 @@ Partial vendoring and aspects of findings.
   contrast.
 - `docs/reference-tool.md`, the documentation of both modules.
 
-[Unreleased]: https://github.com/openconventions/common/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/openconventions/common/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/openconventions/common/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/openconventions/common/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/openconventions/common/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/openconventions/common/releases/tag/v0.1.0
