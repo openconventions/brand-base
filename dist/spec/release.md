@@ -200,8 +200,8 @@ warns.
 
 ## Build
 
-- A release MUST be reproducible: building the same tag twice with the pinned toolchain gives
-  byte-identical files. The bytes of PNG and PDF files depend on the renderer, so the manifest
+- A release SHOULD be reproducible: building the same tag again with the pinned tools gives the same
+  files. The bytes of PNG and PDF files depend on the renderer, so the manifest
   records its versions under `renderer`.
 - The release archive, if any, MUST contain exactly the files of `dist/`.
 - Every SVG in `dist/` MUST contain no scripts, no event attributes, no external references and no
