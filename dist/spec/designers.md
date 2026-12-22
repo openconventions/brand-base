@@ -17,7 +17,7 @@ for SVG files are in [release](release.md#build); a plain export from a design t
 | Link preview (optional) | SVG of 1200 × 630 | `src/social/og.svg` | The image a shared link shows, with one sentence of alternative text. |
 | Colours | a list | `teal #0f766e`, `paper #fafaf7` | Names in lower case with hyphens and sRGB hex values; print values (CMYK, Pantone, HKS, RAL) where a printer gave them, never converted from the screen values ([colours](colour.md)). |
 | Fonts | font files and their licence | `ExampleSans-Regular.woff2`, the licence text | Family, styles and weights, the source, the licence and whether it allows shipping the files in the release; otherwise a fallback such as `system-ui, sans-serif` ([type](colour.md#type)). |
-| Rules per logo | a list | `horizontal: 96 px, 25 mm, clear space 0.5` | Minimum width in px, in mm if the brand is printed, and the clear space (below). |
+| Rules per logo (optional) | a list | `horizontal: 96 px, 25 mm, clear space 0.5` | Minimum width in px, in mm if the brand is printed, and the clear space (below), where the brand has decided them. |
 | Guidelines | Markdown, optionally a PDF | `docs/guidelines.md` | See [guidelines](#guidelines). |
 
 Source names are free; the identity file lists each source with what it is. The release builds the
@@ -55,7 +55,8 @@ free space around the drawing gives `clearSpace` (12 − 7) ÷ 64 ≈ 0.08; 12 �
 margin and keeps more space. `clearSpace` is recommended, not required. A clear space defined by
 an element, such as "the height of the symbol", is measured and divided by the artwork's height:
 an element 16 px high in an artwork 64 px high gives 0.25. The minimum width is the smallest width
-at which the artwork still reads: in px for screens, in mm for print.
+at which the artwork still reads: in px for screens, in mm for print. It is optional; a number that
+nobody tried helps nobody.
 
 ## Guidelines
 

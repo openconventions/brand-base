@@ -2,10 +2,10 @@ apiVersion: vendir.k14s.io/v1alpha1
 directories:
 - contents:
   - git:
-      commitTitle: 'chore(release): 0.3.0...'
-      sha: 607eeb3df8c974598acbe397bf97e49671e428e8
+      commitTitle: 'chore(release): 0.4.0...'
+      sha: d814fd9ba4a7a5963d9ba3c34abd509b0b3b304a
       tags:
-      - v0.3.0
+      - v0.4.0
     path: common
   - git:
       commitTitle: 'feat(brand): release the Open Conventions identity v1.0.0...'

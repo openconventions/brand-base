@@ -6,8 +6,36 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+Fewer invented numbers, fonts for the web and for office programs, a check of the treatments and a
+release script.
+
+What to do: an existing brand builds without errors. Before its first release built with this version,
+or together with it, update design-system-base in the design systems that use it (up to 0.3.0 it
+refuses such a brand) and brand-base in its sub-brands (0.2.1 refuses a parent without `minWidth`,
+and ignores `web` and `unicodeRange` of inherited fonts). Read the new warnings of `check`, remove a
+`minWidth` that nobody decided, and take the release script instead of an own one.
+
+### Added
+
+- `scripts/release`, written by `init` for a brand in a repository of its own, makes a release with
+  `oc_publish.py` of common: a clean tree, the check gate, the notes from the changelog, a ZIP of
+  `dist/` and the signed tag. Only `--publish` pushes the tag and creates the GitHub release. An
+  existing brand copies the lines from `docs/reference-tool.md` and deletes its own script.
+- `web: false` on a font meant for office programs, such as a static TTF next to a WOFF2: it ships
+  without a rule in `fonts.css`. `unicodeRange` on a file with a subset goes into its rule. `check`
+  warns about two web files for the same face, of which a browser takes only the last.
+- `check` warns about a colour that does not fit the treatment of an artwork, such as a red element
+  in a white logo.
+
 ### Changed
 
+- `minWidth` of an asset is optional, and so is `px` in it; without it, the manifest and the preview
+  give none. `init` no longer writes numbers that nobody decided.
+- A page with only a light design sets `data-theme="light"`, and a print style that sets only
+  `color-scheme` still prints the dark roles (`spec/release.md`). HTML templates stay in the
+  repository or in the product (`spec/assets.md`).
 - The README is shorter and starts with the logo, what this repository is, for whom and how to
   start; its sections follow the order of every repository of the project (decision 0034 of the
   project handbook). The way without an agent moved to
@@ -18,6 +46,14 @@ All notable changes to this repository are documented here. The format follows
 - The logo is vendored from the release of `brand` into `external/brand/`, only for the README; it
   is no part of the release.
 
+### Fixed
+
+- `LICENSES/<licence>.txt` of a release is the general text from the brand's `LICENSES/`, no longer
+  the text of the first font with the notice of its holder, which the audit then asked every
+  consumer to copy. `check` warns where several fonts of one licence have different texts and the
+  general one is missing: put it into `LICENSES/` (`reuse download OFL-1.1`) and build again. A
+  consumer that has the old text replaces it once, as the audit says.
+
 ## [0.2.1] - 2026-12-22
 
 Licence texts keep their hash; ships common 0.3.0.
@@ -25,10 +61,10 @@ Licence texts keep their hash; ships common 0.3.0.
 ### Fixed
 
 - `init` writes a `.gitattributes` that also keeps the bytes of vendored and built releases and of
-  licence texts (`-text` for `external/**`, `dist/**`, `LICENSES/**` and `OFL*.txt`): the licence text
-  of a font may have CRLF line endings, which Git changed on commit, so the hash in the manifest no
-  longer matched. An existing brand adds these lines, runs `git add --renormalize .` once and builds
-  again.
+  licence texts (`-text` for `external/**`, `dist/**`, `LICENSES/**` and `OFL*.txt`): the licence
+  text of a font may have CRLF line endings, which Git changed on commit, so the hash in the
+  manifest no longer matched. An existing brand adds these lines, runs `git add --renormalize .`
+  once and builds again.
 
 ### Changed
 
@@ -98,7 +134,8 @@ Ships common 0.2.0.
   canonical SVG, rendered PNG and PDF and checked office files; documented in
   `docs/reference-tool.md`.
 
-[Unreleased]: https://github.com/openconventions/brand-base/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/openconventions/brand-base/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/openconventions/brand-base/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/openconventions/brand-base/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/openconventions/brand-base/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/openconventions/brand-base/compare/v0.1.0...v0.1.1

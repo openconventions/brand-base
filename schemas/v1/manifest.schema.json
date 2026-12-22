@@ -126,7 +126,6 @@
           "svg",
           "png",
           "aspect",
-          "minWidth",
           "surface"
         ],
         "additionalProperties": false,
@@ -246,6 +245,15 @@
           },
           "redistribute": {
             "type": "boolean"
+          },
+          "web": {
+            "type": "boolean",
+            "description": "false: a file for office programs, without a rule in fonts.css."
+          },
+          "unicodeRange": {
+            "type": "string",
+            "pattern": "^U\\+[0-9A-Fa-f?]{1,6}(-[0-9A-Fa-f]{1,6})?(, ?U\\+[0-9A-Fa-f?]{1,6}(-[0-9A-Fa-f]{1,6})?)*$",
+            "description": "CSS unicode-range of a file that holds a subset."
           }
         }
       }

@@ -119,5 +119,11 @@ stays missing; tooling MUST NOT derive it from sRGB.
 - A brand whose fonts may not be redistributed sets `redistribute = false`, does not ship them and
   names the source and a `fallback` instead.
 - The release carries the shipped files, their licence texts (in `fonts/` and in `LICENSES/`),
-  `fonts/fonts.css` with one `@font-face` rule per file, and an entry per font in its `REUSE.toml`;
-  the release manifest lists all font entries under `fonts`.
+  `fonts/fonts.css` with one `@font-face` rule per file for the web, and an entry per font in its
+  `REUSE.toml`; the release manifest lists all font entries under `fonts`.
+- A file for office programs, such as a static TTF next to a WOFF2, says `web = false` and gets no
+  rule; a file with a subset says its `unicodeRange`, which its rule repeats. `check` warns about two
+  files for the same face, of which a browser takes only the last.
+- An own `@font-face` names the file by a relative path, not by an import alias such as
+  `url("#brand/…")`, which Vite leaves as it is: the font is then missing without an error. Look
+  whether the output of the build holds the font files.

@@ -2,7 +2,7 @@
 
 | Area | Required (MUST) | Recommended (SHOULD) | Optional (MAY) |
 | --- | --- | --- | --- |
-| Logo | A primary logo for light backgrounds; its minimum width in px | The symbol on its own, and both in the treatments `color`, `black` and `white` ([recommended variants](#recommended-variants)); clear space as a fraction of the artwork's height ([one unit](designers.md#clear-space-and-minimum-size)); the minimum width in mm if the brand is printed; `horizontal` and `stacked` layouts; a simplified small form for favicon sizes; `grayscale` | Lockups with tagline, sub-brand or partner; monogram, seal, badge; animation ([motion](#motion)) |
+| Logo | A primary logo for light backgrounds | The symbol on its own, and both in the treatments `color`, `black` and `white` ([recommended variants](#recommended-variants)); clear space as a fraction of the artwork's height ([one unit](designers.md#clear-space-and-minimum-size)); the minimum width in px, and in mm if the brand is printed; `horizontal` and `stacked` layouts; a simplified small form for favicon sizes; `grayscale` | Lockups with tagline, sub-brand or partner; monogram, seal, badge; animation ([motion](#motion)) |
 | Formats | SVG master; PNG for raster use | PDF for print | EPS or AI only where a printer asks for it |
 | Colour | Primary and neutral colours in sRGB; contrast rules for text in brand colours | CMYK and Pantone values; tints | RAL, HKS, Display P3 |
 | Type | Brand typefaces with weights, a fallback, the licence situation | Web fonts as WOFF2 | Variable fonts |
@@ -73,6 +73,8 @@ brand's, such as icons under an open licence.
   external reference in an office or PDF file ([release](release.md#collection-files)), or a link
   out of the brand. SVGs pass the same check as logos and ship in the same canonical
   serialisation; other files ship unchanged, listed with their hash in the manifest.
+- HTML is no type: a template that people fill in and print, such as a letterhead or a mail
+  signature, stays in the brand's repository (`templates/`) or in the product that serves it.
 - The release puts them into `<kind>/`, named after the collection kind, and lists them under
   `collections` in the manifest ([release](release.md#manifest)).
 

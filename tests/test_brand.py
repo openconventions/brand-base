@@ -589,11 +589,16 @@ class CheckTest(Case):
         self.assertEqual(problems, [])
         self.assertIn("fonts: fonts/woff2/stray.woff2 is not listed in the identity file and not shipped",
                       loaded["notes"])  # a warning
+        differing = [n for n in loaded["notes"] if "have different texts of OFL-1.1" in n]
+        self.assertEqual([n.level for n in differing], ["warning"])  # no general text yet
         (root / "src/fonts/woff2/stray.woff2").unlink()
+        (root / "LICENSES/OFL-1.1.txt").write_text("Licence text\n")
+        self.assertFalse([n for n in brand.check(root)[0]["notes"] if "have different texts" in n])
         out = self.tmp / "dist"
         self.assertEqual(run("build", root, "--out", out)[0], 0)
         self.assertIn("Example Mono", (out / "fonts/ofl-example-mono.txt").read_text())
         self.assertIn("Example Serif", (out / "fonts/OFL-1.1.txt").read_text())
+        self.assertEqual((out / "LICENSES/OFL-1.1.txt").read_text(), "Licence text\n")  # names no single holder
         manifest = json.loads((out / "manifest.json").read_text())
         self.assertEqual(manifest["fonts"][2]["licenceText"], "fonts/ofl-example-mono.txt")
         self.assertIn('"fonts/ofl-example-mono.txt"', (out / "REUSE.toml").read_text())
@@ -624,6 +629,87 @@ class CheckTest(Case):
         for group in ("space", "color.status"):
             self.assertIn(f"src/tokens.json: {group} is no group of a brand; it ships in tokens/tokens.json as it is",
                           loaded["notes"])
+
+    def test_office_fonts_and_subsets(self):
+        root = self.fixture()
+        faces = []
+        for file, extra in (("woff2/example-serif-latin.woff2", {"unicodeRange": "U+0000-00FF, U+0131"}),
+                            ("woff2/example-serif-greek.woff2", {"unicodeRange": "U+0370-03FF"}),
+                            ("ttf/example-serif.ttf", {})):
+            path = root / "src/fonts" / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(file.encode())
+            faces.append({"family": "Example Serif", "style": "normal", "file": f"fonts/{file}", "licence": "OFL-1.1",
+                          "source": "https://example.com/fonts", "copyright": "2026 Example Type Foundry",
+                          "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), **extra})
+        (root / "src/fonts/OFL-1.1.txt").write_text("Licence text\n")
+        edit_json(root / "src/identity.json", lambda d: d.update(fonts=[*faces, {**faces[2]}]))
+        self.assertTrue([n for n in brand.check(root)[0]["notes"] if "are both Example Serif normal 400" in n
+                         and n.level == "warning"])
+        faces[2]["web"] = False
+        edit_json(root / "src/identity.json", lambda d: d.update(fonts=faces))
+        loaded, problems = brand.check(root)
+        self.assertEqual((problems, [n for n in loaded["notes"] if n.where == "fonts"]), ([], []))
+        out = self.tmp / "dist"
+        self.assertEqual(run("build", root, "--out", out)[0], 0)
+        css = (out / "fonts/fonts.css").read_text()
+        self.assertEqual(css.count("@font-face"), 2)
+        self.assertIn("  unicode-range: U+0000-00FF, U+0131;\n}", css)
+        self.assertNotIn("ttf", css)
+        self.assertTrue((out / "fonts/ttf/example-serif.ttf").is_file())
+        manifest = json.loads((out / "manifest.json").read_text())
+        self.assertEqual((manifest["fonts"][0]["unicodeRange"], manifest["fonts"][2]["web"]), ("U+0000-00FF, U+0131", False))
+        edit_json(root / "src/identity.json", lambda d: d.update(fonts=[faces[2]]))  # only for office programs
+        (root / "src/fonts/woff2").rename(root / "woff2")
+        self.assertEqual(run("build", root, "--out", self.tmp / "office")[0], 0)
+        self.assertFalse((self.tmp / "office/fonts/fonts.css").exists())
+        self.assertNotIn("fonts.css", (self.tmp / "office/preview/index.html").read_text())
+        for wrong in ("U+0000;} body{}", "latin", ""):
+            edit_json(root / "src/identity.json", lambda d: d["fonts"][0].update(unicodeRange=wrong))
+            self.assertProblem(root, "fonts/0/unicodeRange")
+
+    def test_the_minimum_width_is_optional(self):
+        root = self.fixture()
+        edit_json(root / "src/identity.json", lambda d: d["assets"][0].pop("minWidth")
+                  and d["assets"][1].update(minWidth={"mm": 25}))
+        self.assertEqual(self.problems(root), [])
+        out = self.tmp / "dist"
+        self.assertEqual(run("build", root, "--out", out)[0], 0)
+        assets = list(json.loads((out / "manifest.json").read_text())["assets"].values())
+        self.assertEqual(["minWidth" in asset for asset in assets[:3]], [False, False, True])
+        self.assertIn("minimum width", (out / "preview/index.html").read_text())
+        edit_json(root / "src/identity.json", lambda d: d["assets"][1].update(minWidth={}))
+        self.assertProblem(root, "assets/1/minWidth")
+
+    def test_the_colours_of_an_artwork_fit_its_treatment(self):
+        def problem(body, treatment):
+            return brand.treatment_problem(f'<svg xmlns="{brand.SVG_NS}">{body}</svg>'.encode(), treatment)
+
+        white = '<path fill="#FFF"/><path style="stroke: white; fill:rgb(100%, 100%, 100%)"/><path fill="none"/>'
+        cut = '<mask id="m"><path fill="black"/></mask><path fill="url(#g)" color="currentColor"/>'
+        self.assertIsNone(problem(white + cut, "white"))
+        self.assertEqual(problem(white + '<path fill="#E11D48"/>', "white"), "has the treatment white, but uses #e11d48")
+        self.assertIn("uses tomato", problem("<style>.a{opacity:1;fill:tomato !important}</style>", "black"))
+        self.assertIsNone(problem('<path fill="#000"/><path stroke="rgba(0,0,0,.5)"/>', "black"))
+        self.assertIsNone(problem('<path fill="#1f2328"/><path stroke="#1F2328FF"/>', "mono"))
+        self.assertIn("#1f2328, #e11d48", problem('<path fill="#1f2328"/><path stroke="#e11d48"/>', "mono"))
+        self.assertIsNone(problem('<path fill="#777"/><path fill="lightgray"/><stop stop-color="black"/>', "grayscale"))
+        self.assertIn("slategray", problem('<path fill="slategray"/><path fill="#777"/>', "grayscale"))
+        self.assertIsNone(problem('<path fill="#e11d48"/><path fill="#00f"/>', "color"))
+        self.assertIsNone(problem('<path fill="#e11d48"/>', "x-neon"))
+        for unclear in ("rgb(1.2.3,0,0)", "rgb(1.2.3 0 0)", "rgb(0,0,0.0.1)", "hsl(0 0% 100%)", "initial", "unset", "context-fill",
+                        "color(display-p3 1 1 1)", "#12", "rgb(var(--a))", ""):
+            self.assertIsNone(problem(f'<path fill="{unclear}" style="fill:{unclear}"/>', "white"), unclear)
+        self.assertIsNone(problem("<style>/* once fill:red; */.a{fill:#fff/* stroke:red */}</style>", "white"))
+        self.assertIn("#ff0000", problem('<path fill="rgb(255 0 0 / 50%)"/>', "white"))
+        root = self.fixture()
+        source = root / "src/logo/horizontal.svg"
+        source.write_text(source.read_text().replace("</svg>", '<path d="M0 0h1v1z" fill="#e11d48"/></svg>'))
+        edit_json(root / "src/identity.json", lambda d: d["assets"][0].update(treatment="mono"))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])  # advice: the brand still builds
+        [found] = [n for n in loaded["notes"] if "has the treatment mono" in n]
+        self.assertEqual((found.level, found.where), ("warning", "src/logo/horizontal.svg"))
 
     def test_font_families_are_escaped_in_css(self):
         css = brand.fonts_css([{"family": 'Bad"} body{x:\\', "style": "normal", "file": "fonts/woff2/a.woff2"}])
@@ -1765,6 +1851,7 @@ class InitTest(Case):
         self.assertEqual((product / "design/VERSION").read_text(), "0.1.0\n")
         self.assertFalse((product / "VERSION").exists())
         self.assertTrue((product / "design/brand/identity.json").is_file())
+        self.assertFalse((product / "scripts/release").exists())  # released with the product
         manifest = self.assertBuilds(root, product / "dist/brand")
         self.assertIn("logo/svg/example-web-logo-horizontal-color-on-light.svg", manifest["files"])
 
@@ -1815,6 +1902,11 @@ class InitTest(Case):
                 self.assertNotIn(b"\r\n", path.read_bytes(), path)
         manifest = self.assertBuilds(root, root / "dist")
         self.assertEqual(manifest["name"], "example-co/brand-assets")
+        script = root / "scripts/release"
+        self.assertTrue(os.access(script, os.X_OK))
+        self.assertIn("external/brand-base/tools/oc_publish.py . --title", script.read_text())
+        self.assertIn("`scripts/release` – makes the release", agents)
+        self.assertIn("scripts/release", reuse)
 
     def test_init_with_a_stacked_logo_or_a_crest(self):
         for layout, name, aspect in (("stacked", "logo-stacked-color-on-light", 1), ("none", "logo-color-on-light", 1)):

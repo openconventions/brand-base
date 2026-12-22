@@ -32,7 +32,8 @@ horizontal logo, such as a crest), tokens (`--dark` adds a dark context), placeh
 logo and the symbol in colour and a favicon, `VERSION` and `CHANGELOG.md` (in `design/` with
 `--embedded`), a `RIGHTS.md` stub, the licence text, a `REUSE.toml` for the files it writes, a
 `.gitattributes` with LF line endings that leaves releases and licence texts as they are, an
-`AGENTS.md` with a section Commands and a README naming the placeholders.
+`AGENTS.md` with a section Commands, a README naming the placeholders and, for a separate brand,
+`scripts/release`, which [makes a release](#-scriptsrelease).
 
 - It never overwrites a file and refuses a non-empty folder unless `--force` adds the missing
   files; to an `AGENTS.md` that does not name `brand.py` yet it adds the brand's commands, at the
@@ -67,6 +68,37 @@ comments, CDATA sections, processing instructions, DOCTYPE or `<metadata>`. Elem
 of other namespaces, such as an editor's, are dropped, and so are SPDX tags and REUSE's
 `REUSE-Ignore…` markers in text and attributes.
 
+### Colours of an artwork
+
+`check` compares the colours that an SVG states in attributes and CSS with the treatment of its asset
+and warns when another one appears: anything but white in `white`, anything but black in `black`, a
+second colour in `mono`, a colour that is no grey in `grayscale`. It does not see the colours of
+embedded raster images, `currentColor`, a missing `fill`, which a browser draws black, and a notation
+other than hexadecimal, `rgb()` or a name, such as `hsl()`.
+
+## 📦 scripts/release
+
+A brand in a repository of its own makes its releases with `oc_publish.py` of common, which this
+release ships in `tools/`:
+
+```sh
+scripts/release --dry-run    # check everything, write the notes and the ZIP; no tag
+scripts/release              # also create the signed tag; nothing is pushed
+scripts/release --publish    # also push the tag and create the GitHub release
+```
+
+It wants a clean tree, runs the check gate `scripts/check`, takes the notes from `CHANGELOG.md` and
+packs `dist/`; run again after a broken run, it does only what is missing. An existing brand copies
+these lines to `scripts/release`:
+
+```sh
+#!/bin/sh
+cd "$(dirname "$0")/.." || exit 1
+exec python3 -B external/brand-base/tools/oc_publish.py . --title "Example Co" "$@"
+```
+
+Another check gate goes behind `--gate`, such as `--gate "nix flake check"`.
+
 ## 📱 The profile web-2026
 
 `profiles/web-2026.json` writes the favicons, the Apple touch icon, the icons of the web app
@@ -88,6 +120,7 @@ and `background`.
 The release of brand-base itself (`openconventions/brand-base`) contains `tools/brand.py`,
 `tools/oc_release.py` (the release library of common), `tools/oc_tools.py` (the code the tools
 of the bases share: findings and their output, `REUSE.toml`, versions and changelogs, contrast),
+`tools/oc_publish.py` (the release tool of common),
 `schemas/`, `profiles/`, its
 documentation (`VERSION`, `CHANGELOG.md`, `spec/` and this document), the licence texts
 `LICENSES/Apache-2.0.txt` (code) and `LICENSES/CC-BY-4.0.txt` (documentation) and a `REUSE.toml`.

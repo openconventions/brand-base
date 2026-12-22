@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds dist/ of brand-base, the release organisations vendor: the pipeline (tools/brand.py with
-the shared release library tools/oc_release.py and the shared code tools/oc_tools.py of common), the schemas (with the manifest and
+the shared release library tools/oc_release.py, the shared code tools/oc_tools.py and the release tool
+tools/oc_publish.py of common), the schemas (with the manifest and
 findings schemas of common in schemas/common/), the platform profiles and the documentation of
 the release (VERSION, CHANGELOG.md, spec/ with the specification of common in spec/common/, and
 docs/reference-tool.md, the documentation of brand.py), with
@@ -24,6 +25,7 @@ import oc_tools  # noqa: E402
 NAME = "openconventions/brand-base"
 SOURCES = {
     "tools/brand.py": ROOT / "tools/brand.py",
+    "tools/oc_publish.py": ROOT / "external/common/tools/oc_publish.py",
     "tools/oc_release.py": ROOT / "external/common/tools/oc_release.py",
     "tools/oc_tools.py": ROOT / "external/common/tools/oc_tools.py",
     **{p.relative_to(ROOT).as_posix(): p for p in sorted((ROOT / "schemas").rglob("*.json"))},

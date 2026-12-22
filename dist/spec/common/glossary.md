@@ -1,6 +1,6 @@
 # Glossary
 
-> Copy of `spec/glossary.md` of the release openconventions/common 0.3.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/glossary.md` of the release openconventions/common 0.4.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 The terms of every base of Open Conventions, one meaning per word. handbook-base, brand-base and
 design-system-base link here instead of defining the terms again; each entry names the document

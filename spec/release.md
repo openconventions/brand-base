@@ -33,10 +33,12 @@ from `design/VERSION` ([placement](architecture.md#placement)).
 Licences travel with the release, so a vendored release is REUSE-compliant on its own:
 
 - `LICENSES/<licence>.txt` is the text of the licence the identity file names, copied from the
-  brand root's `LICENSES/`, plus the licence text of every shipped font. The text of an own
-  licence `LicenseRef-…` travels into `LICENSES/` of every repository that vendors the release, so
-  it SHOULD stand on its own: name the holder of the rights and the terms in full, and refer to no
-  path such as "`RIGHTS.md` at its root", which is not there in a consumer;
+  brand root's `LICENSES/`, plus the text of the licence of every shipped font: the general one from
+  the brand root's `LICENSES/` where it is there, else the font's own. The texts with the notices of
+  the single fonts are in `fonts/`. The text of an own licence `LicenseRef-…` travels into
+  `LICENSES/` of every repository that vendors the release, so it SHOULD stand on its own: name the
+  holder of the rights and the terms in full, and refer to no path such as "`RIGHTS.md` at its root",
+  which is not there in a consumer;
 - `REUSE.toml` gives every file the brand's `copyright` and `licence`, then the files of each
   asset and collection with rights of their own and each shipped font with its licence text their
   own copyright and licence; the last matching entry wins. The entries keep REUSE's default
@@ -86,8 +88,8 @@ plus
   `dark` has no `onDark`: a consumer falls back to `onLight`, or to an entry of `assets` whose
   surface fits.
 - `assets`: one entry per logo artwork, keyed by its name without slug and extension, with its SVG,
-  PNG widths, PDF, aspect ratio, minimum width and surface, and its own `licence` and `copyright`
-  if it has them.
+  PNG widths, PDF, aspect ratio, surface, its minimum width in px if the brand gives one, and its own
+  `licence` and `copyright` if it has them.
 - `fonts` (if any): the font entries of the identity file, each shipped font with its
   `copyright`.
 - `collections` (if any): per collection kind the list of its `files` in `<kind>/`, and its own
@@ -174,6 +176,11 @@ The release carries what belongs to the brand; a product adds what belongs to th
   document.documentElement.dataset.theme = scheme;
   ```
 
+  A page with only a light design sets `data-theme="light"` on `<html>`, or a dark system setting gives
+  it the dark roles. The CSS property `color-scheme` switches no role: a print style that sets only
+  `color-scheme: light` prints the light text of the dark scheme on white paper, so such a page sets
+  `data-theme="light"` while it prints (`beforeprint`, `afterprint`).
+
 - **Link preview.** `usage.openGraph` names the image, `files` its width and height, and `alt` its
   alternative text. A page SHOULD give all four, with the image as an absolute URL:
 
@@ -189,7 +196,8 @@ The release carries what belongs to the brand; a product adds what belongs to th
 A brand release has a `CHANGELOG.md` next to its version source (`design/CHANGELOG.md` for an
 embedded brand) that follows the [changelog rules][releases-changelog] of common: a
 section per version such as `## [1.2.0] - 2026-05-01`, and a section Migration for every major
-version. `build` fails if the version in `VERSION` has no section; `check` warns.
+version after an earlier release. `build` fails if the version in `VERSION` has no section; `check`
+warns.
 
 [releases-changelog]: ../external/common/spec/releases.md#changelog
 

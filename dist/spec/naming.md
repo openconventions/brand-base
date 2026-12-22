@@ -55,7 +55,8 @@ lower-case ASCII with hyphens, which the schema requires, and SHOULD follow
 such as `example-sans-normal.woff2` for a variable font or `example-sans-italic-700.woff2` for one
 weight. The licence text of a font is `fonts/<licence>.txt`, one per licence. Two fonts under the
 same licence whose texts differ, such as two OFL fonts with their own copyright headers, name their
-own text with `licenceText` (`fonts/ofl-example-mono.txt`).
+own text with `licenceText` (`fonts/ofl-example-mono.txt`), and the brand keeps the general text in
+its `LICENSES/`, which the release ships there.
 
 ## Collections
 

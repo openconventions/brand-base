@@ -72,6 +72,7 @@ for _lib in (TOOLS, BASE / "external" / "common" / "tools"):
     if (_lib / "oc_release.py").is_file():
         sys.path.insert(0, str(_lib))
         break
+import oc_publish  # noqa: E402
 import oc_release  # noqa: E402
 import oc_tools  # noqa: E402
 
@@ -408,6 +409,69 @@ def check_svg(path, where, problems, notes=None):
         problems.add(where, "has no usable viewBox or width and height", hint=f'Give the <svg> of {where} a viewBox such as viewBox="0 0 256 64".')
     rights_problem(sanitise_svg(data), "logo.svg", where, problems)  # a notice survives the serialisation
     return aspect
+
+
+COLOUR_PROPERTIES = ("fill", "stroke", "stop-color", "flood-color", "lighting-color", "color")
+CSS_COMMENT = re.compile(r"/\*.*?(?:\*/|\Z)", re.S)
+COLOUR_DECLARATION = re.compile(rf"(?:^|[;{{\s])(?:{'|'.join(COLOUR_PROPERTIES)})\s*:\s*([^;}}]+)", re.I)
+NO_COLOUR = {"none", "inherit", "initial", "unset", "revert", "currentcolor", "transparent"}
+GREYS = re.compile(r"(dark|dim|light)?(slate)?gr[ae]y|silver|gainsboro|whitesmoke|white|black")
+
+
+def plain_colour(value):
+    """A colour of an SVG as #rrggbb, by its name when it is another name than white or black, or None for
+    none, currentColor and everything this does not understand, such as hsl() or a reference."""
+    value = re.sub(r"!important$", "", value.strip().lower()).strip()
+    if re.fullmatch(r"#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})", value):
+        digits = value[1:] if len(value) > 5 else "".join(c * 2 for c in value[1:])
+        return "#" + digits[:6]
+    number = r"(\d+(?:\.\d+)?|\.\d+)"
+    if parts := re.fullmatch(rf"rgba?\(\s*{number}(%?)[\s,]+{number}%?[\s,]+{number}%?(?:[\s,/].*)?\)", value):
+        scale = 2.55 if parts[2] else 1
+        return "#" + "".join(f"{min(255, round(float(parts[i]) * scale)):02x}" for i in (1, 3, 4))
+    if value in NO_COLOUR or not re.fullmatch(r"[a-z]+", value):
+        return None
+    return {"white": "#ffffff", "black": "#000000"}.get(value, value)
+
+
+def svg_colours(data):
+    """The colours an SVG states in attributes and CSS, without those in masks and clip paths, which cut
+    and do not paint."""
+    found = set()
+
+    def declared(css):
+        found.update(map(plain_colour, COLOUR_DECLARATION.findall(CSS_COMMENT.sub(" ", css))))
+
+    def walk(element):
+        tag = element.tag.rpartition("}")[2]
+        if tag in ("mask", "clipPath") or tag in ANIMATIONS:
+            return
+        if tag == "style":
+            declared("".join(element.itertext()))
+        found.update(plain_colour(element.get(name, "")) for name in COLOUR_PROPERTIES)
+        declared(element.get("style", ""))
+        for child in element:
+            walk(child)
+
+    walk(ET.fromstring(data))
+    return found - {None}
+
+
+def treatment_problem(data, treatment):
+    """Why an artwork is not in its treatment (spec/naming.md), judged by the colours it states, or None."""
+    colours = svg_colours(data)
+    if treatment in ("white", "black"):
+        wrong = colours - {"#ffffff" if treatment == "white" else "#000000"}
+    elif treatment == "mono":
+        wrong = colours if len(colours) > 1 else set()
+    elif treatment == "grayscale":
+        def grey(value):
+            channels = [int(value[i:i + 2], 16) for i in (1, 3, 5)] if value.startswith("#") else None
+            return max(channels) - min(channels) <= 2 if channels else GREYS.fullmatch(value) and "slate" not in value
+        wrong = {value for value in colours if not grey(value)}
+    else:
+        return None
+    return f"has the treatment {treatment}, but uses {', '.join(sorted(wrong))}" if wrong else None
 
 
 OOXML = {"docx", "dotx", "xlsx", "xltx", "pptx", "potx"}
@@ -1030,6 +1094,40 @@ def font_licence_text(font):
     return font.get("licenceText", f"fonts/{font['licence']}.txt")
 
 
+def licence_text(brand, licence, text):
+    """The text that the release ships as LICENSES/<licence>.txt for a font's licence: the general one from
+    LICENSES/ of the brand, or of the parent release whose fonts it inherits, else the font's own text, which
+    names the holder of that one font."""
+    inherited = brand["font_dir"] / "LICENSES" / f"{licence}.txt"  # only a release holds one next to its fonts
+    return next((path for path in (brand["root"] / "LICENSES" / f"{licence}.txt", inherited) if path.is_file()), text)
+
+
+def check_font_set(brand):
+    """Warnings about fonts together: two web files for one face, and several texts of one licence."""
+    faces, texts = {}, {}
+    for font in brand["fonts"]:
+        if not font.get("redistribute", True):
+            continue
+        texts.setdefault(font["licence"], set()).add(brand["font_dir"] / font_licence_text(font))
+        if font.get("web", True):
+            key = (font["family"], font["style"], str(font.get("weight", 400)), font.get("unicodeRange"))
+            faces.setdefault(key, []).append(font["file"])
+    for (family, style, weight, _), files in faces.items():
+        if len(files) > 1:
+            brand["notes"].append(Finding("fonts", f"{' and '.join(files)} are both {family} {style} {weight} in "
+                                          "fonts.css, where the last one wins", level="warning", hint=(
+                f'Set "web": false on the file meant for office programs, or a unicodeRange on each subset.')))
+    for licence, paths in texts.items():
+        contents = {path.read_bytes() for path in paths if path.is_file()}
+        general = brand["root"] / "LICENSES" / f"{licence}.txt"
+        shipped = licence_text(brand, licence, general)
+        if len(contents) > 1 and (not shipped.is_file() or shipped.read_bytes() in contents):
+            brand["notes"].append(Finding("fonts", f"have different texts of {licence}, and LICENSES/{licence}.txt of "
+                                          "the release names the holder of only one of them", level="warning", hint=(
+                f"Put the general text into LICENSES/{licence}.txt of the brand (reuse download {licence}); the text "
+                "of each font stays in fonts/.")))
+
+
 def check_fonts(brand, problems):
     identity, parent = brand["identity"], brand.get("parent")
     if "fonts" not in identity and parent and parent["relation"] in ("sub", "endorsed"):
@@ -1059,6 +1157,7 @@ def check_fonts(brand, problems):
             rel = path.relative_to(base).as_posix()
             if path.suffix in (".woff2", ".ttf") and rel not in listed:
                 brand["notes"].append(Finding("fonts", f"{rel} is not listed in the identity file and not shipped", level="warning", hint=f"List {rel} under fonts in identity.json, or move the file out of fonts/."))
+    check_font_set(brand)
 
 
 def load_profile(path, where, problems):
@@ -1375,6 +1474,11 @@ def check(root, release=False):
             problems.add(source, "is missing or outside the brand", hint=f"Add {source} to the brand, or correct the path in identity.json.")
             continue
         brand["aspects"][source] = check_svg(path, source, problems, brand["notes"])
+        for asset in identity["assets"] if brand["aspects"][source] else []:
+            if asset["source"] == source and (wrong := treatment_problem(path.read_bytes(), asset["treatment"])):
+                brand["notes"].append(Finding(source, wrong, level="warning", hint=(
+                    f"Correct the colours of {source}, or give the asset in identity.json the treatment it has, such "
+                    f"as color; {doc('spec/naming.md', root)} says what each treatment is.")))
         warn_placeholder(brand, path, source)
     for file in ("RIGHTS.md", f"LICENSES/{identity['licence']}.txt", rel, problems.paths["tokens.json"]):
         warn_placeholder(brand, root / file, file)
@@ -1467,15 +1571,21 @@ def css_string(text):
     return '"' + re.sub(r'["\\\x00-\x1f\x7f]', lambda m: f"\\{ord(m[0]):x} ", text) + '"'
 
 
+def web_fonts(fonts):
+    """The shipped fonts with a rule in fonts.css: all but those for office programs (web: false)."""
+    return [font for font in fonts if font.get("redistribute", True) and font.get("web", True)]
+
+
 def fonts_css(fonts):
     rules = []
     for font in fonts:
+        subset = f"  unicode-range: {font['unicodeRange']};\n" if "unicodeRange" in font else ""
         url = font["file"].removeprefix("fonts/")
         fmt = "woff2" if url.endswith(".woff2") else "truetype"
         rules.append(
             f'@font-face {{\n  font-family: {css_string(font["family"])};\n  font-style: {font["style"]};\n'
             f'  font-weight: {font.get("weight", 400)};\n  font-display: swap;\n'
-            f'  src: url("{url}") format("{fmt}");\n}}\n'
+            f'  src: url("{url}") format("{fmt}");\n{subset}}}\n'
         )
     return "\n".join(rules)
 
@@ -1559,7 +1669,7 @@ def preview_html(brand, manifest_extra, report):
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{e(identity['name'])} {e(brand['version'])}</title>",
     ]
-    if any(f.get("redistribute", True) for f in brand["fonts"]):
+    if web_fonts(brand["fonts"]):
         out.append('<link rel="stylesheet" href="../fonts/fonts.css">')
     out += [
         "<style>", PREVIEW_CSS.rstrip("\n"), "</style>", "</head>", "<body>",
@@ -1573,10 +1683,11 @@ def preview_html(brand, manifest_extra, report):
     for name, asset in manifest_extra["assets"].items():
         css_class, style = surface(asset["surface"])
         widths = ", ".join(asset["png"])
+        minimum = f'minimum width {asset["minWidth"]} px · ' if "minWidth" in asset else ""
         out.append(
             f'<figure><div class="surface{css_class}"{style}><img src="{src(asset["svg"])}" '
             f'alt="{e(identity["name"])}: {e(name)}"></div><figcaption><code>{e(name)}</code><br>'
-            f'minimum width {asset["minWidth"]} px · PNG {e(widths)} · <a href="{src(asset["pdf"])}">PDF</a>'
+            f'{minimum}PNG {e(widths)} · <a href="{src(asset["pdf"])}">PDF</a>'
             "</figcaption></figure>")
     out += ["</div>", "<h2>Palette</h2>", '<div class="grid">']
     for path, value in brand["palette"].items():
@@ -1698,7 +1809,10 @@ def write_release(brand, root, out, tmp):
             entry["png"][str(width)] = f"logo/png/{slug}-{name}-{width}.png"
             put(entry["png"][str(width)], render(source, "png", width, max(1, round(width / aspect))))
         put(entry["pdf"], render(source, "pdf"))
-        entry.update(aspect=round(aspect, 4), minWidth=asset["minWidth"]["px"], surface=asset["surface"])
+        entry["aspect"] = round(aspect, 4)
+        if "px" in asset.get("minWidth", {}):
+            entry["minWidth"] = asset["minWidth"]["px"]
+        entry["surface"] = asset["surface"]
         own_rights(asset, [entry["svg"], *entry["png"].values(), entry["pdf"]], entry)
         assets[name] = entry
 
@@ -1770,14 +1884,14 @@ def write_release(brand, root, out, tmp):
         put(font["file"], (brand["font_dir"] / font["file"]).read_bytes())
         licence = font_licence_text(font)
         put(licence, (brand["font_dir"] / licence).read_bytes())
-    if shipped:
-        put("fonts/fonts.css", fonts_css(shipped))
+    if web_fonts(shipped):
+        put("fonts/fonts.css", fonts_css(web_fonts(shipped)))
     put("RIGHTS.md", (root / "RIGHTS.md").read_bytes())
     # The licence texts and REUSE.toml, so the release is REUSE-compliant wherever it is vendored.
     for font in shipped:
         licence = font_licence_text(font)
         annotations.append(([font["file"], licence], font["copyright"], font["licence"]))
-        licences.setdefault(font["licence"], brand["font_dir"] / licence)
+        licences.setdefault(font["licence"], licence_text(brand, font["licence"], brand["font_dir"] / licence))
     for licence, text in licences.items():
         put(f"LICENSES/{licence}.txt", text.read_bytes())
     put("REUSE.toml", reuse_toml(identity["release"], annotations))
@@ -1897,6 +2011,7 @@ def init_tokens(dark):
     return {"color": color}
 
 
+RELEASE_SCRIPT = "scripts/release"  # of a separate brand; an embedded one is released with its product
 COMMANDS_HEADING = re.compile(r"^##\s+Commands\s*$", re.I)
 
 
@@ -1906,7 +2021,9 @@ def init_commands(embedded):
     dist = "dist/brand/" if embedded else "dist/"
     return [f"- `{tool} check .` – checks the brand: identity file, SVG sources, colours and contrast.",
             f"- `{tool} build .` – builds the release of the brand into `{dist}`.",
-            f"- `{tool} build . --check` – confirms that `{dist}` is up to date."]
+            f"- `{tool} build . --check` – confirms that `{dist}` is up to date.",
+            *([] if embedded else [f"- `{RELEASE_SCRIPT}` – makes the release of the version in `VERSION`; `--dry-run` "
+                                   "tries it, and only `--publish` pushes and publishes."])]
 
 
 def init_files(args):
@@ -1934,9 +2051,7 @@ def init_files(args):
             asset = {"source": f"{home}/logo/{kind}-{treatment}.svg", "kind": kind}
             if kind == "logo" and args.layout != "none":
                 asset["layout"] = args.layout
-            wide = kind == "logo" and args.layout == "horizontal"
-            asset.update(treatment=treatment, surface=surface, minWidth={"px": 96 if wide else 48 if kind == "logo" else 16},
-                         clearSpace=0.5 if kind == "logo" else 0.25)
+            asset.update(treatment=treatment, surface=surface, clearSpace=0.5 if kind == "logo" else 0.25)
             assets.append(asset)
     identity = {
         "$schema": IDENTITY_ID,
@@ -1997,6 +2112,8 @@ def init_files(args):
             "`check` warns about every placeholder that is left; the commands are in `AGENTS.md`. What a\n"
             "designer delivers: `spec/designers.md` of the vendored brand-base.\n"),
     }
+    if not args.embedded:
+        files[RELEASE_SCRIPT] = oc_publish.script("external/brand-base/tools/oc_publish.py", name)
     return identity, files
 
 
@@ -2056,6 +2173,8 @@ def init(args):
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8", newline="\n") as handle:  # LF on every platform
             handle.write(text)
+        if rel == RELEASE_SCRIPT:
+            path.chmod(0o755)
         findings.add(rel, "written", level="note")
     return findings
 

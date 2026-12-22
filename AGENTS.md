@@ -24,9 +24,9 @@ The release library `oc_release.py`, the code the tools share `oc_tools.py`, the
 findings schemas and the specifications shared by every base live in
 [common](https://github.com/openconventions/common). This repository vendors its release with vendir
 into `external/common/`, pinned to a tag `vX.Y.Z`, and `scripts/check` verifies it against its
-manifest. Every release of brand-base ships `tools/oc_release.py` and `tools/oc_tools.py`, the
-schemas of common in `schemas/common/v1/` and its specification in `spec/common/`, so a vendored
-brand-base needs nothing else.
+manifest. Every release of brand-base ships `tools/oc_release.py`, `tools/oc_tools.py` and
+`tools/oc_publish.py`, the schemas of common in `schemas/common/v1/` and its specification in
+`spec/common/`, so a vendored brand-base needs nothing else.
 
 ## Hard rules
 

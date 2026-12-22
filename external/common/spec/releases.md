@@ -109,9 +109,10 @@ anyone any more, like a rule lowered to `SHOULD`, and needs no such step.
 `CHANGELOG.md` SHOULD follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) with
 the categories Added, Changed, Deprecated, Removed, Fixed and Security. Organisations MAY translate
 the headings and MAY use category names of their own below a version. The release notes of a
-version are its section of the changelog, `## [X.Y.Z]`, and every release MUST have one. Every
-major version MUST come with migration notes in a subsection `### Migration` of its section: what
-consumers change when they update. These two headings are all that tools check: a tool that
+version are its section of the changelog, `## [X.Y.Z]`, and every release MUST have one. A major
+version that follows an earlier release MUST come with migration notes in a subsection
+`### Migration` of its section: what consumers change when they update. A first release, also
+`1.0.0`, has none, since nobody updates to it. These two headings are all that tools check: a tool that
 checks or builds a release reports a `VERSION` without its section, and one that compares a
 release with the previous one reports a major version without `### Migration`. A tool MAY also
 accept the migration heading translated into the language of the changelog and after one emoji,

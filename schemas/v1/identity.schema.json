@@ -185,8 +185,7 @@
           "source",
           "kind",
           "treatment",
-          "surface",
-          "minWidth"
+          "surface"
         ],
         "additionalProperties": false,
         "properties": {
@@ -210,9 +209,7 @@
           },
           "minWidth": {
             "type": "object",
-            "required": [
-              "px"
-            ],
+            "minProperties": 1,
             "additionalProperties": false,
             "properties": {
               "px": {
@@ -224,7 +221,7 @@
                 "exclusiveMinimum": 0
               }
             },
-            "description": "Minimum width in px; in mm as well if the brand is printed."
+            "description": "Minimum width of the artwork, in px for screens and in mm for print, if the brand has one."
           },
           "clearSpace": {
             "type": "number",
@@ -369,6 +366,16 @@
           "redistribute": {
             "type": "boolean",
             "default": true
+          },
+          "web": {
+            "type": "boolean",
+            "default": true,
+            "description": "false for a file meant for office programs, such as a static TTF next to a WOFF2: it ships without a rule in fonts.css."
+          },
+          "unicodeRange": {
+            "type": "string",
+            "pattern": "^U\\+[0-9A-Fa-f?]{1,6}(-[0-9A-Fa-f]{1,6})?(, ?U\\+[0-9A-Fa-f?]{1,6}(-[0-9A-Fa-f]{1,6})?)*$",
+            "description": "CSS unicode-range of a file that holds a subset, such as U+0000-00FF, U+0131."
           }
         },
         "if": {

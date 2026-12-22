@@ -1,6 +1,6 @@
 # Tooling
 
-> Copy of `spec/tooling.md` of the release openconventions/common 0.3.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/tooling.md` of the release openconventions/common 0.4.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 This contract is shared by the tools of every base repository of Open Conventions (`handbook.py`,
 `brand.py`, `ds.py`) and by tools that organisations build on them, so that people and agents read
