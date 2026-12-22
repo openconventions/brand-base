@@ -81,8 +81,6 @@ class Rendering:
             blocks.append(f"**{t('applies_to')}:** " + "; ".join(", ".join(v) for v in limits))
         if rule.meta["status"] == "deprecated":
             blocks.append("*" + t("deprecated", replaced_by=", ".join(rule.meta["replaced_by"])) + "*")
-        if "must_from" in rule.meta:
-            blocks.append("*" + t("must_from", version=rule.meta["must_from"]) + "*")
         for entry in self.explanations_for(rule.id):
             blocks.append("*" + t("explained", scope=self.scope_text(entry["scope"]), reason=entry["reason"].strip())
                           + "*")
@@ -167,7 +165,7 @@ class Rendering:
         if self.pages:
             blocks += [f"## {t('overview_pages')}",
                        "\n".join(f"- [{title}]({key}.md)" for key, (title, _) in self.pages.items())]
-        legend = self.setting("docs", "emoji", {})
+        legend = self.legend()
         if self.docs_emoji_style() == "guided" and legend:
             titles = {rule.id: f"{rule.id}: {self.localised(rule)[1]}" for rule in rules}
             names = {"handbook": t("handbook", organisation=organisation),
@@ -209,7 +207,6 @@ class Rendering:
                 "pack_texts": [{"pack": pack, "language": used, "text": text}
                                for pack, used, text in self.pack_texts_of(rule)],
                 "deviations": deviations,
-                **({"must_from": rule.meta["must_from"]} if "must_from" in rule.meta else {}),
             })
         data = {
             "organisation": self.organisation,
@@ -261,8 +258,6 @@ class Rendering:
             if "run" in meta:
                 entry["run"] = f"kit/{component.id}/{meta['run']}"
             entry.update({key: meta[key] for key in ("requirements", "network", "level", "aspects") if key in meta})
-            if component.id in self.kit_strict():
-                entry["level"] = "error"  # the organisation counts the check's errors whatever the rule's level
             entries.append(entry)
         data = {
             "release": self.release,

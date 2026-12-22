@@ -20,15 +20,17 @@ from .profile import ReleaseHandbook
 
 CHECK_SECONDS = 60  # the time limit of one check
 CHECK_OUTPUT = 1 << 20  # at most 1 MiB of each output stream of a check
-IN_A_REPOSITORY = "the release lies in an audited repository"
+IN_A_REPOSITORY = "the release lies in an audited repository and this tool is not its own"
 
 
 def own_release(hb, tmp, repos):
     """(release, reason): the auditor's own handbook release, from which alone checks run, or None and
-    why no check runs. A release given to audit counts only if it lies outside every audited
-    repository, whose files are input and never code; a profile is built into the temporary folder tmp."""
+    why no check runs. A release given to audit counts if it lies outside every audited repository, whose
+    files are input and never code, or if this very tool runs from it, as when a repository audits itself with
+    its vendored release: whoever started the tool has trusted that release already. A profile is built into
+    the temporary folder tmp."""
     if isinstance(hb, ReleaseHandbook):
-        if any(hb.dir.is_relative_to(Path(repo).resolve()) for repo in repos):
+        if hb.dir != TOOL_ROOT and any(hb.dir.is_relative_to(Path(repo).resolve()) for repo in repos):
             return None, IN_A_REPOSITORY
         return hb.dir, None
     saved, hb.findings = hb.findings, Findings()  # the build's notes are not findings of the audit
@@ -152,7 +154,7 @@ def run_check(hb, release, repo, name, component, silenced=None, explained=froze
                                    for rule in rules)
 
     # A check that could not run counts like an error it would have reported: an error where it checks a
-    # MUST rule (or says level = "error", also through [kit] strict), a note where the repository
+    # MUST rule (or says level = "error"), a note where the repository
     # explains every rule it checks, advice otherwise.
     unrun = ("note" if quiet(implements) else
              "error" if error_allowed(hb, component, implements) else advice(hb))
@@ -265,7 +267,7 @@ def run_check(hb, release, repo, name, component, silenced=None, explained=froze
 
 def error_allowed(hb, component, rules):
     """Whether a check may report an error about rules: when one of them is a MUST rule, or the component
-    says level = "error" (also through [kit] strict); level = "warning" never allows one. The errors of a
+    says level = "error"; level = "warning" never allows one. The errors of a
     check that implements no rule are advice: warnings, errors only under audit --strict."""
     level = component.get("level")
     if level:

@@ -50,6 +50,9 @@ class ProfileChecks:
             self.findings.warning("CHANGELOG.md", "is missing; the release notes of a version are its section in it",
                                   hint)
             return
+        except UnicodeDecodeError:
+            self.findings.error("CHANGELOG.md", "is not UTF-8 text", "Save CHANGELOG.md as UTF-8.")
+            return
         if changelog_section(text, version) is None:
             self.findings.warning("CHANGELOG.md", f"has no section for version {version} of VERSION", hint)
 
@@ -125,10 +128,6 @@ class ProfileChecks:
         if meta["status"] == "deprecated" and not meta.get("replaced_by"):
             f.error(where, "a deprecated rule names its successor in replaced_by",
                     f'Add replaced_by = ["<ID>"] to the front matter of {where}.')
-        if "must_from" in meta and meta["level"] != "SHOULD":
-            f.error(where, f"must_from announces a rise to MUST, but the rule is a {meta['level']} rule",
-                    CATALOGUE_HINT if origin == "catalogue" else
-                    f"Remove must_from from {where}, or set level = \"SHOULD\" until that version.")
         own_family = origin == "own" and family not in self.family_pack
         rule = Rule(rule_id, origin, path, meta, sections, f"X-{family}" if own_family else family)
         self.rules[rule_id] = rule
@@ -218,6 +217,7 @@ class ProfileChecks:
                     f"Remove the declaration of {name} from {where} and use {{{{{name}}}}} as it is.")
             del declared[name]
         self.declared = declared
+        self._choose_defaults()
         for name, spec in sorted(declared.items()):
             owner = self.rules.get(first[name]) or self.components.get(first[name])
             where = self.rel(owner.path if isinstance(owner, Rule) else owner.folder / "component.toml")
@@ -244,7 +244,7 @@ class ProfileChecks:
             if name in BUILTIN_PARAMS:
                 f.error("handbook.toml", f"params.{name}: a built-in parameter, which the build fills in",
                         f"Remove params.{name} from handbook.toml; {{{{{name}}}}} takes its value from "
-                        + ("VERSION." if name == "release_version" else "[release] name."))
+                        + {"release_version": "VERSION.", "release_name": "release."}.get(name, "[organisation]."))
             elif name not in declared:
                 f.error("handbook.toml", f"params.{name}: no rule or kit component declares this parameter",
                         f"Remove params.{name} from handbook.toml or correct its spelling; declared are "
@@ -253,6 +253,12 @@ class ProfileChecks:
                 allowed = ", ".join(map(str, declared[name]["enum"]))
                 f.error("handbook.toml", f"params.{name}: '{value}' is not one of {allowed}",
                         f"Set params.{name} in handbook.toml to one of {allowed}.")
+            elif (owners := [rule for rule in self.rules.values() if name in rule.meta.get("params", {})]) and not any(
+                    self.in_handbook(rule) for rule in owners) and not any(
+                    name in component.meta.get("options", {}) for component in self.components.values()):
+                f.warning("handbook.toml", f"params.{name} has no effect: it belongs to {owners[0].id}, a rule of the "
+                          f"pack {owners[0].meta['pack']}, which this handbook does not adopt",
+                          f'Add "{owners[0].meta["pack"]}" to packs in handbook.toml, or remove params.{name}.')
         own_families = {rule.family for rule in self.rules.values() if rule.origin == "own"}
         used = {rule.area for rule in self.handbook_rules()}
         for area in self.retitled:
@@ -299,24 +305,6 @@ class ProfileChecks:
                     f.error(self.rel(path), f"filled with the handbook's parameters, it is no valid JSON: {error}",
                             f"Set the parameters that {self.rel(path)} uses in [params] of handbook.toml to values "
                             "that fit there, such as a list where the template takes one.")
-        for cid in self.kit_strict():
-            component = self.components.get(cid)
-            if component is None:
-                # A misspelt entry would silently switch off a gate the organisation configured.
-                f.error("handbook.toml", f"kit.strict: {cid} is not a component of the catalogue or of the "
-                        "profile", f"Correct or remove {cid} in kit.strict of handbook.toml.")
-            elif component.meta["kind"] != "check":
-                f.warning("handbook.toml", f"kit.strict: {cid} is a component of kind {component.meta['kind']}, not "
-                          "a check, so it changes nothing",
-                          f"Remove {cid} from kit.strict of handbook.toml; only checks report findings.")
-            elif cid not in chosen:
-                f.warning("handbook.toml", f"kit.strict: the check {cid} is not part of this handbook (its pack "
-                          f"'{component.meta['pack']}' is not adopted, or kit.deselect leaves it out), so it changes "
-                          f"nothing", f"Remove {cid} from kit.strict of handbook.toml, or adopt the pack "
-                          f"'{component.meta['pack']}' and keep the check.")
-            else:
-                f.note("handbook.toml", f'kit.strict: the errors of the check {cid} count like level = "error", '
-                       "also about SHOULD rules")
         replacing = {}
         for component in self.components.values():
             where = self.rel(component.folder / "component.toml")
@@ -513,18 +501,6 @@ class ProfileChecks:
                               f"Review the {kind} against revision {rule.revision} of {rule.id} and set "
                               f"revision = {rule.revision} in exceptions.toml; until then it still counts.",
                               code=f"review:{kind}:{index}")
-        for rule in self.handbook_rules():
-            if "must_from" not in rule.meta:
-                continue
-            of = "the catalogue" if rule.origin == "catalogue" else "the handbook"
-            message = f"{rule.id} becomes a MUST rule in version {rule.meta['must_from']} of {of}"
-            if self.explanations_for(rule.id):
-                f.warning(f"exceptions.toml: explanation {rule.id}", f"{message}; then an explanation is no "
-                          "longer enough", f"Follow {rule.id} before updating to {rule.meta['must_from']}, or "
-                          "prepare an [[exception]] with approver and expiry in exceptions.toml.")
-            else:
-                f.note(self.rel(rule.path), message)
-
     def _check_audiences(self):
         """The emoji legend of the pages for people, and own texts without emojis, which the files for
         agents never carry."""
@@ -534,7 +510,7 @@ class ProfileChecks:
         known = {*areas, *LEGEND_PLACES, *self.pages, "handbook", "MUST", "SHOULD", "MAY", *(rule.id for rule in rules)}
         for key, value in legend.items():
             if key not in known:
-                f.warning("handbook.toml", f"settings.docs.emoji.{key}: not an area with rules, an own page, a rule "
+                f.warning("handbook.toml", f"settings.docs.emoji.{key}: not an area with rules, a page, a rule "
                           "of the handbook, a level, handbook, deviations, exceptions or explanations, so it is not used",
                           f"Correct or remove settings.docs.emoji.{key} in handbook.toml; the areas are "
                           f"{', '.join(areas)}.")
@@ -544,8 +520,9 @@ class ProfileChecks:
         source = ("settings.docs.emoji_style" if "emoji_style" in self.profile.get("settings", {}).get("docs", {})
                   else "params.emoji_style")
         if self.docs_emoji_style() == "guided":
-            places = [key for key in [*areas, *LEGEND_PLACES] if key not in legend]
-            places += sorted({rule.level for rule in rules if rule.id not in legend and rule.level not in legend})
+            full = self.legend()
+            places = [key for key in [*areas, *LEGEND_PLACES] if key not in full]
+            places += sorted({rule.level for rule in rules if rule.id not in full and rule.level not in full})
             if places:
                 f.warning("handbook.toml", f"{source} is guided, but the legend has no emoji for "
                           + ", ".join(places),
@@ -597,12 +574,13 @@ class ProfileChecks:
             report(f"handbook.toml: areas.{family}", list(value.get("title", {}).values()) if isinstance(value, dict)
                    else [])
         for key, (_, text) in self.pages.items():
-            report(f"pages/{key}.md", [text])
+            if (self.dir / "pages" / f"{key}.md").is_file():
+                report(f"pages/{key}.md", [text])
         own = self.dir / "locales"
         for path in sorted(own.glob("*.toml")) if own.is_dir() else []:
             try:
                 labels = tomllib.loads(path.read_text(encoding="utf-8"))
-            except (OSError, tomllib.TOMLDecodeError):
+            except (OSError, ValueError):
                 continue  # reported by the check of the labels
             report(self.rel(path), [value for value in labels.values() if isinstance(value, str)])
 
@@ -625,25 +603,22 @@ class ProfileChecks:
                        f"short; add {rule_id} to settings.core.add of handbook.toml to load it in every session")
 
     def _check_core_size(self):
-        """The optional budget of the agents' core (settings.core.max_lines and max_words)."""
-        limits = {unit: self.setting("core", f"max_{unit}", None) for unit in ("lines", "words")}
-        if not any(limits.values()) or self.findings.count("error"):
+        """The optional budget of the agents' core (settings.core.max_lines)."""
+        limit = self.setting("core", "max_lines", None)
+        if not limit or self.findings.count("error"):
             return
         saved, self.findings = self.findings, Findings()  # fallbacks are reported by the build
         try:
             self.text = self.locale(self.findings)
-            core = self.render_handbook(self.handbook_rules())
+            lines = self.render_handbook(self.handbook_rules()).count("\n")
         finally:
             self.findings, self._localised = saved, {}
-        size = {"lines": core.count("\n"), "words": len(core.split())}
-        self.findings.note("agents/handbook.md", f"the agents' core has {size['lines']} lines and {size['words']} words")
-        for unit, limit in limits.items():
-            if limit and size[unit] > limit:
-                self.findings.warning("agents/handbook.md", f"the agents' core has {size[unit]} {unit}, more than "
-                                      f"settings.core.max_{unit} ({limit})",
-                                    "Shorten the core: remove rules with settings.core.remove, shorten the "
-                                    "short texts of own rules and amendments, or raise "
-                                    f"settings.core.max_{unit} in handbook.toml.")
+        self.findings.note("agents/handbook.md", f"the agents' core has {lines} lines")
+        if lines > limit:
+            self.findings.warning("agents/handbook.md", f"the agents' core has {lines} lines, more than "
+                                  f"settings.core.max_lines ({limit})",
+                                  "Shorten the core: remove rules with settings.core.remove, shorten the short texts of "
+                                  "own rules and amendments, or raise settings.core.max_lines in handbook.toml.")
 
 
 def order_matches(spec):
@@ -703,7 +678,7 @@ def compare_releases(hb, previous):
     if new[0] > old[0]:
         try:
             section = changelog_section((hb.dir / "CHANGELOG.md").read_text(encoding="utf-8"), hb.version)
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             section = None  # reported by check
         if section is not None and not has_migration(hb, section):
             f.warning("CHANGELOG.md", f"the major version {hb.version} has no section '### Migration'",
@@ -824,7 +799,7 @@ def compare_ids(hb, listing):
                f"{hb.localised(rules[rule_id])[1]}")
     try:
         section = changelog_section((hb.dir / "CHANGELOG.md").read_text(encoding="utf-8"), hb.version)
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         section = None  # reported by check
     if first and section is not None and not has_migration(hb, section):
         f.warning("CHANGELOG.md", f"the first release on the bases, {hb.version}, has no section '### Migration'",

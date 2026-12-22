@@ -124,9 +124,7 @@ def checkout_steps(lines):
 
 
 def findings(repo, options):
-    """Errors for an unpinned action and a token without permissions, which the audit turns into warnings
-    for the SHOULD rule CI-2 unless the organisation lists this check in [kit] strict; warnings for the
-    rest."""
+    """Errors for an unpinned action and a token without permissions; warnings for the rest."""
     found = []
     folder = repo / ".github/workflows"
     for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]) if folder.is_dir() else []:

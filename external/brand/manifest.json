@@ -1,9 +1,9 @@
 {
   "name": "openconventions/brand",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "standard": {
     "name": "openconventions/brand-base",
-    "version": "0.2.1"
+    "version": "0.4.0"
   },
   "executable": [],
   "files": {
@@ -16,8 +16,8 @@
       "bytes": 250
     },
     "RIGHTS.md": {
-      "sha256": "752f07e5661e53b79164fc7dd90b81e34eb06695fcfb17f579a1ebf2fa20e688",
-      "bytes": 362
+      "sha256": "b4eed95ff1846b4e5bb48c217e42254a46f97149424278ced7eaaddfb346212a",
+      "bytes": 361
     },
     "app/web/apple-touch-icon.png": {
       "sha256": "e778c83eb860ee874c44b731a8f70943b01a109ab3bbefc0afabd0cc34c2089d",
@@ -610,7 +610,7 @@
       "bytes": 2090
     },
     "preview/index.html": {
-      "sha256": "565e29bff4ca112091496de5b32599e9ec569de703f95109d202a57b1092ebc6",
+      "sha256": "e1427dcb3d98f37a3c5c62b250d84b1e4e4d801bd81a7ccd07ed0a3a4c69e774",
       "bytes": 16279
     },
     "social/open-conventions-avatar-800.png": {

@@ -141,6 +141,8 @@ def write_files(folder, files, findings, out):
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         create_file(path, content if isinstance(content, bytes) else content.encode("utf-8"))
+        if rel == "scripts/release":
+            path.chmod(0o755)
         written += 1
         print(f"written: {rel}", file=out)
         findings.note(rel, "written")
@@ -156,8 +158,23 @@ def check_target_folder(folder, target, force):
                          "replaces a file.")
 
 
+def own_gate(script, tool, packs):
+    """scripts/release with the check of the handbook as its gate; the pack reference brings scripts/check."""
+    if "reference" in packs:
+        return script
+    return (script.replace("# Another check gate than scripts/check: add --gate '<command>'.",
+                           "# The gate is the check of the handbook; without --gate it is a scripts/check of your own.")
+            .replace(' "$@"\n', f' --gate {toml_string(f"{tool} build . --check")} "$@"\n'))
+
+
 def init(args, out):
     """Writes a minimal handbook repository that check and build pass once handbook-base is vendored."""
+    try:
+        from oc_publish import script as release_script  # only a release of handbook-base ships it, for this command
+    except ModuleNotFoundError:
+        raise UsageError("a new handbook starts with a release of handbook-base; this tool belongs to the handbook of an "
+                         "organisation", "Run init with dist/tools/handbook.py of a handbook-base release. A repository "
+                         "that follows this handbook starts with init-repository.") from None
     findings, folder = Findings(), Path(os.path.abspath(args.dir))
     name, copyright_line = args.name.strip(), args.copyright.strip()
     if not name:
@@ -197,11 +214,14 @@ def init(args, out):
 
     params = []
     for key, (spec, owner) in sorted(declared_params(catalogue, packs).items()):
+        if key == "prose_language" and args.language.split("-")[0] != CANONICAL:
+            continue  # set below: a German handbook is written in German
         choice = f" One of {', '.join(map(str, spec['enum']))}." if "enum" in spec else ""
         params.append(f"# {key} = {toml_value(spec['default'])}   # {owner}: {spec.get('description', '')}{choice}")
     holders = toml_string(copyright_line)
     handbook_toml = "\n".join([
         f"# The handbook profile of {name} (external/handbook-base/spec/profiles.md), started by handbook.py init.",
+        f"release = {toml_string(release)}   # the name of the release; its version is in VERSION",
         f"packs = {toml_value(packs)}",
         "",
         "[standard]",
@@ -213,12 +233,10 @@ def init(args, out):
         f"copyright = {holders}",
         f"licence = {toml_string(args.licence)}   # the licence of the organisation's own texts; LICENSES/{args.licence}.txt",
         "",
-        "[release]",
-        f"name = {toml_string(release)}   # the version of the release is in VERSION",
-        "",
         "[params]",
         "# The parameters of the rules and kit components of the packs, with their defaults; remove the",
         "# # of a line to set a value.",
+        *([f"prose_language = {toml_string(args.language)}"] if args.language.split("-")[0] != CANONICAL else []),
         *params,
     ]) + "\n"
     exceptions_toml = "\n".join([
@@ -261,7 +279,7 @@ def init(args, out):
         wrapped(t("agents_read_handbook", organisation=name)),
         f"## {t('commands')}",
         "\n".join(wrapped(f"`{command}` – {t(key)}", "- ") for command, key in [
-            ("vendir sync", "command_vendir"),
+            ("vendir sync --lazy=false", "command_vendir"),
             (f"{tool} check . --json", "command_check"),
             (f"{tool} build .", "command_build"),
             (f"{tool} apply .", "command_apply"),
@@ -274,7 +292,7 @@ def init(args, out):
     ]) + "\n"
     readme_md = "\n\n".join([
         f"# {t('handbook', organisation=name)}",
-        wrapped(t("readme_intro", organisation=name, version=version)),
+        wrapped(t("readme_intro", organisation=name)),
         "\n".join(wrapped(f"`{file}`: {t(key)}", "- ") for file, key in [
             ("handbook.toml", "readme_profile"), ("exceptions.toml", "readme_exceptions"),
             ("rules/`, `amend/`, `kit/", "readme_rules"), ("VERSION", "readme_version"),
@@ -311,6 +329,8 @@ def init(args, out):
     files = {
         "handbook.toml": handbook_toml,
         "VERSION": "0.1.0\n",
+        "scripts/release": own_gate(release_script("external/handbook-base/tools/oc_publish.py",
+                                                   t("handbook", organisation=name)), tool, packs),
         "exceptions.toml": exceptions_toml,
         "repository.toml": repository_toml,
         "AGENTS.md": agents_md,
@@ -407,7 +427,7 @@ def init_repository(args, out):
             wrapped(t("agents_read", folder=base)),
             f"## {t('commands')}",
             "\n".join(wrapped(f"`{command}` – {t(key)}", "- ") for command, key in [
-                ("vendir sync", "command_vendir"),
+                *([("vendir sync --lazy=false", "command_vendir")] if args.source or (folder / "vendir.yml").is_file() else []),
                 (f"{tool} apply . --check", "command_apply_check"),
                 (f"{tool} audit {base} .", "command_audit"),
             ]),
@@ -458,7 +478,7 @@ def init_repository(args, out):
     if not args.licence:
         findings.note("REUSE.toml", "not written: pass --licence and --copyright to write it")
     if agents.is_file() and "AGENTS.md" not in files and "AGENTS.md" not in scaffolds:
-        text = agents.read_text(encoding="utf-8")
+        text = agents.read_text(encoding="utf-8", errors="replace")
         if ".agents/handbook.md" not in text:
             message = "does not tell agents to read .agents/handbook.md"
             hint = f"Start AGENTS.md with: {t('agents_read', folder=base)}"

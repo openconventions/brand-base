@@ -16,6 +16,7 @@ from .base import DEFAULT_HANDBOOK_DIR, STANDARD_URL, TOOL, Findings, UsageError
 from .build import command_build
 from .check import compare_ids, compare_releases
 from .init import KINDS, init, init_repository
+from .labels import localised_finding
 from .profile import Handbook, ReleaseHandbook
 from .report import render_report
 from .update import update
@@ -40,7 +41,7 @@ def parser():
                              help="SPDX identifier of the licence of the organisation's own texts, or LicenseRef-…")
     init_parser.add_argument("--copyright", required=True, help='copyright line of those texts, such as "2026 Example Co"')
     init_parser.add_argument("--language", default="en", help="BCP 47 language of the handbook (default: en)")
-    init_parser.add_argument("--packs", default="core", help="comma-separated packs; core is always added")
+    init_parser.add_argument("--packs", default="core,agents", help="comma-separated packs; core is always added")
     init_parser.add_argument("--release", help="release name <owner>/<repository> (default: <name>/handbook)")
     init_parser.add_argument("--visibility", choices=("private", "public"), default="private",
                              help="visibility of the handbook repository (default: private)")
@@ -88,11 +89,13 @@ def parser():
     update_parser.add_argument("version", nargs="?", help="release of handbook-base, such as 1.2.0 (default: the latest)")
     audit_parser = command("audit", "list deviations and audit repositories")
     audit_parser.add_argument("profile", type=Path, help="folder with handbook.toml, or a built handbook release; "
-                              "checks run only from a release outside the audited repositories")
+                              "checks run from a release outside the audited repositories, or from the one this tool lies in")
     audit_parser.add_argument("repos", type=Path, nargs="*", help="repository folders to audit")
     audit_parser.add_argument("--report", type=Path, metavar="FILE", help="also write the conformance report as JSON")
     audit_parser.add_argument("--markdown", type=Path, metavar="FILE",
-                              help="also write the conformance report as Markdown (without --json it goes to stdout)")
+                              help="also write the conformance report as Markdown")
+    audit_parser.add_argument("--verbose", action="store_true", help="print the whole conformance report instead of only "
+                              "the errors and warnings")
     audit_parser.add_argument("--today", type=datetime.date.fromisoformat, default=datetime.date.today(),
                               help="date to check expiry against (default: today)")
     audit_parser.add_argument("--no-checks", action="store_true",
@@ -152,7 +155,7 @@ def run(args, out, err):
     errors = hb.findings.count("error")
     # The audit reports check errors along with its own findings, as long as the profile loaded.
     if args.command == "check" or (errors and (args.command == "build" or not hb.loaded)):
-        hb.findings.print(out if args.command == "check" else err, args.verbose if args.command != "audit" else True)
+        hb.findings.print(out if args.command == "check" else err, args.verbose)
         rules = len(hb.handbook_rules()) if hb.loaded else 0
         components = len(hb.kit_components()) if hb.loaded else 0
         print(f"check: {args.profile}: {errors} error(s), {hb.findings.count('warning')} warning(s), "
@@ -164,7 +167,13 @@ def run(args, out, err):
     report = audit(hb, args.repos, args.today, checks=not args.no_checks, network=args.network,
                    strict=args.strict, complete=args.complete)
     markdown = render_report(report, hb.text, hb.findings.items)
-    out.write(markdown)
+    if args.verbose:
+        out.write(markdown)
+    else:
+        shown = Findings()  # in the handbook's language, like the report
+        for item in hb.findings:
+            shown.add(item.level, item.where, *localised_finding(item, hb.text))
+        shown.print(out, notes=False)
     if args.report:
         args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
                                newline="\n")

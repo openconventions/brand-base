@@ -4,7 +4,14 @@
   "title": "Rule front matter",
   "description": "The TOML front matter of a canonical rule file (English for the catalogue, the handbook's language for own rules), parsed to JSON.",
   "type": "object",
-  "required": ["id", "pack", "level", "revision", "title", "short"],
+  "required": [
+    "id",
+    "pack",
+    "level",
+    "revision",
+    "title",
+    "short"
+  ],
   "additionalProperties": false,
   "properties": {
     "id": {
@@ -12,8 +19,17 @@
       "pattern": "^(X-)?[A-Z]{2,6}-[1-9][0-9]*$",
       "description": "Catalogue rules use <FAMILY>-<n>; own rules of an organisation start with X-."
     },
-    "pack": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-    "level": { "enum": ["MUST", "SHOULD", "MAY"] },
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "level": {
+      "enum": [
+        "MUST",
+        "SHOULD",
+        "MAY"
+      ]
+    },
     "core": {
       "type": "boolean",
       "default": false,
@@ -22,49 +38,110 @@
     "applies_to": {
       "type": "object",
       "description": "Optional: without it, the rule applies to every repository (all kinds, all visibilities).",
-      "default": { "kind": ["all"], "visibility": ["all"] },
-      "required": ["kind", "visibility"],
+      "default": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "required": [
+        "kind",
+        "visibility"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "enum": ["all", "code", "docs", "assets", "data", "infra"] }
+          "items": {
+            "enum": [
+              "all",
+              "code",
+              "docs",
+              "assets",
+              "data",
+              "infra"
+            ]
+          }
         },
         "visibility": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "enum": ["all", "private", "public"] }
+          "items": {
+            "enum": [
+              "all",
+              "private",
+              "public"
+            ]
+          }
         }
       }
     },
-    "revision": { "type": "integer", "minimum": 1 },
-    "status": { "enum": ["draft", "active", "deprecated", "retired"], "default": "active" },
-    "title": { "type": "string", "minLength": 1, "description": "At most 80 characters are recommended; check warns about a longer one." },
-    "short": { "type": "string", "minLength": 1, "description": "At most 120 characters are recommended; check warns about a longer one." },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "active",
+        "deprecated",
+        "retired"
+      ],
+      "default": "active"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "At most 80 characters are recommended; check warns about a longer one."
+    },
+    "short": {
+      "type": "string",
+      "minLength": 1,
+      "description": "At most 120 characters are recommended; check warns about a longer one."
+    },
     "replaced_by": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^(X-)?[A-Z]{2,6}-[1-9][0-9]*$" }
+      "items": {
+        "type": "string",
+        "pattern": "^(X-)?[A-Z]{2,6}-[1-9][0-9]*$"
+      }
     },
     "checks": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(:[a-z0-9-]+)?$" }
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(:[a-z0-9-]+)?$"
+      }
     },
     "params": {
       "type": "object",
-      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
       "additionalProperties": {
         "type": "object",
-        "required": ["description", "default"],
+        "required": [
+          "description",
+          "default"
+        ],
         "additionalProperties": false,
         "properties": {
-          "description": { "type": "string", "minLength": 1 },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
           "default": {},
-          "enum": { "type": "array", "minItems": 1 },
+          "enum": {
+            "type": "array",
+            "minItems": 1
+          },
           "order": {
             "type": "array",
             "minItems": 2,
@@ -77,24 +154,6 @@
           }
         }
       }
-    },
-    "mappings": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["framework", "id"],
-        "additionalProperties": false,
-        "properties": {
-          "framework": { "type": "string", "minLength": 1 },
-          "id": { "type": "string", "minLength": 1 }
-        }
-      }
-    },
-    "review_by": { "type": "string", "format": "date" },
-    "must_from": {
-      "type": "string",
-      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$",
-      "description": "Announces that this SHOULD rule becomes a MUST rule in this version of the catalogue (or, for an own rule, of the handbook)."
     }
   }
 }

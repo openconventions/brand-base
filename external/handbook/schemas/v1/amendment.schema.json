@@ -18,10 +18,6 @@
       "$ref": "rule.schema.json#/properties/applies_to",
       "description": "Optional: the repository kinds and visibility the text applies to, within those the rule applies to."
     },
-    "widen": {
-      "$ref": "rule.schema.json#/properties/applies_to",
-      "description": "Optional: a wider applies_to of the rule for the whole organisation: every kind and visibility of the rule's own, and more."
-    },
     "short": {
       "type": "string",
       "minLength": 1,

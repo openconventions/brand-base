@@ -20,6 +20,3 @@ The handbook of this repository lives in `external/handbook/`; its core for agen
    - the change would leave a `SHOULD` rule: tell the operator and propose an `[[explanation]]`
      with `rule` and `reason` for `repository.toml`.
 4. If a listed deviation no longer applies after the change, propose to remove it.
-
-Precedence decides where rules leave room: the operator, then `AGENTS.md`, then the handbook,
-then the catalogue. Precedence never replaces a deviation.

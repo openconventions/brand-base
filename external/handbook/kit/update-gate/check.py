@@ -8,9 +8,8 @@ command, optionally prefixed by `nix develop --command`; neither that step nor i
 condition, lets a failure pass or uses a shell of its own; the push trigger has no path filter; and
 outside jobs that run only for version tags the workflow has no secrets and no write rights. A
 repository with a `renovate.json` but no such workflow gets a warning: Renovate then merges nothing
-by itself. A defect of a workflow that runs for those branches is an error, which the audit turns into
-a warning while CI-3 is a SHOULD rule, unless the organisation names this check in `[kit] strict` of
-its handbook.toml (spec/kit.md); a workflow that cannot be read is a warning. Each finding about a
+by itself. A defect of a workflow that runs for those branches is an error; a workflow that cannot be
+read is a warning. Each finding about a
 workflow carries an aspect, gate (does the whole gate run) or safety (secrets, write rights), so that a
 repository that splits its gate on purpose explains only `update-gate:gate`. Needs PyYAML
 (requirements of the component). The check finds mistakes in workflows the organisation writes

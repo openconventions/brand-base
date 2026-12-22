@@ -88,19 +88,9 @@
       }
     },
     "release": {
-      "type": "object",
-      "description": "The handbook release this profile builds. Its version comes from the file VERSION next to handbook.toml.",
-      "required": [
-        "name"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$",
-          "description": "<owner>/<repository>, as in the release manifest."
-        }
-      }
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$",
+      "description": "The name of the handbook release this profile builds, <owner>/<repository>, as in its manifest. The version comes from the file VERSION next to handbook.toml."
     },
     "settings": {
       "type": "object",
@@ -132,11 +122,6 @@
               "type": "integer",
               "minimum": 1,
               "description": "Optional budget: check reports a core with more lines."
-            },
-            "max_words": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "Optional budget: check reports a core with more words."
             }
           }
         },
@@ -234,15 +219,6 @@
             "pattern": "^[a-z][a-z0-9-]*$"
           },
           "description": "Catalogue kit components that the organisation leaves out of its handbook; deselecting one is not a deviation."
-        },
-        "strict": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*$"
-          },
-          "description": "Catalogue checks whose errors count like level = \"error\" of the component, also about SHOULD rules."
         }
       }
     },
