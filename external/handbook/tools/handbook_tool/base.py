@@ -62,7 +62,8 @@ except ImportError as missing:  # the tool cannot run: exit code 2, as tooling.m
         hint = (f"{missing.name}.py of common is missing next to {TOOL}: vendor the release again unchanged, "
                 "or run vendir sync in handbook-base.")
     else:
-        hint = "Run the tool with Python 3.11 or later and jsonschema 4.18 or later, as the dev shell provides."
+        hint = ("The tool needs Python 3.11 or later and jsonschema 4.18 or later: pip install \"jsonschema>=4.18\" "
+                "\"pyyaml>=6\" (in a virtual environment), or the dev shell of the repository.")
     if "--json" in sys.argv:
         print(json.dumps({"tool": TOOL, "version": base_version(), "command": "", "target": "", "ok": False,
                           "findings": [{"level": "error", "where": TOOL, "message": message, "hint": hint}]}))
@@ -89,7 +90,8 @@ TOOLS_LICENCE = "Apache-2.0"  # the tools and schemas that a handbook release sh
 
 RULE_ID = re.compile(r"^(?P<own>X-)?(?P<family>[A-Z]{2,6})-(?P<n>[1-9][0-9]*)$")
 RULE_FILE = re.compile(r"^(?P<id>[^.]+)\.(?P<lang>[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\.md$")
-BUILTIN_PARAMS = ("release_version", "release_name")  # filled in by the build; nothing declares them
+# filled in by the build; nothing declares them
+BUILTIN_PARAMS = ("release_version", "release_name", "organisation", "repositories", "licence", "copyright")
 PARAM = re.compile(r"(?<!\$)\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}")  # other {{…}} and ${{…}} stay text
 QUOTED_PARAM = re.compile(r"\"\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}\"")  # "{{name}}": a JSON value in a template
 DEFAULT_REFERENCE = re.compile(r"^\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}$")  # a default that is another parameter's value
@@ -140,7 +142,7 @@ def spec_doc(document, section=None):
 
 
 AMENDMENT_HINT = ("Write {where} as amend/<ID>.<lang>.md: a +++ front matter block with rule = \"<ID>\" "
-                  "(and optionally applies_to and widen), then the text in Markdown without first- or "
+                  "(and optionally short and applies_to), then the text in Markdown without first- or "
                   "second-level headings ({spec}).")
 RULE_FORMAT_HINT = ("Write the file in the rule format: a +++ front matter block, then the sections "
                     "## Rule, ## Why and optionally ## Example ({spec}).")

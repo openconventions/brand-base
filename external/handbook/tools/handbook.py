@@ -7,7 +7,7 @@
     handbook.py build <profile-dir> [--out <dist>] [--check] [--since <previous dist or a file of old IDs>] [--verbose]
     handbook.py update <profile-dir> [<version of handbook-base>]
     handbook.py audit <profile-dir or release-dir> [<repo-dir> ...] [--report <file.json>]
-                      [--markdown <file.md>] [--today YYYY-MM-DD] [--no-checks] [--network] [--strict] [--all]
+                      [--markdown <file.md>] [--verbose] [--today YYYY-MM-DD] [--no-checks] [--network] [--strict] [--all]
     handbook.py apply <repo-dir> [--check]
 
 Every command takes --json: it then prints one findings object (findings.schema.json of common)

@@ -9,17 +9,17 @@ directories:
       - v0.5.0
     path: common
   - git:
-      commitTitle: 'feat(brand): release the Open Conventions identity v1.0.0...'
-      sha: e3567938ba2048a3e482f2dadd5848952aa34d9f
+      commitTitle: 'feat: release 1.0.2 (#2)...'
+      sha: bb348ab2a180bcfb62a797792602201a12e6efd0
       tags:
-      - v1.0.0
+      - v1.0.2
     path: brand
-  - configDigest: 0eb3a2d9815ce69c300bf476b07072e8847fde571e60f2733180937d64940cec
+  - configDigest: 6024e62f6595faed95e1bf6c3f0129ac3b67700b75c356d8b010d9fdaee9ee34
     git:
-      commitTitle: 'feat: one check gate for every repository, release 0.1.1 (#2)...'
-      sha: f44434e6d95c2fbe4eb156af8c43c140d53d35fd
+      commitTitle: 'feat!: release 0.2.0 (#3)...'
+      sha: e8b2e6d1f4118a9210b64080a2edfccccffa7393
       tags:
-      - v0.1.1
+      - v0.2.0
     path: handbook
   path: external
 kind: LockConfig

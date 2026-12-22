@@ -180,11 +180,18 @@ def apply(repo, check, out):
                 if component["delivery"] == "reference":
                     link = os.path.relpath(vendored, dest.parent.resolve())
                     state = link_state(dest, vendored)
-                    if state == "ok":
-                        note("ok", path, f" -> {link}")
+                    if state in ("ok", "copy"):
+                        note("ok", path, f" -> {link}" if state == "ok" else f" (a copy of {base}{target['source']})")
                     elif state == "missing" and not check:
                         dest.parent.mkdir(parents=True, exist_ok=True)
-                        dest.symlink_to(link)
+                        try:
+                            dest.symlink_to(link)
+                        except OSError:  # Windows without Developer Mode: a copy does the same until the next release
+                            create_file(dest, vendored.read_bytes())
+                            dest.chmod(vendored.stat().st_mode & 0o777)
+                            done["copied"] += 1
+                            note("copied", path, f" (no symbolic links here; copy it again after an update of {base})")
+                            continue
                         done["linked"] += 1
                         note("linked", path, f" -> {link}")
                     elif state == "missing":
@@ -197,6 +204,16 @@ def apply(repo, check, out):
                         problem(path, f"{state} -> {link}; kept, remove it or deselect {cid}",
                                 f"Remove {path} and run handbook.py apply again, or add {cid} to kit.deselect "
                                 f"in {REPOSITORY_FILE}.")
+                elif dest.is_symlink() and dest.exists() and dest.resolve() == vendored.resolve():
+                    # A link of an earlier release, in which the component was a reference: a copy says the same.
+                    if check:
+                        note("would copy", path, f" (scaffold of {cid}, in place of the link into {base})")
+                        continue
+                    dest.unlink()
+                    create_file(dest, vendored.read_bytes())
+                    dest.chmod(vendored.stat().st_mode & 0o777)
+                    done["copied"] += 1
+                    note("copied", path, f" (scaffold of {cid}, in place of the link into {base})")
                 elif dest.exists() or dest.is_symlink():
                     differs = dest.is_symlink() or not dest.is_file() or dest.read_bytes() != vendored.read_bytes()
                     note("kept", path, f" (scaffold of {cid}, owned by the repository"

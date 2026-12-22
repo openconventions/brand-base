@@ -1,5 +1,4 @@
-# Base EditorConfig of the handbook kit (https://editorconfig.org). A repository that needs other
-# settings deselects the component in repository.toml and keeps its own .editorconfig.
+# Editor settings of this repository (https://editorconfig.org), from the handbook kit; change them as needed.
 root = true
 
 [*]
@@ -18,9 +17,6 @@ indent_style = tab
 
 [*.{bat,cmd}]
 end_of_line = crlf
-
-[*.md]
-max_line_length = off
 
 # Vendored releases must keep their bytes, or they no longer verify against their manifest.
 [{external/**,vendir.lock.yml}]

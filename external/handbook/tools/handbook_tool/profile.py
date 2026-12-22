@@ -15,7 +15,7 @@ from .base import (
 )
 from .build import Rendering
 from .check import ProfileChecks, order_matches
-from .files import load_schemas, parse_amendment_file, parse_rule_file, read_toml, safe_path, validate
+from .files import front_matter, load_schemas, parse_amendment_file, parse_rule_file, read_toml, safe_path, validate
 from .labels import Locale
 from .model import Component, InRepository, Rule
 from .text import LEGEND_PLACES, candidates, is_sentence
@@ -34,7 +34,7 @@ class Handbook(ProfileChecks, Rendering):
         self.declared = {}  # parameter name -> declaration, from rules and kit components
         self.rule_params = set()  # names declared by rules
         self.own_area_titles = {}
-        self.pages = {}  # key -> (title, text) of pages/<key>.md
+        self.pages = {}  # key -> (title, text), of the catalogue and of pages/<key>.md
         self.amendments = {}  # rule ID -> the amendment of amend/<ID>.<lang>.md in the handbook's language
         self.pack_texts = {}  # rule ID -> {(pack, language): text} of the catalogue's texts of adopted packs
         self.amendment_texts = []  # (file, text) of every file in amend/, for the check of emojis
@@ -66,7 +66,7 @@ class Handbook(ProfileChecks, Rendering):
 
     @property
     def release(self):
-        return {"name": self.profile["release"]["name"], "version": self.version}
+        return {"name": self.profile["release"], "version": self.version}
 
     def in_handbook(self, rule):
         return rule.meta["pack"] in self.packs and rule.meta["status"] in APPLIES
@@ -157,9 +157,13 @@ class Handbook(ProfileChecks, Rendering):
         return PARAM.sub(value, QUOTED_PARAM.sub(lambda match: value(match, quoted=True), text))
 
     def builtin(self, name):
-        """The value of a built-in parameter: release_version from VERSION, release_name from [release]."""
-        return {"release_version": self.version,
-                "release_name": self.profile.get("release", {}).get("name", "")}[name]
+        """The value of a built-in parameter: release_version from VERSION, the others from handbook.toml."""
+        organisation = self.profile["organisation"]
+        return {"release_version": self.version, "release_name": self.profile["release"],
+                "organisation": organisation["name"], "licence": organisation["licence"],
+                "copyright": self.copyright[0],
+                "repositories": organisation.get("repositories", "https://git.example.com/<organisation>").rstrip("/"),
+                }[name]
 
     def handbook_dir(self):
         value = str(self.param("handbook_dir", DEFAULT_HANDBOOK_DIR))
@@ -199,10 +203,6 @@ class Handbook(ProfileChecks, Rendering):
         """Catalogue components that the organisation leaves out of its handbook (kit.deselect)."""
         return set(self.profile.get("kit", {}).get("deselect", []))
 
-    def kit_strict(self):
-        """Catalogue checks whose errors count like level = "error" (kit.strict)."""
-        return list(self.profile.get("kit", {}).get("strict", []))
-
     def targets(self, component):
         """[(file in the release, path in the repository)] with parameters filled in; the first is
         InRepository for a target that links to a folder of the repository."""
@@ -236,6 +236,8 @@ class Handbook(ProfileChecks, Rendering):
                     "dist/ folder of a release), or correct standard.source in handbook.toml.")
             return False
         self.schemas, self.registry = load_schemas(self.source)
+        if self._old_forms():
+            return False
         if not self.validate("handbook.schema.json", self.profile, "handbook.toml"):
             return False
         version = self.dir / "VERSION"
@@ -243,7 +245,7 @@ class Handbook(ProfileChecks, Rendering):
             f.error("VERSION", "is missing; it holds the version of the handbook release",
                     "Create VERSION next to handbook.toml with the version of the next release, such as 0.1.0.")
             return False
-        self.version = version.read_text(encoding="utf-8").strip()
+        self.version = version.read_bytes().decode("utf-8", "replace").strip()
         if not VERSION.match(self.version):
             f.error("VERSION", f"'{self.version}' is not a version X.Y.Z without leading zeros",
                     "Write the version of the next release, such as 1.0.0, as the only line of VERSION.")
@@ -274,8 +276,8 @@ class Handbook(ProfileChecks, Rendering):
         self._load_components(self.source / "kit", "catalogue")
         self._load_components(self.dir / "kit", "own")
         self._assign_areas()
-        self._load_pages()
         self._check_profile()
+        self._load_pages()
         self._load_amendments()
         self._check_kit()
         self._check_locales()
@@ -285,6 +287,42 @@ class Handbook(ProfileChecks, Rendering):
         self._check_core_choice()
         self._check_core_size()
         return True
+
+    def _old_forms(self):
+        """Whether handbook.toml has a form of before 0.7.0; an error says what replaces it."""
+        release, kit = self.profile.get("release"), self.profile.get("kit")
+        found = []
+        if isinstance(release, dict):
+            found.append(("[release] is now one line", f'Remove [release] and write release = "{release.get("name", "")}" '
+                          "above the first table of handbook.toml, next to packs."))
+        if isinstance(kit, dict) and "strict" in kit:
+            found.append(("kit.strict no longer exists: a check says itself whether its errors count",
+                          "Remove strict from [kit] in handbook.toml; update-gate and workflow-pins report errors now."))
+        if "max_words" in self.setting_table("core"):
+            found.append(("settings.core.max_words no longer exists", "Remove max_words from [settings.core] in handbook.toml."))
+        if "markdown_max_line_length" in self.profile.get("params", {}):
+            found.append(("params.markdown_max_line_length no longer exists: .editorconfig belongs to each repository",
+                          "Remove it from [params] in handbook.toml and set the length in .editorconfig."))
+        if "data" in self.profile.get("packs", []):
+            found.append(("the pack data is now named research-data", 'Write "research-data" instead of "data" in packs.'))
+        for message, hint in found:
+            self.findings.error("handbook.toml", message, hint)
+        return bool(found)
+
+    def setting_table(self, name):
+        table = self.profile.get("settings", {})
+        table = table.get(name, {}) if isinstance(table, dict) else {}
+        return table if isinstance(table, dict) else {}
+
+    def _choose_defaults(self):
+        """default_when of a component's option: another default where a parameter has a certain value, such as
+        the triggers of the check workflow, which follow from ci_runs."""
+        for spec in self.declared.values():
+            for case in spec.get("default_when", []):
+                other = self.declared.get(case["param"])
+                if other and self.param(case["param"], other["default"]) == case["value"]:
+                    spec["default"] = case["default"]
+                    break
 
     def _load_structure(self):
         """Packs, families and areas of catalog.toml."""
@@ -533,13 +571,13 @@ class Handbook(ProfileChecks, Rendering):
                 rule.area = own_areas.get(rule.family, "own")
 
     def _load_pages(self):
-        """pages/<key>.md: own text that is no rule, such as how a repository is created, in the handbook's
-        language; the build writes it into agents/<key>.md and docs/<key>.md and lists it."""
+        """Text that is no rule, such as how a repository is created: catalog/pages/<key>.<lang>.md of the
+        adopted packs and pages/<key>.md of the organisation, which replaces a page of the catalogue with the
+        same key. The build writes each into agents/<key>.md and docs/<key>.md and lists it."""
         f, root, self.pages = self.findings, self.dir / "pages", {}
-        if not root.is_dir():
-            return
+        self._load_catalogue_pages(self.source / "catalog" / "pages")
         areas = set(self.catalog.get("areas", {})) | set(self.own_areas.values()) | {"own"}
-        for path in sorted(root.iterdir()):
+        for path in sorted(root.iterdir()) if root.is_dir() else []:
             where, key = self.rel(path), path.stem
             if path.suffix != ".md" or not re.match(r"^[a-z][a-z0-9-]*$", key) or not path.is_file():
                 f.error(where, "pages are Markdown files pages/<key>.md with a key of lower-case letters, digits "
@@ -552,7 +590,7 @@ class Handbook(ProfileChecks, Rendering):
                         f"Rename {where} to a key other than an area key and {', '.join(reserved)}.")
                 continue
             try:
-                text = path.read_text(encoding="utf-8").strip("\n")
+                text = self.fill(path.read_text(encoding="utf-8").strip("\n"))
             except (OSError, UnicodeDecodeError):
                 f.error(where, "is not a readable UTF-8 text", f"Save {where} as UTF-8 text.")
                 continue
@@ -560,7 +598,38 @@ class Handbook(ProfileChecks, Rendering):
                 f.error(where, "does not start with its title, a heading '# …'",
                         f"Start {where} with a line '# <title>'.")
                 continue
+            unknown = sorted({name.strip() for name in PARAM.findall(text)})  # fill has replaced the known ones
+            if unknown:
+                f.warning(where, f"no parameter is named {', '.join(unknown)}; the page keeps the braces",
+                          f"Correct the name in {where}, or leave it if the page shows such braces on purpose.")
             self.pages[key] = (text.split("\n", 1)[0][2:].strip(), text)
+
+    def _load_catalogue_pages(self, root):
+        """The catalogue's pages: front matter pack and, optionally, param = { <name> = <value> } for a page
+        that only a value of a parameter needs, then the text with {{parameters}}."""
+        texts = {}
+        for path in sorted(root.glob("*.md")):
+            match = re.match(r"^([a-z][a-z0-9-]*)\.([A-Za-z0-9-]+)\.md$", path.name)
+            try:
+                meta, lines = front_matter(path)
+            except (OSError, ValueError) as error:
+                self.findings.error(self.rel(path), str(error), CATALOGUE_HINT)
+                continue
+            text = "\n".join(lines).strip("\n")
+            if not match or "pack" not in meta or set(meta) - {"pack", "param"} or not text.startswith("# "):
+                self.findings.error(self.rel(path), "is not a page <key>.<lang>.md with pack, optionally param, and a "
+                                    "title", CATALOGUE_HINT)
+                continue
+            wanted = all(name in self.declared and self.param(name, self.declared[name]["default"]) == value
+                         for name, value in meta.get("param", {}).items())
+            if meta["pack"] in self.packs and wanted:
+                texts.setdefault(match[1], {})[match[2]] = text
+        for key, found in texts.items():
+            lang = next((lang for lang in [*candidates(self.profile["standard"]["language"]), CANONICAL] if lang in found),
+                        None)
+            if lang:
+                text = self.fill(found[lang])
+                self.pages[key] = (text.split("\n", 1)[0][2:].strip(), text)
 
     def _load_amendments(self):
         """amend/<ID>.<lang>.md: the organisation's additions to catalogue rules, one file per rule and
@@ -611,7 +680,7 @@ class Handbook(ProfileChecks, Rendering):
                 f.error(first, f"the amendment of {rule_id} has files in {', '.join(files)}, but none in the "
                         f"handbook's language {language} or in {CANONICAL}",
                         f"Write the amendment in the handbook's language as amend/{rule_id}.{language}.md, with "
-                        "applies_to and widen if it has them.")
+                        "applies_to if it has one.")
                 continue
             where, meta, body = files[lang]
             if lang != language:
@@ -622,13 +691,9 @@ class Handbook(ProfileChecks, Rendering):
                     f.error(path, f"{', '.join(extra)}: only the canonical file of an amendment, {where}, says where "
                             "it applies", f"Remove {', '.join(extra)} from the front matter of {path}; the file in the "
                             "handbook's language carries them.")
-                if not other_body and not other_meta.get("short") and (other != lang or "widen" not in meta):
+                if not other_body and not other_meta.get("short"):
                     f.error(path, "has no text below its front matter",
-                            f"Write the addition to {rule_id} below the front matter of {path}, or remove the file"
-                            + (" (an amendment without text only widens where the rule applies, with widen)."
-                               if other == lang else "."))
-            if "widen" in meta and not self._widen(rule, meta["widen"], where):
-                continue
+                            f"Write the addition to {rule_id} below the front matter of {path}, or remove the file.")
             scope = meta.get("applies_to")
             if scope and (body or meta.get("short")):
                 own = rule.meta["applies_to"]
@@ -639,8 +704,8 @@ class Handbook(ProfileChecks, Rendering):
                     f.error(where, f"applies_to names {named}, where {rule_id} does not apply; the text of an "
                             "amendment applies only where its rule does",
                             f"Name in applies_to of {where} only kinds and visibility the rule applies to "
-                            f"({'; '.join(', '.join(own[key]) for key in ('kind', 'visibility'))}), or widen the "
-                            "rule with widen.")
+                            f"({'; '.join(', '.join(own[key]) for key in ('kind', 'visibility'))}); a rule for others is "
+                            "an own rule.")
                     continue
             short = (meta.get("short") or "").strip()
             if "short" in meta and not short:
@@ -658,28 +723,6 @@ class Handbook(ProfileChecks, Rendering):
             self.amendments[rule_id] = {"file": where, "language": lang, "text": body,
                                         **({"short": short} if short else {}),
                                         **({"applies_to": scope} if scope and (body or short) else {})}
-
-    def _widen(self, rule, wider, where):
-        """widen of an amendment: the rule then applies to more repositories, never to fewer. Returns
-        whether the scope was accepted."""
-        own = rule.meta["applies_to"]
-
-        def covers(new, old):
-            return "all" in new or ("all" not in old and set(old) <= set(new))
-
-        narrower = [key for key in ("kind", "visibility") if not covers(wider[key], own[key])]
-        if narrower:
-            self.findings.error(where, f"widen leaves out {' and '.join(narrower)} the rule applies to "
-                                f"({'; '.join(', '.join(own[key]) for key in narrower)}); a narrower scope is a "
-                                "deviation", f"Give widen in {where} every kind and visibility of {rule.id} and "
-                                "more, or record the deviation in exceptions.toml.")
-            return False
-        widened = {key: ["all"] if "all" in wider[key] else list(dict.fromkeys([*own[key], *wider[key]]))
-                   for key in ("kind", "visibility")}
-        rule.meta = {**rule.meta, "applies_to": widened}
-        self.findings.note(where, "widens where the rule applies to " + "; ".join(
-            f"{key} {', '.join(values)}" for key, values in widened.items()))
-        return True
 
     def licence_text(self, licence, own):
         """The text of a licence: from the organisation's LICENSES/ for own texts, else the catalogue's."""
@@ -765,12 +808,19 @@ class Handbook(ProfileChecks, Rendering):
         that one value governs the pages people write and the pages the build writes."""
         return self.setting("docs", "emoji_style", self.param("emoji_style", "none"))
 
+    def legend(self):
+        """{place: emoji} of the pages for people: the catalogue's [legend] for the places this handbook has,
+        with the entries of settings.docs.emoji before it."""
+        own = self.setting("docs", "emoji", {})
+        places = {"handbook", *LEGEND_PLACES, "MUST", "SHOULD", "MAY", *self.area_keys(self.handbook_rules()), *self.pages}
+        return {**{key: emoji for key, emoji in self.catalog.get("legend", {}).items() if key in places}, **own}
+
     def emoji(self, *keys):
         """The emoji of the legend for the first of keys that has one, followed by a space, on a page
         for people with emoji_style guided; otherwise nothing."""
         if self.docs_emoji_style() != "guided":
             return ""
-        legend = self.setting("docs", "emoji", {})
+        legend = self.legend()
         return next((f"{legend[key]} " for key in keys if key in legend), "")
 
     def explained_scopes(self, rule):
@@ -808,7 +858,6 @@ class ReleaseHandbook:
             self.organisation, self.packs, self.language = rules["organisation"], rules["packs"], rules["language"]
             for entry in rules["rules"]:
                 meta = {key: entry[key] for key in ("pack", "level", "applies_to", "revision", "status")}
-                meta.update({"must_from": entry["must_from"]} if "must_from" in entry else {})
                 rule = Rule(entry["id"], entry["origin"], None, meta, {}, None)
                 rule.area = entry["area"]
                 self.rules[rule.id] = rule

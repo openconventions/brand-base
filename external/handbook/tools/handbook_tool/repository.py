@@ -59,12 +59,16 @@ def target_problem(repo, path, base):
 
 
 def link_state(dest, vendored):
-    """How dest relates to a relative link to vendored: ok, missing, broken, not a link or other link."""
+    """How dest relates to a relative link to vendored: ok, copy (a file with the same content, for systems
+    without symbolic links), missing, broken, not a link or other link."""
     if dest.is_symlink():
         if os.path.isabs(os.readlink(dest)) or os.path.realpath(dest) != os.path.realpath(vendored):
             return "other link"
         return "ok" if vendored.exists() else "broken"
-    return "not a link" if dest.exists() else "missing"
+    if not dest.exists():
+        return "missing"
+    same = dest.is_file() and vendored.is_file() and dest.read_bytes() == vendored.read_bytes()
+    return "copy" if same else "not a link"
 
 
 def licences_problem(repo):

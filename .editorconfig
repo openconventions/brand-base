@@ -1,1 +1,29 @@
-external/handbook/kit/editorconfig/editorconfig
+# Editor settings of this repository (https://editorconfig.org), from the handbook kit; change them as needed.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_size = 4
+
+[{Makefile,*.mk,*.go}]
+indent_style = tab
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# Vendored releases must keep their bytes, or they no longer verify against their manifest.
+[{external/**,vendir.lock.yml}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+max_line_length = unset

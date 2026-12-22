@@ -172,7 +172,7 @@ def audit_licences(f, repo, name, base):
                 say(f, "warning", f"{name}/LICENSES/{path.name}", "licence_unused", file=f"{name}/LICENSES/{path.name}")
     try:
         reuse = tomllib.loads((repo / "REUSE.toml").read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
+    except (OSError, ValueError):
         return
     probe = f"{posixpath.normpath(base)}/{oc_release.MANIFEST}"
     for annotation in reuse.get("annotations", []):
@@ -239,8 +239,6 @@ def audit_repository(hb, repo, name, declaration, exceptions, explanations, chec
             entry["status"] = "not needed"
         else:
             entry["status"] = "explained"
-            if "must_from" in rule.meta:
-                say(f, "warning", where, "becomes_must", version=rule.meta["must_from"], **values)
         if rule is not None and "revision" in item:
             entry["revision"] = item["revision"]
             if item["revision"] > rule.revision:
@@ -298,6 +296,8 @@ def audit_repository(hb, repo, name, declaration, exceptions, explanations, chec
         elif not explained:
             say(f, advice(hb), name, "no_release", base=base, repository=name)
         return result
+    if private_handbook(hb) and declaration and declaration["visibility"] == "public":
+        say(f, "warning", f"{name}/{base}", "private_handbook", folder=f"{name}/{base}", repository=name)
     problems = oc_release.verify(repo / base)
     for problem in problems:
         say(f, "error", f"{name}/{base}", "release_problem", problem=problem, folder=f"{name}/{base}")
@@ -430,6 +430,14 @@ def audit_params(hb, name, declaration, deviating, outside, result):
                     rules=", ".join(missing), **values)
 
 
+def private_handbook(hb):
+    """Whether the audited handbook is a repository that declares itself private; a release does not say."""
+    try:
+        return tomllib.loads((hb.dir / REPOSITORY_FILE).read_text(encoding="utf-8")).get("visibility") == "private"
+    except (OSError, ValueError):
+        return False
+
+
 def audit_kit(hb, repo, name, declaration, base, result):
     """Checks the links of the reference components that apply to the repository."""
     f = hb.findings
@@ -472,7 +480,7 @@ def audit_kit(hb, repo, name, declaration, base, result):
             elif state == "not a link" and link_as_text(repo / path, os.path.relpath(
                     repo / base / source, (repo / path).parent.resolve())):
                 say(f, "warning", where, "link_as_text", **values)
-            elif state != "ok":
+            elif state not in ("ok", "copy"):
                 say(f, "warning", where, "link_other", state=state, **values)
     audit_stale_links(f, repo, name, base, {path for c in components for _, path in hb.targets(c) if path})
 
