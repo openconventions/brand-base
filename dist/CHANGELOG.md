@@ -6,6 +6,13 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+### Changed
+
+- That a rebuild of the same tag gives the same files is a recommendation now, no longer a duty. The
+  tool and the releases stay as they are.
+
 ## [0.4.0] - 2026-12-22
 
 A safer check of SVG files, fewer false alarms and a quick start that works as written.
