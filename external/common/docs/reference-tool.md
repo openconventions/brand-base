@@ -60,8 +60,8 @@ scripts/release --publish    # also push the tag and create the GitHub release
 ```
 
 1. It refuses a working tree with uncommitted changes, a `VERSION` without its section in
-   `CHANGELOG.md`, a `dist/` that does not verify, holds another version or is not in Git, and a tag
-   that marks another commit or that only `origin` has; it says how to go on.
+   `CHANGELOG.md`, a `dist/` that does not verify, holds another version or is not completely in
+   Git, and a tag that marks another commit or that only `origin` has; it says how to go on.
 2. It runs the check gate: `scripts/check`, or the command after `--gate`, such as
    `--gate "nix flake check"`. The gate does not see `GH_TOKEN` and `GITHUB_TOKEN`.
 3. It writes the notes, the section of the version, and the ZIP of `dist/` (`deterministic_zip`)
@@ -86,9 +86,10 @@ cd "$(dirname "$0")/.." || exit 1
 exec python3 -B external/brand-base/tools/oc_publish.py . --title "Example Co" "$@"
 ```
 
-The dry run needs a `VERSION` that has no tag yet, or one whose tag marks this commit; raise `VERSION`
-in the commit of the release, before the dry run. In CI, a job for pushed tags publishes what a
-person signed; it needs `permissions: { contents: write }`:
+The dry run needs a `VERSION` that has no tag yet, or one whose tag marks this commit; raise
+`VERSION` in the commit of the release, before the dry run. In CI, a job for pushed tags publishes
+what a person signed; it needs `permissions: { contents: write }`. The checkout leaves its token in
+the clone, where the gate can reach it too, so run this job only for tags, never for pull requests:
 
 ```yaml
 - uses: actions/checkout@<commit>

@@ -2,11 +2,10 @@ apiVersion: vendir.k14s.io/v1alpha1
 directories:
 - contents:
   - git:
-      commitTitle: 'feat: release 0.5.0, one name for the same thing in every base
-        (#2)...'
-      sha: a7296c234095fecc0551bd905928018edc3edef7
+      commitTitle: 'fix: refuse a release that is not completely in Git (#6)...'
+      sha: a140faf4271dd5af4dc8de1a57b0c746c1ce7411
       tags:
-      - v0.5.0
+      - v0.5.1
     path: common
   - git:
       commitTitle: 'feat: release 1.0.2 (#2)...'

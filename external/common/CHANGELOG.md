@@ -6,6 +6,18 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-23
+
+What a trial run and a security review before the publication found.
+
+### Fixed
+
+- `oc_publish.py` refuses a `dist/` of which `.gitignore` keeps a file out of the commit. Before,
+  only the manifest was looked for, and the tag could hold an incomplete release.
+- `spec/releases.md` says that a minor version may break before 1.0.0, as every base already did.
+- The documentation says that the check gate can reach the token of the checkout in a CI job that
+  publishes, so that job runs only for tags.
+
 ## [0.5.0] - 2026-12-22
 
 One name for the same thing in every base, and room to grow without breaking anyone.

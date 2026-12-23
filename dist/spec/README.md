@@ -38,7 +38,7 @@ so it is the entry point for people and agents who adopt it:
 | describe my assets | [identity file](identity.md) |
 | define colours, own roles, print values and fonts | [colours and type](colour.md) |
 | understand the release, the manifest and the preview page | [release](release.md) |
-| model a sub-brand or a client brand | [brand architecture](architecture.md) |
+| model a sub-brand | [brand architecture](architecture.md) |
 | add an own platform profile | [identity file](identity.md#own-platform-profiles) |
 | put the brand on a website | [release](release.md#on-the-web) |
 | look up a term | the [glossary][glossary] |

@@ -202,9 +202,11 @@ def release(args):
     if manifest["version"] != version:
         raise Refused(f"dist/ holds version {manifest['version']}, VERSION says {version}: build it again and commit")
     repo.require_clean()
-    if repo.ask("git", "cat-file", "-e", f"HEAD:./dist/{MANIFEST}").returncode:
-        raise Refused(f"dist/{MANIFEST} is not in the commit, so the tag would hold no release: take dist/ out of "
-                      ".gitignore and commit it")
+    committed = set(repo.run("git", "ls-tree", "-r", "-z", "--name-only", "HEAD", "dist/").split("\0"))
+    missing = [name for name in sorted({MANIFEST, *manifest["files"]}) if f"dist/{name}" not in committed]
+    if missing:  # git status does not name them, because .gitignore hides them
+        raise Refused(f"{len(missing)} file(s) of dist/ are not in the commit, such as dist/{missing[0]}, so the tag "
+                      "would hold no complete release: take them out of .gitignore and commit them")
     exists, pushed = tag_state(repo, tag, args.publish)
     if args.publish:
         if not shutil.which("gh"):

@@ -1303,8 +1303,8 @@ def check_collections(brand, problems):
 
 def warn_placeholder(brand, path, rel):
     """A file that brand.py init wrote and nobody replaced yet is a warning, not an error."""
-    if path.is_file() and oc_tools.holds_placeholder(path, PLACEHOLDER):
-        brand["notes"].append(Finding(rel, "is a placeholder of brand.py init", level="warning",
+    if path.is_file() and any(oc_tools.holds_placeholder(path, mark) for mark in (PLACEHOLDER, HANDBOOK_PLACEHOLDER)):
+        brand["notes"].append(Finding(rel, "is a placeholder that init wrote", level="warning",
                                       hint=f"Replace {rel} with the brand's own content, see {doc('spec/designers.md', brand['root'])}."))
 
 
@@ -1411,6 +1411,10 @@ def check(root, release=False):
         rights_problem((root / "RIGHTS.md").read_bytes(), "RIGHTS.md", "RIGHTS.md", problems)
     # Its strings end up in the manifest, the CSS and the web app manifest.
     rights_problem(json.dumps(identity, ensure_ascii=False).encode(), "manifest.json", "identity.json", problems)
+    for path in [root / "RIGHTS.md", *sorted((root / "LICENSES").glob("*.txt"))]:
+        if path.is_file() and not path.resolve().is_relative_to(root.resolve()):
+            rel = path.relative_to(root).as_posix()
+            problems.add(rel, "is a link out of the brand, and the release would hold what it points to", hint=f"Replace {rel} with a file of the brand's own.")
     if not (root / "LICENSES" / f"{identity['licence']}.txt").is_file():
         problems.add("licence", f"the licence text LICENSES/{identity['licence']}.txt is missing", hint=f"Add the text of {identity['licence']} as LICENSES/{identity['licence']}.txt at the brand root.")
 
@@ -1962,6 +1966,7 @@ def replace_dir(fresh, out):
 # Init -------------------------------------------------------------------------------------------
 
 PLACEHOLDER = "Placeholder of brand.py init"
+HANDBOOK_PLACEHOLDER = "PLACEHOLDER written by handbook.py init"  # a licence text that init-repository wrote
 TEAL, INK, PAPER, MINT = "#0f766e", "#1c1917", "#fafaf7", "#5eead4"
 
 

@@ -1,6 +1,6 @@
 # Releases
 
-> Copy of `spec/releases.md` of the release openconventions/common 0.5.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/releases.md` of the release openconventions/common 0.5.1, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 This contract is shared by every base repository of Open Conventions, by the repository `common`
 that holds it and by every release an organisation builds from them (handbook, brand, design
@@ -106,7 +106,8 @@ catalogue's version; an organisation's handbook keeps its own `VERSION` next to 
 
 ## Versioning
 
-Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Before 1.0.0 a
+minor version may hold what the table calls major; its changelog says what to change.
 
 | Change | Version |
 | --- | --- |
