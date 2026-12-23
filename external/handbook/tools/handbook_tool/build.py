@@ -14,6 +14,7 @@ from .base import (
     CANONICAL, CATALOGUE_LICENCE, KIT_FILE, PACKAGE, SECTIONS, STANDARD, STANDARD_URL, TOOL, TOOL_ROOT,
     TOOLS_LICENCE, Findings, common_part,
 )
+from .labels import one_full_stop
 from .model import InRepository
 from .text import emoji_lines, shift_headings, table, without_decoration
 
@@ -84,6 +85,9 @@ class Rendering:
         for entry in self.explanations_for(rule.id):
             blocks.append("*" + t("explained", scope=self.scope_text(entry["scope"]), reason=entry["reason"].strip())
                           + "*")
+        for entry in self.exceptions_for(rule.id):
+            blocks.append("*" + t("excepted", scope=self.period_text(entry), reason=entry["reason"].strip())
+                          + "*")
         for name in SECTIONS:
             if name not in sections or (name == "Why" and not docs):
                 continue
@@ -109,9 +113,10 @@ class Rendering:
                            t("read_area", area=self.area_title(area), **values))
 
         def line(rule):
-            scopes = self.explained_scopes(rule)
+            scopes, excepted = self.scopes_of(self.explanations_for(rule.id)), self.scopes_of(self.exceptions_for(rule.id))
             marks = [*([rule.level] if rule.level != "SHOULD" else []),
-                     *([t("explained_mark", scope=scopes)] if scopes else [])]
+                     *([t("explained_mark", scope=scopes)] if scopes else []),
+                     *([t("excepted_mark", scope=excepted)] if excepted else [])]
             amendment = self.amendments.get(rule.id) or {}
             added = (" " + self.amendment_label(amendment, "amendment_short", short=amendment["short"])
                      if amendment.get("short") else "")
@@ -156,7 +161,8 @@ class Rendering:
         """docs/handbook.md, the overview for people: the areas with their rules, the deviations, the own
         pages and, with emoji_style guided, the legend of the emojis."""
         t, organisation = self.text, self.organisation
-        blocks = [f"# {self.emoji('handbook')}{t('handbook', organisation=organisation)}", t("overview_intro")]
+        blocks = [f"# {self.emoji('handbook')}{t('handbook', organisation=organisation)}", t("overview_intro"),
+                  t("overview_levels")]
         areas = [f"- [{self.area_title(area)}]({area}.md): "
                  + t("overview_rules", count=sum(1 for rule in rules if rule.area == area))
                  for area in self.area_keys(rules)]
@@ -293,7 +299,7 @@ class Rendering:
         comment = (f"Licence information of the release {self.release['name']} {self.release['version']} "
                    "(https://reuse.software),\nwritten by the handbook build. It is based on the catalogue "
                    f"of Open Conventions, {STANDARD} {self.catalogue_version}\n({STANDARD_URL}), "
-                   f"licensed {CATALOGUE_LICENCE}, and adapted by {self.organisation}.")
+                   + one_full_stop(f"licensed {CATALOGUE_LICENCE}, and adapted by {self.organisation}.", self.organisation))
         annotations = [reuse_annotation("**", mixed, [attribution, *self.copyright])]
         annotations += [reuse_annotation(paths, spdx, list(holders)) for (holders, spdx), paths in groups.items()]
         files = {f"LICENSES/{spdx}.txt": path.read_bytes() for spdx, path in texts.items()}

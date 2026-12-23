@@ -6,6 +6,11 @@ from .base import CANONICAL, TOOL_ROOT, Findings
 from .text import candidates
 
 
+def one_full_stop(text, name):
+    """The text without a second full stop after a name that ends with one, such as "Chess Club Inc."."""
+    return text.replace(f"{name}.", name) if name and name.endswith(".") else text
+
+
 class Locale:
     """Labels of the built handbook from locales/<lang>.toml, falling back to English.
 
@@ -35,7 +40,7 @@ class Locale:
 
     def __call__(self, key, /, **values):
         label = next((labels[key] for labels in self.chain if key in labels), self.base[key])
-        return label.format(**values)
+        return one_full_stop(label.format(**values), values.get("organisation"))
 
     def resolved(self):
         """Every label with its value in this language, falling back like __call__."""

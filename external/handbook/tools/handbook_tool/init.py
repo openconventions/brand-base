@@ -19,7 +19,9 @@ from .base import (
 )
 from .files import applies, create_file, parse_rule_file, safe_path
 from .labels import Locale
-from .repository import REPOSITORY_NAME, NameSource, linked_worktree, repository_files, repository_name
+from .repository import (
+    REPOSITORY_NAME, NameSource, linked_worktree, of_release, repository_files, repository_name,
+)
 
 RELEASE_NAME = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$")
 GIT_URL = re.compile(r"^([a-z][a-z0-9+.-]*://|[\w.-]+@[\w.-]+:)")
@@ -39,8 +41,7 @@ EXPLANATION_COMMENT = ("# Deviations of this repository from SHOULD rules of the
                        "# covers this repository; it is not repeated here.\n"
                        "# [[explanation]]\n"
                        '# rule = "DOC-8"\n'
-                       '# reason = "The scanned minutes keep the names the archive\'s scanner gives them."\n'
-                       "# revision = 1   # optional: the revision of the rule the reason was given for\n")
+                       '# reason = "The scanned minutes keep the names the archive\'s scanner gives them."\n')
 
 
 def base_labels(catalogue, language, findings):
@@ -139,6 +140,9 @@ def write_files(folder, files, findings, out):
             print(f"kept: {rel} (exists)", file=out)
             findings.note(rel, "kept, it exists")
             continue
+        if not path.parent.resolve().is_relative_to(folder.resolve()):
+            raise UsageError(f"{rel} would be written outside {folder}, because a folder above it is a link",
+                             f"Make it a folder inside {folder} and run the command again.")
         path.parent.mkdir(parents=True, exist_ok=True)
         create_file(path, content if isinstance(content, bytes) else content.encode("utf-8"))
         if rel == "scripts/release":
@@ -254,7 +258,6 @@ def init(args, out):
         '# rule = "AGT-4"',
         '# scope = ["deploy-bot"]',
         '# reason = "The repository only deploys the static website, so merging is deploying."',
-        "# revision = 1        # optional: a newer revision of the rule asks for a review",
         '# risk = "A faulty merge reaches the live website without a separate release step."',
         '# mitigation = "Branch protection with a required preview check; a rollback is one revert."',
         '# approver = "Owner"',
@@ -346,6 +349,8 @@ def init(args, out):
     # LICENSES/ there also holds texts that are no part of the release.
     released = catalogue if (catalogue / oc_release.MANIFEST).is_file() else catalogue / "dist"
     for text in sorted((released / "LICENSES").glob("*.txt")):
+        if not of_release(text, released):
+            continue
         files.setdefault(f"LICENSES/{text.name}", text.read_bytes())
     folder.mkdir(parents=True, exist_ok=True)
     written, kept = write_files(folder, files, findings, out)
@@ -358,6 +363,15 @@ def init(args, out):
     print(f"init: {args.dir}: {written} file(s) written, {kept} kept; next: vendir sync, then "
           f"{tool} check . and build .", file=out)
     return 0, findings
+
+
+def private_handbook_here():
+    """Whether the current folder is a handbook repository that declares itself private."""
+    try:
+        declared = tomllib.loads(Path(REPOSITORY_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return Path("handbook.toml").is_file() and declared.get("visibility") == "private"
 
 
 def init_repository(args, out):
@@ -464,8 +478,8 @@ def init_repository(args, out):
             print(f"warning: REUSE.toml: {rel}/ keeps its own licence {licence}\n  hint: {hint}", file=out)
         # The text from the organisation's handbook release, which carries its own LicenseRef-… terms, else
         # from this tool's release.
-        shipped = next((path for path in (Path(root) / "LICENSES" / f"{args.licence}.txt"
-                                          for root in (release, TOOL_ROOT) if root) if path.is_file()), None)
+        shipped = next((path for root, path in ((root, Path(root) / "LICENSES" / f"{args.licence}.txt")
+                                                for root in (release, TOOL_ROOT) if root) if of_release(path, root)), None)
         files[f"LICENSES/{args.licence}.txt"] = (shipped.read_bytes() if shipped is not None and not
                                                  is_placeholder(shipped)
                                                  else placeholder_licence(args.licence, "the repository's own files"))
@@ -475,6 +489,15 @@ def init_repository(args, out):
         hint = f"Replace LICENSES/{args.licence}.txt with the text of {args.licence}; the organisation chooses the terms."
         findings.warning(f"LICENSES/{args.licence}.txt", "is a placeholder, not a licence text", hint)
         print(f"warning: LICENSES/{args.licence}.txt is a placeholder\n  hint: {hint}", file=out)
+    private = args.visibility == "public" and folder != Path.cwd() and private_handbook_here()
+    if private:
+        message = "is public, but the handbook in this folder is private; everyone could read the copy there"
+        entry = "remove its entry from vendir.yml and " if args.source else ""
+        hint = (f"Vendor no private handbook into a public repository: {entry}follow "
+                "\"A public repository beside a private handbook\" in the skill's references/handbook.md, or publish "
+                "the handbook.")
+        findings.warning(REPOSITORY_FILE, message, hint)
+        print(f"warning: {REPOSITORY_FILE}: {message}\n  hint: {hint}", file=out)
     if not args.licence:
         findings.note("REUSE.toml", "not written: pass --licence and --copyright to write it")
     if agents.is_file() and "AGENTS.md" not in files and "AGENTS.md" not in scaffolds:
@@ -484,9 +507,10 @@ def init_repository(args, out):
             hint = f"Start AGENTS.md with: {t('agents_read', folder=base)}"
             findings.warning("AGENTS.md", message, hint)
             print(f"warning: AGENTS.md {message}\n  hint: {hint}", file=out)
-    following = "vendir sync, then" if args.source else f"vendor the handbook release into {base}, then"
-    print(f"init-repository: {args.repo}: {written} file(s) written, {kept} kept; next: {following} "
-          f"handbook.py apply {args.repo}", file=out)
+    following = (f"say in {args.repo}/AGENTS.md what counts there, as the hint says" if private else
+                 f"vendir sync, then handbook.py apply {args.repo}" if args.source else
+                 f"vendor the handbook release into {base}, then handbook.py apply {args.repo}")
+    print(f"init-repository: {args.repo}: {written} file(s) written, {kept} kept; next: {following}", file=out)
     return 0, findings
 
 

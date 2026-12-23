@@ -253,8 +253,8 @@ def run_check(hb, release, repo, name, component, silenced=None, explained=froze
                "check_finding_rule" if rule else "check_finding")
         hint = item.get("hint")
         if hint or level != "error":
-            f.add(level, where, english()(f"audit_{key}", message=item["message"], rule=rule, **values), hint,
-                  label=(key, {"message": item["message"], "rule": rule, **values}))
+            named = {"message": item["message"], "rule": ", ".join(about), **values}
+            f.add(level, where, english()(f"audit_{key}", **named), hint, label=(key, named))
         else:
             say(f, level, where, key, message=item["message"], rule=rule, **values)
     if code == 2:

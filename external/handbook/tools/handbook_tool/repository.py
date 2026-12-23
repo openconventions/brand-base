@@ -128,6 +128,12 @@ def vendored_releases(repo, base):
     return found
 
 
+def of_release(path, release):
+    """Whether path is a file of the release itself: a release holds no links, and one would copy a file from
+    elsewhere on this machine."""
+    return path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(Path(release).resolve())
+
+
 def missing_licences(repo, releases):
     """Licence texts of the vendored releases that the repository's LICENSES/ lacks (REUSE reads only there):
     [(text, release)], each name once.
@@ -137,6 +143,8 @@ def missing_licences(repo, releases):
     found = {}
     for release in releases:
         for path in sorted((release / "LICENSES").glob("*.txt")):
+            if not of_release(path, release):
+                continue
             target = repo / "LICENSES" / path.name
             if not (target.exists() or target.is_symlink()):
                 found.setdefault(path.name, (path, release))
@@ -208,7 +216,7 @@ def licence_ids(repo, skip):
 
 def reuse_annotation_glob(pattern):
     """A REUSE.toml path pattern as a regular expression: ** matches across folders, * within one."""
-    parts = re.split(r"(\*\*|\*)", pattern)
+    parts = re.split(r"(\*\*|\*)", re.sub(r"\*{3,}", "**", pattern))  # a long run of * would match for hours
     return re.compile("".join(".*" if p == "**" else "[^/]*" if p == "*" else re.escape(p) for p in parts) + "$")
 
 

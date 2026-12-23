@@ -99,9 +99,6 @@ class ProfileChecks:
                 f.error(where, "catalogue IDs never start with X-", CATALOGUE_HINT)
             elif family not in self.family_pack:
                 f.error(where, f"family {family} is not listed in catalog/catalog.toml", CATALOGUE_HINT)
-            elif meta["pack"] != self.family_pack[family]:
-                f.error(where, f"pack is '{meta['pack']}', but family {family} belongs to pack "
-                        f"'{self.family_pack[family]}'", CATALOGUE_HINT)
         else:
             if not match["own"]:
                 f.error(where, "own rules start with X- (for example X-HW-1)",
@@ -110,11 +107,6 @@ class ProfileChecks:
                 f.error(where, f"pack '{meta['pack']}' is not one of the adopted packs",
                         f"Set pack in the front matter of {where} to one of {', '.join(self.packs)}, or add "
                         f"'{meta['pack']}' to packs in handbook.toml.")
-            elif family in self.family_pack and meta["pack"] != self.family_pack[family]:
-                f.error(where, f"pack is '{meta['pack']}', but family {family} belongs to pack "
-                        f"'{self.family_pack[family]}'",
-                        f"Set pack = \"{self.family_pack[family]}\" in the front matter of {where}, or use "
-                        "an own family such as X-HW.")
         params = meta.get("params", {})
         self._check_texts(where, meta, sections, params)
         for name, spec in params.items():
@@ -531,8 +523,8 @@ class ProfileChecks:
             if places:
                 f.warning("handbook.toml", f"{source} is guided, but the legend has no emoji for "
                           + ", ".join(places),
-                          "Add an emoji for each of them to settings.docs.emoji in handbook.toml (a rule takes "
-                          "the emoji of its ID, else of its level).")
+                          f'Add an emoji for each of them under [settings.docs] in handbook.toml, such as emoji = '
+                          f'{{ {places[0]} = "📌" }} (a rule takes the emoji of its ID, else of its level).')
         elif legend:
             f.warning("handbook.toml", f"settings.docs.emoji is not used, because {source} is none",
                       'Set emoji_style = "guided" in [params] of handbook.toml (rule DOC-3) or under '
@@ -603,7 +595,7 @@ class ProfileChecks:
                     f.warning("handbook.toml", f"{key}: {rule_id} is a MUST rule, which the agents' core always has",
                               f"Remove {rule_id} from {key} of handbook.toml.")
         for rule_id, amendment in self.amendments.items():
-            if amendment.get("short") and rule_id not in core and not self.in_core(self.rules[rule_id]):
+            if "agents" in self.packs and amendment.get("short") and rule_id not in core and not self.in_core(self.rules[rule_id]):
                 f.note(amendment["file"], f"{rule_id} is not in the agents' core, so the core does not show its "
                        f"short; add {rule_id} to settings.core.add of handbook.toml to load it in every session")
 

@@ -1,11 +1,11 @@
 {
   "release": {
     "name": "openconventions/handbook",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "standard": {
     "name": "openconventions/handbook-base",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "handbook_dir": "external/handbook/",
   "components": [
@@ -252,7 +252,7 @@
       "id": "external-releases",
       "origin": "catalogue",
       "kind": "check",
-      "pack": "reference",
+      "pack": "software",
       "description": "Checks that every vendored folder with a manifest.json, also one filled in part through includePaths of vendir.yml, matches it; a part without its manifest is a note.",
       "licence": "CC0-1.0",
       "applies_to": {
