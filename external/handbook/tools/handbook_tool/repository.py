@@ -58,6 +58,23 @@ def target_problem(repo, path, base):
     return None
 
 
+def stale_links(repo, base, targets):
+    """(path, target) of every link into the vendored handbook in base whose file the release no longer
+    ships, but for the paths in targets, which the kit owns today. Another repository inside this one,
+    such as a worktree or a submodule, is left alone."""
+    release, top = os.path.realpath(repo / base), os.path.realpath(repo)
+    for root, folders, files in os.walk(repo):
+        here = Path(root)
+        links = [entry for entry in [*files, *folders] if (here / entry).is_symlink()]
+        folders[:] = [d for d in folders if d not in (".git", "node_modules") and d not in links
+                      and os.path.realpath(here / d) != release and not (here / d / ".git").exists()]
+        for entry in sorted(links):
+            path = here / entry
+            rel, target = path.relative_to(repo).as_posix(), os.path.realpath(path)
+            if rel not in targets and not path.exists() and (target == release or target.startswith(release + os.sep)):
+                yield rel, Path(target).relative_to(top).as_posix()
+
+
 def link_state(dest, vendored):
     """How dest relates to a relative link to vendored: ok, copy (a file with the same content, for systems
     without symbolic links), missing, broken, not a link or other link."""

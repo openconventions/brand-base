@@ -96,6 +96,10 @@ def git(repo, *args):
 def candidates(repo):
     """Tracked files and untracked files that .gitignore does not exclude, or None outside a Git
     working tree."""
+    here = repo.resolve()
+    if shutil.which("git") is None and not any((d / ".git").exists() for d in (here, *here.parents)):
+        # such as a copy in a build sandbox
+        return None
     probe = git(repo, "rev-parse", "--is-inside-work-tree")
     answer, reason = probe.stdout.strip(), probe.stderr.decode("utf-8", "replace").strip().split("\n")[0]
     if probe.returncode == 0 and answer == b"false":  # inside .git or a bare repository
