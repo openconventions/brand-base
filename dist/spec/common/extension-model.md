@@ -1,6 +1,6 @@
 # Extension model
 
-> Copy of `spec/extension-model.md` of the release openconventions/common 0.5.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/extension-model.md` of the release openconventions/common 0.5.1, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 Every base of Open Conventions lets an organisation specialise it in the same six steps, so that
 someone who knows one base finds the same places in the others. This document is normative for

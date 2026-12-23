@@ -6,6 +6,17 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-23
+
+### Fixed
+
+- `check` also names a licence placeholder that `handbook.py init-repository` wrote.
+- `RIGHTS.md` or a licence text that is a link out of the brand is an error; the release would hold
+  what it points to.
+- `oc_publish.py` refuses a `dist/` that is not completely in Git (common 0.5.1).
+- The README no longer promises a brand for clients derived from a parent brand; there are
+  sub-brands and endorsed brands.
+
 ## [0.5.0] - 2026-12-23
 
 ### Changed

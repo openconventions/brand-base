@@ -1,11 +1,11 @@
 {
   "name": "openconventions/common",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "executable": [],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "0ce105832eea282a390e97d714733d0020a4df5a6bbad227b7904f1190ab88a9",
-      "bytes": 7765
+      "sha256": "7427bb12abe423390936064315bb18152e2363618900a294c3d8b7b42eebb2ab",
+      "bytes": 8293
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -20,12 +20,12 @@
       "bytes": 395
     },
     "VERSION": {
-      "sha256": "a0ad50640139a524f86591157145bf1d4674ea9c065bfea21558f0f7b04430c8",
+      "sha256": "aba951626c8690ce493cbc8f018205bb468003f61fbf00fd3d3c71cebabc0177",
       "bytes": 6
     },
     "docs/reference-tool.md": {
-      "sha256": "49dc64239feaf56eaefe322be1fe3497d490adee3b7bbd96d46802bac386c266",
-      "bytes": 12039
+      "sha256": "cfbe875310d75fc30f810a71e36d747e374b8d2227091f76401452683aad2617",
+      "bytes": 12183
     },
     "schemas/v1/findings.schema.json": {
       "sha256": "3cff79b47fba8d24a3b2d8433b43dbd4d5420be5b55b35d470e333464a05e330",
@@ -48,16 +48,16 @@
       "bytes": 13954
     },
     "spec/releases.md": {
-      "sha256": "d8b38fd42d84fab8b9e0d7e6e1cc11138c5a3b9ba78b2841abe37ed5115f8d4d",
-      "bytes": 9475
+      "sha256": "225ecc411a6f93886f5cc702cf1197d58450c59700524abc2b9f86e4b5534e84",
+      "bytes": 9576
     },
     "spec/tooling.md": {
       "sha256": "e08fa98d8ab481534aff95719e839a3801be9c39cc979bff409ea68c776e67af",
       "bytes": 9082
     },
     "tools/oc_publish.py": {
-      "sha256": "5f38e322ea39b7d4b5f5c91f68c2c10f938902f5120c0e87f3663c7480e65f22",
-      "bytes": 13802
+      "sha256": "68c315fb0624c1d116567a899dba86821bd9a03f48a6e3ab872521136c6b860d",
+      "bytes": 14067
     },
     "tools/oc_release.py": {
       "sha256": "45aa0e5836e467c7119e2d2ceb2852585c87329dd34d3a1a1e4fe9c651ddb469",

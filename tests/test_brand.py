@@ -1331,6 +1331,14 @@ class CheckTest(Case):
         (root / "RIGHTS.md").write_text((root / "RIGHTS.md").read_text() + f"\n{notice}\n")
         self.assertEqual(self.problems(root), [])
 
+    @unittest.skipIf(os.name == "nt", "symbolic links")
+    def test_a_licence_text_that_links_out_of_the_brand_is_an_error(self):
+        root = self.fixture()
+        (self.tmp / "private.txt").write_text("private\n")
+        (root / "RIGHTS.md").unlink()
+        (root / "RIGHTS.md").symlink_to(self.tmp / "private.txt")
+        self.assertProblem(root, "RIGHTS.md: is a link out of the brand")
+
     def test_binary_files_are_not_read_for_rights(self):
         notice = ("Copy" + "right 2026 Someone").encode()
         self.assertIsNone(brand.rights_marker(b"\x89PNG\r\n\x1a\n\x00" + notice, "images/a.png"))

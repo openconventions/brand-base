@@ -104,7 +104,8 @@ catalogue's version; an organisation's handbook keeps its own `VERSION` next to 
 
 ## Versioning
 
-Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Before 1.0.0 a
+minor version may hold what the table calls major; its changelog says what to change.
 
 | Change | Version |
 | --- | --- |

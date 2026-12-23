@@ -51,7 +51,7 @@ You would rather do it yourself? Follow the [quick start by hand](docs/quick-sta
 
 - **Add** own kinds of artwork, layouts and brand roles, each with a name that starts with `x-`.
 - **Extend** the release with platform profiles, icons, patterns, images and office templates.
-- **Derive** a sub-brand or a client brand from a parent brand.
+- **Derive** a sub-brand from a parent brand.
 - **Tighten** the contrast minimums.
 
 The [extension model](spec/README.md#extension-model) names the place for each.
@@ -67,7 +67,7 @@ The [extension model](spec/README.md#extension-model) names the place for each.
 | describe assets and platforms | [Identity file](spec/identity.md) |
 | define colours and fonts | [Colours and type](spec/colour.md) |
 | use a brand, for example on a website | [Release](spec/release.md) |
-| model a sub-brand or client brand | [Brand architecture](spec/architecture.md) |
+| model a sub-brand | [Brand architecture](spec/architecture.md) |
 | look up a command | [`brand.py`](docs/reference-tool.md) |
 | look up a term | [Glossary][glossary] |
 
