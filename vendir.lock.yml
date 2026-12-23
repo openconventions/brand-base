@@ -14,12 +14,12 @@ directories:
       tags:
       - v1.0.2
     path: brand
-  - configDigest: 6024e62f6595faed95e1bf6c3f0129ac3b67700b75c356d8b010d9fdaee9ee34
+  - configDigest: 7af491a5abcf5b69ec85fb8ecc43da0164a181fdd29532541f38854e9c7dc5a9
     git:
-      commitTitle: 'feat!: release 0.2.0 (#3)...'
-      sha: e8b2e6d1f4118a9210b64080a2edfccccffa7393
+      commitTitle: 'feat: release 0.3.0, what the project can stand behind (#6)...'
+      sha: 17e7aa58880f7a908f80e17fb333ace3207fa014
       tags:
-      - v0.2.0
+      - v0.3.0
     path: handbook
   path: external
 kind: LockConfig

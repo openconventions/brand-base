@@ -473,6 +473,11 @@ class ProfileChecks:
                               f"Remove the {kind} of {rule.id} from exceptions.toml.")
                 elif rule and kind == "exception" and rule.level == "SHOULD":  # more than it needs, and it counts
                     f.note(where, f"{rule.id} is a SHOULD rule; its exception counts, an explanation would be enough")
+                if (rule and rule.id == "AGT-4" and kind == "exception"
+                        and self.parameter_table().get("agent_exceptions", {}).get("value") == "none"):
+                    f.warning(where, "params.agent_exceptions is 'none', so no exception gives agents more rights",
+                              'Remove the exception of AGT-4 from exceptions.toml, or set agent_exceptions = "allowed" '
+                              "in handbook.toml.")
                 checks = {c.id: c.meta for c in self.kit_components()}
                 for named in entry.get("checks", []):
                     cid, _, aspect = named.partition(":")

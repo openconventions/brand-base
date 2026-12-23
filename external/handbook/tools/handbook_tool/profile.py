@@ -303,8 +303,9 @@ class Handbook(ProfileChecks, Rendering):
         if "markdown_max_line_length" in self.profile.get("params", {}):
             found.append(("params.markdown_max_line_length no longer exists: .editorconfig belongs to each repository",
                           "Remove it from [params] in handbook.toml and set the length in .editorconfig."))
-        if "data" in self.profile.get("packs", []):
-            found.append(("the pack data is now named research-data", 'Write "research-data" instead of "data" in packs.'))
+        for pack in {"data", "research-data"} & set(self.profile.get("packs", [])):
+            found.append((f"the pack {pack} no longer exists: its rules are retired",
+                          f'Remove "{pack}" from packs, and write what you still need of it as own rules.'))
         for message, hint in found:
             self.findings.error("handbook.toml", message, hint)
         return bool(found)

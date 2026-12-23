@@ -11,7 +11,7 @@ from .base import DEFAULT_HANDBOOK_DIR, KIT_FILE, REPOSITORY_FILE, TOOL_ROOT, VE
 from .files import applies, create_file, load_schemas, safe_path, validate
 from .repository import (
     SYMLINK_HINT, TOOL_FOLDERS, handbook_folder_problem, licences_problem, link_as_text, link_state,
-    missing_licences, read_declaration, source_licences, target_problem, vendored_releases,
+    missing_licences, read_declaration, source_licences, stale_links, target_problem, vendored_releases,
 )
 
 
@@ -151,12 +151,36 @@ def apply(repo, check, out):
         print(f"{label}: {path}{text}", file=out)
         events.note(path, f"{label}{text}")
 
+    def own_copy(dest, vendored, path, cid):
+        """Replaces a link of an earlier release, in which the scaffold was a reference, by a copy, which
+        says the same. True if dest is such a link."""
+        if not (dest.is_symlink() and dest.exists() and dest.resolve() == vendored.resolve()):
+            return False
+        text = f" (scaffold of {cid}, in place of the link into {base})"
+        if check:
+            note("would copy", path, text)
+            return True
+        dest.unlink()
+        create_file(dest, vendored.read_bytes())
+        dest.chmod(vendored.stat().st_mode & 0o777)
+        done["copied"] += 1
+        note("copied", path, text)
+        return True
+
     write_hint = "Make the folder writable for the tool and run handbook.py apply again."
     # Links to a folder of the repository come last, since the other targets may create it.
     for component in sorted(kit["components"], key=lambda c: any("link" in target for target in c["targets"])):
         cid = component["id"]
         if cid in deselected or not applies(component["applies_to"], declaration):
             note("skipped", cid, f" ({'deselected' if cid in deselected else 'does not apply'})")
+            for target in component["targets"] if component["delivery"] == "scaffold" else []:
+                path = safe_path(target["path"])
+                if "source" not in target or not path or target_problem(repo, path, base):
+                    continue
+                try:
+                    own_copy(repo / path, release / target["source"], path, cid)
+                except OSError as error:
+                    problem(path, f"cannot be written: {error.strerror or error}", write_hint)
             continue
         for target in component["targets"]:
             if target.get("visibility", declaration["visibility"]) != declaration["visibility"]:
@@ -204,16 +228,8 @@ def apply(repo, check, out):
                         problem(path, f"{state} -> {link}; kept, remove it or deselect {cid}",
                                 f"Remove {path} and run handbook.py apply again, or add {cid} to kit.deselect "
                                 f"in {REPOSITORY_FILE}.")
-                elif dest.is_symlink() and dest.exists() and dest.resolve() == vendored.resolve():
-                    # A link of an earlier release, in which the component was a reference: a copy says the same.
-                    if check:
-                        note("would copy", path, f" (scaffold of {cid}, in place of the link into {base})")
-                        continue
-                    dest.unlink()
-                    create_file(dest, vendored.read_bytes())
-                    dest.chmod(vendored.stat().st_mode & 0o777)
-                    done["copied"] += 1
-                    note("copied", path, f" (scaffold of {cid}, in place of the link into {base})")
+                elif own_copy(dest, vendored, path, cid):
+                    pass
                 elif dest.exists() or dest.is_symlink():
                     differs = dest.is_symlink() or not dest.is_file() or dest.read_bytes() != vendored.read_bytes()
                     note("kept", path, f" (scaffold of {cid}, owned by the repository"
@@ -229,6 +245,18 @@ def apply(repo, check, out):
                     note("copied", path, f" (scaffold of {cid})")
             except OSError as error:
                 problem(path, f"cannot be written: {error.strerror or error}", write_hint)
+    kept = {safe_path(target["path"]) for component in kit["components"] for target in component["targets"]}
+    for path, target in list(stale_links(repo, base, kept)):
+        if check:
+            note("would remove", path, f" (links to {target}, which the release no longer ships)")
+            continue
+        try:
+            (repo / path).unlink()
+            if not any((repo / path).parent.iterdir()):
+                (repo / path).parent.rmdir()
+            note("removed", path, f" (linked to {target}, which the release no longer ships)")
+        except OSError as error:
+            problem(path, f"cannot be removed: {error.strerror or error}", write_hint)
     unsafe = licences_problem(repo)
     releases = vendored_releases(repo, base)
     # The licence texts of the vendored releases, and those of the repository's own sources that it names

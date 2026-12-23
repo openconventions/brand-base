@@ -2,11 +2,11 @@
   "organisation": "Open Conventions",
   "release": {
     "name": "openconventions/handbook",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "standard": {
     "name": "openconventions/handbook-base",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "language": "en",
   "packs": [
@@ -55,10 +55,12 @@
       "value": "on-instruction",
       "enum": [
         "on-instruction",
+        "outside-production",
         "never"
       ],
       "order": [
         "on-instruction",
+        "outside-production",
         "never"
       ],
       "rules": [
@@ -74,6 +76,20 @@
       "order": [
         "on-instruction",
         "never"
+      ],
+      "rules": [
+        "AGT-4"
+      ]
+    },
+    "agent_exceptions": {
+      "value": "allowed",
+      "enum": [
+        "allowed",
+        "none"
+      ],
+      "order": [
+        "allowed",
+        "none"
       ],
       "rules": [
         "AGT-4"
@@ -175,7 +191,7 @@
     {
       "id": "PRE-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -201,7 +217,7 @@
     {
       "id": "AGT-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -233,7 +249,7 @@
     {
       "id": "AGT-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -261,7 +277,7 @@
     {
       "id": "AGT-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -295,11 +311,11 @@
     {
       "id": "AGT-4",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "MUST",
-      "revision": 4,
+      "revision": 6,
       "status": "active",
       "applies_to": {
         "kind": [
@@ -316,7 +332,8 @@
       "params": {
         "git_autonomy": "merge",
         "agent_deploys": "on-instruction",
-        "agent_user_data": "never"
+        "agent_user_data": "never",
+        "agent_exceptions": "allowed"
       },
       "amendments": [],
       "pack_texts": [],
@@ -329,7 +346,7 @@
           ],
           "reason": "The owner's standing instruction of 2026-12-20: agents also tag and release in the repositories of this project. Making a repository public, and everything outside these repositories, still needs an instruction of its own.",
           "risk": "A faulty release reaches the organisations that adopt the bases.",
-          "mitigation": "Consumers pin a tag and merge a new one by hand; the gate and an independent review come before a release, and a release never moves (REL-1).",
+          "mitigation": "Consumers pin a tag and merge a new one by hand; the gate comes before every release and an independent review before every one that is more than a correction (WORK-3), and a release never moves (REL-1).",
           "approver": "Owner",
           "granted": "2026-12-20",
           "for_current_revision": true
@@ -339,7 +356,7 @@
     {
       "id": "AGT-5",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -373,7 +390,7 @@
     {
       "id": "AGT-6",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -399,7 +416,7 @@
     {
       "id": "AGT-7",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -425,7 +442,7 @@
     {
       "id": "AGT-8",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -459,7 +476,7 @@
     {
       "id": "AGT-9",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "agents",
       "area": "agents",
       "level": "SHOULD",
@@ -485,7 +502,7 @@
     {
       "id": "WORK-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "working",
       "level": "SHOULD",
@@ -511,7 +528,7 @@
     {
       "id": "WORK-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "working",
       "level": "SHOULD",
@@ -537,11 +554,11 @@
     {
       "id": "WORK-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "working",
       "level": "SHOULD",
-      "revision": 3,
+      "revision": 4,
       "status": "active",
       "applies_to": {
         "kind": [
@@ -559,7 +576,7 @@
       "amendments": [
         {
           "language": "en",
-          "text": "Before a release of a base, a fresh agent reviews the change from the code, not from the conclusion.\nParts that touch security (SVG and office files, the runner of the checks, sources of the resolver)\nget a second look after the fixes. Stop when only edge cases of a documented threat model remain."
+          "text": "Before a release of a base that is more than a correction, a fresh agent reviews the change from the\ncode, not from the conclusion.\nParts that touch security (SVG and office files, the runner of the checks, sources of the resolver)\nget a second look after the fixes. Stop when only edge cases of a documented threat model remain."
         }
       ],
       "pack_texts": [],
@@ -568,7 +585,7 @@
     {
       "id": "SEC-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "security",
       "level": "MUST",
@@ -600,7 +617,7 @@
     {
       "id": "SEC-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "security",
       "level": "MUST",
@@ -632,7 +649,7 @@
     {
       "id": "SEC-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "security",
       "level": "SHOULD",
@@ -664,7 +681,7 @@
     {
       "id": "SEC-4",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "security",
       "level": "SHOULD",
@@ -698,7 +715,7 @@
     {
       "id": "SEC-5",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "security",
       "level": "SHOULD",
@@ -724,7 +741,7 @@
     {
       "id": "DOC-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -758,7 +775,7 @@
     {
       "id": "DOC-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -784,7 +801,7 @@
     {
       "id": "DOC-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -823,7 +840,7 @@
     {
       "id": "DOC-4",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -849,7 +866,7 @@
     {
       "id": "DOC-5",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -875,7 +892,7 @@
     {
       "id": "DOC-6",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -901,7 +918,7 @@
     {
       "id": "DOC-7",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -934,7 +951,7 @@
     {
       "id": "DOC-8",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -960,7 +977,7 @@
     {
       "id": "DOC-9",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "documentation",
       "level": "SHOULD",
@@ -986,7 +1003,7 @@
     {
       "id": "REPO-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "repositories",
       "level": "SHOULD",
@@ -1018,7 +1035,7 @@
     {
       "id": "REPO-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "repositories",
       "level": "SHOULD",
@@ -1044,7 +1061,7 @@
     {
       "id": "REPO-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "repositories",
       "level": "SHOULD",
@@ -1070,7 +1087,7 @@
     {
       "id": "REPO-5",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "core",
       "area": "repositories",
       "level": "SHOULD",
@@ -1096,7 +1113,7 @@
     {
       "id": "CODE-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1124,7 +1141,7 @@
     {
       "id": "CODE-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1156,7 +1173,7 @@
     {
       "id": "CODE-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1188,7 +1205,7 @@
     {
       "id": "CODE-4",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1214,7 +1231,7 @@
     {
       "id": "CODE-5",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1240,7 +1257,7 @@
     {
       "id": "CODE-6",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1266,7 +1283,7 @@
     {
       "id": "CODE-7",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1292,7 +1309,7 @@
     {
       "id": "CODE-8",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1324,7 +1341,7 @@
     {
       "id": "CODE-9",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1356,7 +1373,7 @@
     {
       "id": "CODE-10",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1382,7 +1399,7 @@
     {
       "id": "CODE-11",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "code",
       "level": "SHOULD",
@@ -1408,7 +1425,7 @@
     {
       "id": "GIT-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "git",
       "level": "SHOULD",
@@ -1443,7 +1460,7 @@
     {
       "id": "GIT-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "git",
       "level": "SHOULD",
@@ -1475,7 +1492,7 @@
     {
       "id": "GIT-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "git",
       "level": "SHOULD",
@@ -1507,7 +1524,7 @@
     {
       "id": "DEP-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "dependencies",
       "level": "SHOULD",
@@ -1548,7 +1565,7 @@
     {
       "id": "DEP-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "dependencies",
       "level": "SHOULD",
@@ -1583,7 +1600,7 @@
     {
       "id": "DEP-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "dependencies",
       "level": "SHOULD",
@@ -1615,7 +1632,7 @@
     {
       "id": "DEP-4",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "software",
       "area": "dependencies",
       "level": "SHOULD",
@@ -1641,7 +1658,7 @@
     {
       "id": "REL-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "release",
       "area": "releases",
       "level": "SHOULD",
@@ -1678,7 +1695,7 @@
     {
       "id": "REL-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "release",
       "area": "releases",
       "level": "SHOULD",
@@ -1704,7 +1721,7 @@
     {
       "id": "REL-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "release",
       "area": "releases",
       "level": "SHOULD",
@@ -1736,7 +1753,7 @@
     {
       "id": "CI-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "release",
       "area": "releases",
       "level": "SHOULD",
@@ -1770,7 +1787,7 @@
     {
       "id": "CI-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "release",
       "area": "releases",
       "level": "SHOULD",
@@ -1802,7 +1819,7 @@
     {
       "id": "CI-3",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "release",
       "area": "releases",
       "level": "SHOULD",
@@ -1836,7 +1853,7 @@
     {
       "id": "BRAND-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "brand",
       "area": "brand",
       "level": "SHOULD",
@@ -1862,7 +1879,7 @@
     {
       "id": "OSS-1",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "oss",
       "area": "open-source",
       "level": "SHOULD",
@@ -1894,11 +1911,11 @@
     {
       "id": "OSS-2",
       "origin": "catalogue",
-      "catalogue_version": "0.7.0",
+      "catalogue_version": "0.8.0",
       "pack": "oss",
       "area": "open-source",
       "level": "SHOULD",
-      "revision": 2,
+      "revision": 3,
       "status": "active",
       "applies_to": {
         "kind": [
@@ -2023,6 +2040,8 @@
     }
   ],
   "retired": {
-    "REPO-4": ""
+    "DATA-1": "No organisation had tried the rules for research data; they return once a research group uses them.",
+    "DATA-2": "No organisation had tried the rules for research data; they return once a research group uses them.",
+    "REPO-4": "AGT-1, AGT-3, DOC-6 and OSS-1 say each of its points in a better place."
   }
 }
