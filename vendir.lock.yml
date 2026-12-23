@@ -13,12 +13,12 @@ directories:
       tags:
       - v1.0.2
     path: brand
-  - configDigest: 7af491a5abcf5b69ec85fb8ecc43da0164a181fdd29532541f38854e9c7dc5a9
+  - configDigest: d303781d47b014c93d9e664a73cd2e589704763778d56f57934711ad78373194
     git:
-      commitTitle: 'feat: release 0.3.0, what the project can stand behind (#6)...'
-      sha: 17e7aa58880f7a908f80e17fb333ace3207fa014
+      commitTitle: 'feat: trial runs before the publication (#7)...'
+      sha: 147d635ae02de7a7b3c54f5601dae49727997325
       tags:
-      - v0.3.0
+      - v0.4.0
     path: handbook
   path: external
 kind: LockConfig

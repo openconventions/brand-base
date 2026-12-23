@@ -16,7 +16,7 @@ from .base import (
 from .build import Rendering
 from .check import ProfileChecks, order_matches
 from .files import front_matter, load_schemas, parse_amendment_file, parse_rule_file, read_toml, safe_path, validate
-from .labels import Locale
+from .labels import Locale, one_full_stop
 from .model import Component, InRepository, Rule
 from .text import LEGEND_PLACES, candidates, is_sentence
 
@@ -154,7 +154,8 @@ class Handbook(ProfileChecks, Rendering):
                 found = json.dumps(found, ensure_ascii=False)[1:-1]
             return f'"{found}"' if quoted else found
 
-        return PARAM.sub(value, QUOTED_PARAM.sub(lambda match: value(match, quoted=True), text))
+        filled = PARAM.sub(value, QUOTED_PARAM.sub(lambda match: value(match, quoted=True), text))
+        return one_full_stop(filled, self.organisation)
 
     def builtin(self, name):
         """The value of a built-in parameter: release_version from VERSION, the others from handbook.toml."""
@@ -728,8 +729,9 @@ class Handbook(ProfileChecks, Rendering):
     def licence_text(self, licence, own):
         """The text of a licence: from the organisation's LICENSES/ for own texts, else the catalogue's."""
         for folder in [*([self.dir / "LICENSES"] if own else []), self.source / "LICENSES"]:
-            if (folder / f"{licence}.txt").is_file():
-                return folder / f"{licence}.txt"
+            path = folder / f"{licence}.txt"
+            if path.is_file() and path.resolve().is_relative_to(folder.parent.resolve()):  # no link out of it
+                return path
         return None
 
     def area_keys(self, rules):
@@ -798,7 +800,7 @@ class Handbook(ProfileChecks, Rendering):
                      for texts in (own, catalogue) if lang in texts), None)
 
     def scope_text(self, scope):
-        return self.text("scope_all") if scope == "*" else ", ".join(f"`{s}`" for s in scope)
+        return self.text("scope_all") if "*" in scope else ", ".join(f"`{s}`" for s in scope)
 
     def setting(self, group, key, default):
         """A value of [settings.<group>] in handbook.toml, such as settings.core.form."""
@@ -824,8 +826,14 @@ class Handbook(ProfileChecks, Rendering):
         legend = self.legend()
         return next((f"{legend[key]} " for key in keys if key in legend), "")
 
-    def explained_scopes(self, rule):
-        return ", ".join(self.scope_text(entry["scope"]) for entry in self.explanations_for(rule.id))
+    def period_text(self, entry):
+        """The scope of an entry and, as a built page cannot know today's date, when it counts."""
+        scope, granted, expires = self.scope_text(entry["scope"]), entry.get("granted"), entry.get("expires")
+        label = "period" if granted and expires else "period_from" if granted else "period_until" if expires else None
+        return self.text(label, scope=scope, granted=granted, expires=expires) if label else scope
+
+    def scopes_of(self, entries):
+        return ", ".join(self.period_text(entry) for entry in entries)
 
 
 class ReleaseHandbook:

@@ -1,19 +1,19 @@
-# Licence information of the release openconventions/handbook 0.3.0 (https://reuse.software),
-# written by the handbook build. It is based on the catalogue of Open Conventions, openconventions/handbook-base 0.8.0
+# Licence information of the release openconventions/handbook 0.4.0 (https://reuse.software),
+# written by the handbook build. It is based on the catalogue of Open Conventions, openconventions/handbook-base 0.9.0
 # (https://github.com/openconventions/handbook-base), licensed CC-BY-4.0, and adapted by Open Conventions.
 version = 1
 
 [[annotations]]
 path = "**"
-SPDX-FileCopyrightText = ["Open Conventions contributors: catalogue openconventions/handbook-base 0.8.0, https://github.com/openconventions/handbook-base, CC-BY-4.0, adapted by Open Conventions", "2026 Open Conventions contributors"]
+SPDX-FileCopyrightText = ["Open Conventions contributors: catalogue openconventions/handbook-base 0.9.0, https://github.com/openconventions/handbook-base, CC-BY-4.0, adapted by Open Conventions", "2026 Open Conventions contributors"]
 SPDX-License-Identifier = "CC-BY-4.0"
 
 [[annotations]]
 path = ["tools/**", "schemas/**"]
-SPDX-FileCopyrightText = ["Open Conventions contributors: catalogue openconventions/handbook-base 0.8.0, https://github.com/openconventions/handbook-base"]
+SPDX-FileCopyrightText = ["Open Conventions contributors: catalogue openconventions/handbook-base 0.9.0, https://github.com/openconventions/handbook-base"]
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
 path = ["kit/agents-entry/**", "kit/check-script/**", "kit/check-workflow/**", "kit/claude-md/**", "kit/claude-settings/**", "kit/deny-rules/**", "kit/editorconfig/**", "kit/envrc/**", "kit/external-releases/**", "kit/git-hooks/**", "kit/gitignore/**", "kit/hooks-path/**", "kit/nix-flake/**", "kit/no-secret-files/**", "kit/review-deviations/**", "kit/update-gate/**", "kit/workflow-pins/**"]
-SPDX-FileCopyrightText = ["Open Conventions contributors: catalogue openconventions/handbook-base 0.8.0, https://github.com/openconventions/handbook-base"]
+SPDX-FileCopyrightText = ["Open Conventions contributors: catalogue openconventions/handbook-base 0.9.0, https://github.com/openconventions/handbook-base"]
 SPDX-License-Identifier = "CC0-1.0"

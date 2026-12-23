@@ -98,7 +98,10 @@ def gate_line(command):
 
 def tag_only(job):
     """A job whose whole condition is startsWith(github.ref, 'refs/tags/v'), such as publishing."""
-    condition = re.sub(r"\s+", "", str(job.get("if", ""))).removeprefix("${{").removesuffix("}}")
+    condition = job.get("if")
+    if not isinstance(condition, str):  # a mapping of YAML aliases would grow without end as text
+        return False
+    condition = re.sub(r"\s+", "", condition).removeprefix("${{").removesuffix("}}")
     return condition == TAG_ONLY
 
 

@@ -9,8 +9,9 @@ import tomllib
 from pathlib import Path
 
 import oc_release
+from oc_tools import holds_placeholder
 
-from .base import REPOSITORY_FILE, STANDARD, Findings
+from .base import PLACEHOLDERS, REPOSITORY_FILE, STANDARD, Findings
 from .files import applies
 from .labels import advice, say
 from .model import InRepository
@@ -151,6 +152,9 @@ def audit_licences(f, repo, name, base):
         folder = (release or text.parent).relative_to(repo).as_posix()
         say(f, "warning", f"{name}/LICENSES/{text.name}", "licence_missing" if release else "licence_in_sources",
             folder=f"{folder}/LICENSES" if release else folder, repository=name)
+    for path in sorted((repo / "LICENSES").glob("*.txt")):
+        if any(holds_placeholder(path, marker) for marker in PLACEHOLDERS):
+            say(f, "warning", f"{name}/LICENSES/{path.name}", "licence_placeholder", licence=path.stem)
     texts = {}  # {name: the texts of every vendored release}, which may carry one licence in two forms
     for release in releases:
         for path in sorted((release / "LICENSES").glob("*.txt")):
