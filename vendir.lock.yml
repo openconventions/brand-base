@@ -14,12 +14,12 @@ directories:
       tags:
       - v1.0.2
     path: brand
-  - configDigest: d303781d47b014c93d9e664a73cd2e589704763778d56f57934711ad78373194
+  - configDigest: 2eef6bd5095ccc8caac224177a3dbc20139f262b7993465388041499f4fe60d5
     git:
-      commitTitle: 'feat: trial runs before the publication (#7)...'
-      sha: 147d635ae02de7a7b3c54f5601dae49727997325
+      commitTitle: 'feat: catch up with being public (#14)...'
+      sha: 28d31ca73986ef9ec249fac49a2079a800168ad8
       tags:
-      - v0.4.0
+      - v0.5.0
     path: handbook
   path: external
 kind: LockConfig

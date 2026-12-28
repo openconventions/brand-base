@@ -5,20 +5,23 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# Every vendored release still matches its manifest (rule CODE-8); a release that vendir.yml takes in
-# part (includePaths) as that part.
+# Every vendored release still matches its manifest and has one (rule CODE-8): first the handbook, then
+# with its check external-releases the others, one that vendir.yml takes in part (includePaths) as that
+# part.
 handbook_dir="external/handbook/"
-shopt -s nullglob
-seen=()
+handbook="${handbook_dir%/}"
 vendir=()
 [ -f vendir.yml ] && vendir=(--vendir vendir.yml)
-for release in external/*/ "$handbook_dir"; do
-  [ -f "${release%/}/manifest.json" ] || continue
-  real="$(realpath "$release")"
-  case " ${seen[*]-} " in *" $real "*) continue ;; esac
-  seen+=("$real")
-  python3 "${handbook_dir%/}/tools/oc_release.py" verify ${vendir[@]+"${vendir[@]}"} "${release%/}"
-done
+python3 "$handbook/tools/oc_release.py" verify ${vendir[@]+"${vendir[@]}"} "$handbook"
+releases="$handbook/kit/external-releases/check.py"
+if [ -f "$releases" ] && ! found="$(python3 "$releases" . --options "{\"handbook_dir\": \"$handbook_dir\"}")"; then
+  printf '%s\n' "$found" >&2
+  exit 1
+fi
+
+# The links of the kit are there, and the audit finds no error; with --strict, also no warning.
+python3 "$handbook/tools/handbook.py" apply . --check
+python3 "$handbook/tools/handbook.py" audit "$handbook" .
 
 echo "check: the real gate is not set up yet; add it to scripts/check (rule CODE-1)" >&2
 exit 1

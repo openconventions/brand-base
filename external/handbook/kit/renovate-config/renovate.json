@@ -1,0 +1,4 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>openconventions/handbook//dist/kit/renovate-preset/default#v0.5.0"]
+}

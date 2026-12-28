@@ -1,11 +1,11 @@
 {
   "release": {
     "name": "openconventions/handbook",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "standard": {
     "name": "openconventions/handbook-base",
-    "version": "0.9.0"
+    "version": "0.10.0"
   },
   "handbook_dir": "external/handbook/",
   "components": [
@@ -123,7 +123,7 @@
       "origin": "catalogue",
       "kind": "config",
       "pack": "reference",
-      "description": "Claude Code settings that deny its tools reading .env files and keys and decrypting with sops or age; templates such as .env.example stay readable. Covers Claude Code only, not other programs.",
+      "description": "Claude Code settings that deny its tools reading .env files and keys, in the repository and those of SSH and SOPS in the home folder, and decrypting with sops or age; templates such as .env.example and the SSH configuration stay readable. Covers Claude Code only, not other programs.",
       "licence": "CC0-1.0",
       "applies_to": {
         "kind": [
@@ -197,6 +197,35 @@
       "level": "warning"
     },
     {
+      "id": "dependency-maintenance",
+      "origin": "catalogue",
+      "kind": "skill",
+      "pack": "reference",
+      "description": "An agent skill that works through the open Renovate pull requests: what Renovate does not merge by itself, red checks and releases that wait.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "DEP-2"
+      ],
+      "delivery": "reference",
+      "options": {
+        "skills_dir": ".agents/skills/"
+      },
+      "targets": [
+        {
+          "source": "kit/dependency-maintenance/SKILL.md",
+          "path": ".agents/skills/dependency-maintenance/SKILL.md"
+        }
+      ]
+    },
+    {
       "id": "editorconfig",
       "origin": "catalogue",
       "kind": "config",
@@ -253,7 +282,7 @@
       "origin": "catalogue",
       "kind": "check",
       "pack": "software",
-      "description": "Checks that every vendored folder with a manifest.json, also one filled in part through includePaths of vendir.yml, matches it; a part without its manifest is a note.",
+      "description": "Checks that every vendored folder with a manifest.json, also one filled in part through includePaths of vendir.yml, matches it, and that no vendored release lost its manifest.",
       "licence": "CC0-1.0",
       "applies_to": {
         "kind": [
@@ -416,7 +445,7 @@
       "origin": "catalogue",
       "kind": "check",
       "pack": "core",
-      "description": "Checks that no file that usually holds a secret (.env except templates, private keys, key stores) is tracked or waiting to be committed; .pem and .key files count only when they hold a private key.",
+      "description": "Checks that no file that usually holds a secret (.env except templates, private keys, key stores) is tracked or waiting to be committed; a file such as *.pem counts only when it holds a private key, and one of any other name when it is nothing but one.",
       "licence": "CC0-1.0",
       "applies_to": {
         "kind": [
@@ -433,6 +462,113 @@
       "options": {},
       "targets": [],
       "run": "kit/no-secret-files/check.py"
+    },
+    {
+      "id": "renovate-config",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "A renovate.json that extends the Renovate preset of the handbook release on GitHub at the tag of that release, without release notes in pull requests of a public repository and without automatic merging in one of the kind infra.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "DEP-1",
+        "DEP-2"
+      ],
+      "delivery": "scaffold",
+      "options": {
+        "release_dir": "dist/"
+      },
+      "targets": [
+        {
+          "source": "kit/renovate-config/renovate.json",
+          "path": "renovate.json",
+          "visibility": "private"
+        },
+        {
+          "source": "kit/renovate-config/public.json",
+          "path": "renovate.json",
+          "visibility": "public"
+        },
+        {
+          "source": "kit/renovate-config/infra.json",
+          "path": "renovate.json",
+          "visibility": "private",
+          "kind": [
+            "infra"
+          ]
+        },
+        {
+          "source": "kit/renovate-config/infra-public.json",
+          "path": "renovate.json",
+          "visibility": "public",
+          "kind": [
+            "infra"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "renovate-pin",
+      "origin": "catalogue",
+      "kind": "check",
+      "pack": "reference",
+      "description": "Checks that renovate.json extends the Renovate preset of the vendored handbook release at its place and version, in a public repository sets fetchChangeLogs, and in one of the kind infra switches automatic merging off.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "DEP-1",
+        "DEP-2"
+      ],
+      "delivery": "reference",
+      "options": {
+        "handbook_dir": "external/handbook/",
+        "release_dir": "dist/"
+      },
+      "targets": [],
+      "run": "kit/renovate-pin/check.py"
+    },
+    {
+      "id": "renovate-preset",
+      "origin": "catalogue",
+      "kind": "config",
+      "pack": "reference",
+      "description": "A Renovate preset in the handbook release: routine updates grouped on a schedule and merged after green checks, majors and own releases by hand.",
+      "licence": "CC0-1.0",
+      "applies_to": {
+        "kind": [
+          "all"
+        ],
+        "visibility": [
+          "all"
+        ]
+      },
+      "implements": [
+        "DEP-1",
+        "DEP-2",
+        "GIT-3"
+      ],
+      "delivery": "fetched",
+      "options": {
+        "update_timezone": "Etc/UTC",
+        "rebase_when": "auto",
+        "manual_runtimes": []
+      },
+      "targets": []
     },
     {
       "id": "review-deviations",

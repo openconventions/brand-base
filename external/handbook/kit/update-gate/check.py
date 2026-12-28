@@ -6,11 +6,11 @@ and it counts a skipped step as green. So every workflow that runs for the servi
 filter on `renovate/**`) must run the whole gate itself, as one step whose `run` is exactly the gate
 command, optionally prefixed by `nix develop --command`; neither that step nor its job has a
 condition, lets a failure pass or uses a shell of its own; the push trigger has no path filter; and
-outside jobs that run only for version tags the workflow has no secrets and no write rights. A
-repository with a `renovate.json` but no such workflow gets a warning: Renovate then merges nothing
-by itself. A defect of a workflow that runs for those branches is an error; a workflow that cannot be
-read is a warning. Each finding about a
-workflow carries an aspect, gate (does the whole gate run) or safety (secrets, write rights), so that a
+outside jobs that run only for version tags the workflow has no secrets and no write rights. No workflow
+uses `pull_request_target`: it runs with the rights of the repository, and on the main branch instead of
+the update unless it checks out foreign code. A repository with a Renovate configuration but no such
+workflow gets a warning: Renovate then merges nothing by itself. A defect of a workflow that runs for
+those branches is an error; a workflow that cannot be read is a warning. Each finding about a workflow carries an aspect, gate (does the whole gate run) or safety (secrets, write rights), so that a
 repository that splits its gate on purpose explains only `update-gate:gate`. Needs PyYAML
 (requirements of the component). The check finds mistakes in workflows the organisation writes
 itself; it is no security boundary, and a workflow written to deceive it can.
@@ -39,6 +39,27 @@ def version():
         return str(json.loads(manifest.read_text(encoding="utf-8"))["version"])
     except (OSError, ValueError, KeyError, TypeError):
         return "0.0.0"
+
+
+def read_file(path, limit=1 << 20):
+    """The bytes of a regular file of at most limit bytes, else OSError: a link to a pipe, a device or an
+    endless file in a repository would block the check or fill the memory."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0) | getattr(os, "O_BINARY", 0))
+    with open(fd, "rb") as file:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(f"{path} is not a regular file")
+        data = file.read(limit + 1)
+    if len(data) > limit:
+        raise OSError(f"{path} is larger than {limit} bytes")
+    return data
+
+
+def parse(loads, data):
+    """loads(data), json.loads or tomllib.loads, with a ValueError also for data nested too deeply."""
+    try:
+        return loads(data)
+    except RecursionError:
+        raise ValueError("is nested too deeply") from None
 
 
 class CouldNotRun(Exception):
@@ -141,13 +162,56 @@ def matches(patterns, branch="renovate/update"):
     return taken
 
 
-def service_triggers(on):
-    """The triggers under which the workflow runs for the update service's branches: its pull requests,
-    or pushes to its branches."""
+MAIN_BRANCHES = ("main", "master", "trunk", "develop")  # the usual names of the branch that updates go to
+UPDATED = ("opened", "synchronize")  # a pull request of the service, and each change of its branch
+
+
+def misses(settings):
+    """The states of a pull request, of those in UPDATED, for which a pull_request trigger does not run."""
+    named = [name for name in as_list(settings["types"]) if isinstance(name, str)] if "types" in settings else UPDATED
+    return set(UPDATED) - set(named)
+
+
+# Patterns that name no main branch: release/**, hotfix-1.2, v*, 1.x, v[0-9]+.*
+OTHER_BRANCHES = re.compile(r"(?:releases?|hotfix(?:es)?|support|maintenance|backports?)[/-].*"
+                            r"|v?(?:\d|\[0-9\]|\*+\.|(?<=v)\*)[\d.*xX+\[\]-]*")
+
+
+def remote_main(repo):
+    """[the main branch of the remote origin], as far as this clone knows it."""
+    try:
+        text = read_file(repo / ".git/refs/remotes/origin/HEAD").decode("utf-8")
+    except (OSError, ValueError):
+        return []
+    return [text.strip().removeprefix("ref: refs/remotes/origin/")]
+
+
+def for_main(settings, known):
+    """Whether the filter of a pull_request trigger, which names the target, may take the main branch, whose
+    name the check does not know for sure: any name counts that is not clearly another branch."""
+    names = [*MAIN_BRANCHES, *known]
+    if "branches" in settings:
+        names += [pattern.replace("*", "x").replace("?", "x") for pattern in as_list(settings["branches"])
+                  if isinstance(pattern, str) and not pattern.startswith("!") and not OTHER_BRANCHES.fullmatch(pattern)]
+        return any(matches(settings["branches"], name) for name in names)
+    return not all(matches(settings.get("branches-ignore"), name) for name in names)
+
+
+def gates_main(triggers_):
+    """Whether triggers of service_triggers surely run for updates: not where main or master is ignored."""
+    return any(event != "pull_request" or not any(matches(settings.get("branches-ignore"), name)
+                                                  for name in MAIN_BRANCHES[:2])
+               for event, settings in triggers_.items())
+
+
+def service_triggers(on, known=()):
+    """The triggers under which the workflow may run for the update service's branches: its pull requests,
+    or pushes to its branches. pull_request_target is none: problems reports it."""
     found = {}
     for event, settings in triggers(on).items():
-        if event in ("pull_request", "pull_request_target"):
-            found[event] = settings
+        if event == "pull_request":
+            if for_main(settings, known) and len(misses(settings)) < len(UPDATED):
+                found[event] = settings
         elif event == "push":
             if "branches" in settings:
                 runs = matches(settings["branches"])
@@ -158,33 +222,6 @@ def service_triggers(on):
             if runs:
                 found[event] = settings
     return found
-
-
-LIMIT = 1 << 20  # bytes read of one workflow: a workflow is far smaller
-OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0) | getattr(os, "O_BINARY", 0)
-
-
-def read_small(path):
-    """The text of a regular UTF-8 file of at most LIMIT bytes, else None: a link to a device, a pipe,
-    a directory or an endless file is never read."""
-    try:
-        fd = os.open(path, OPEN_FLAGS)
-    except OSError:
-        return None
-    try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            return None
-        data = os.read(fd, LIMIT + 1)
-    except OSError:
-        return None
-    finally:
-        os.close(fd)
-    if len(data) > LIMIT:
-        return None
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
 
 
 def holds_secrets(node):
@@ -233,14 +270,21 @@ def predecessors(jobs, name):
     return found
 
 
-def problems(workflow, gate, command):
+def problems(workflow, gate, command, known=()):
     """The findings' messages, hints and aspects for one workflow that runs for the update service's
     branches, or None for a workflow that does not: gate for whether the whole gate runs, safety for
-    secrets and write rights."""
-    found = []
-    relevant = service_triggers(workflow.get("on", workflow.get(True)))
+    secrets and write rights. pull_request_target is reported in any workflow."""
+    found, on = [], workflow.get("on", workflow.get(True))
+    if "pull_request_target" in triggers(on):
+        found.append(("runs on pull_request_target, with the rights of the repository and without testing the "
+                      "update: it checks out the main branch, or foreign code with those rights",
+                      "Use pull_request instead.", "safety"))
+    relevant = service_triggers(on, known)
     if not relevant:
-        return None
+        return found or None
+    if "pull_request" in relevant and misses(relevant["pull_request"]):
+        found.append(("does not run for every state of an update's pull request",
+                      "Remove types from the pull_request trigger, or name opened and synchronize.", "gate"))
     if any({"paths", "paths-ignore"} & set(settings) for settings in relevant.values()):
         found.append(("filters the runs for the update service's branches by changed paths, so some updates "
                       "run no gate", "Remove paths and paths-ignore from those triggers.", "gate"))
@@ -280,6 +324,20 @@ def problems(workflow, gate, command):
     return found
 
 
+RENOVATE_FILES = tuple(f"{name}{suffix}" for name in ("renovate.json", ".github/renovate.json", ".gitlab/renovate.json")
+                       for suffix in ("", "c", "5")) + (".renovaterc", ".renovaterc.json", ".renovaterc.jsonc",
+                                                        ".renovaterc.json5")
+
+
+def configured(repo):
+    """Whether the repository has a configuration of Renovate in one of the places that it reads."""
+    try:
+        package = parse(json.loads, read_file(repo / "package.json"))
+    except (OSError, ValueError):
+        package = {}
+    return any((repo / name).is_file() for name in RENOVATE_FILES) or (isinstance(package, dict) and "renovate" in package)
+
+
 def findings(repo, options):
     try:
         import yaml  # declared in requirements; imported here so a missing package becomes exit 2
@@ -289,16 +347,14 @@ def findings(repo, options):
 
     command = str(options.get("check_command", "scripts/check"))
     gate = gate_line(command)
-    found, gated = [], False
-    folder = repo / ".github" / "workflows"
+    found, gate_found = [], False  # whether a workflow for the service's branches is there, good or not
+    folder, known = repo / ".github" / "workflows", remote_main(repo)
     for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]) if folder.is_dir() else []:
         where = path.relative_to(repo).as_posix()
         try:
-            text = read_small(path)
-            if text is None:
-                raise ValueError("not a regular UTF-8 file of at most 1 MiB")
-            workflow = yaml.safe_load(text)
+            workflow = yaml.safe_load(read_file(path).decode("utf-8"))
         except (OSError, UnicodeDecodeError, ValueError, RecursionError, yaml.YAMLError) as error:
+            gate_found = True  # unknown: no second finding
             found.append(
                 {
                     "level": "warning",
@@ -311,14 +367,14 @@ def findings(repo, options):
             continue
         if not isinstance(workflow, dict):
             continue
-        result = problems(workflow, gate, command)
+        result = problems(workflow, gate, command, known)
         if result is None:
             continue
-        gated = gated or not result
+        gate_found = gate_found or gates_main(service_triggers(workflow.get("on", workflow.get(True)), known))
         for message, hint, aspect in result:  # a defect: an error, which the audit counts by the rule's level
             found.append({"level": "error", "where": where, "rule": RULE, "aspect": aspect, "message": message,
                           "hint": hint})
-    if (repo / "renovate.json").is_file() and not gated and not found:
+    if configured(repo) and not gate_found:
         found.append(
             {
                 "level": "warning",

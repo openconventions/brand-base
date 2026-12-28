@@ -186,6 +186,21 @@
               "public"
             ],
             "description": "Only for repositories of this visibility; without it, for all. Two targets of a component may name the same path, one for each visibility."
+          },
+          "kind": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "code",
+                "docs",
+                "assets",
+                "data",
+                "infra"
+              ]
+            },
+            "description": "Only for repositories of one of these kinds, where the target takes the place of one of the component for the same path without kind."
           }
         }
       },

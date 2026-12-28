@@ -1,0 +1,12 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>openconventions/handbook//dist/kit/renovate-preset/default#v0.5.0"],
+  "fetchChangeLogs": "off",
+  "packageRules": [
+    {
+      "description": "This repository steers live systems: every update is merged by hand after a review (DEP-2, WORK-3).",
+      "matchPackageNames": ["*"],
+      "automerge": false
+    }
+  ]
+}
