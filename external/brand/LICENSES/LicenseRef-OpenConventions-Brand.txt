@@ -1,3 +1,25 @@
-Copyright 2026 Open Conventions contributors. All rights reserved.
+Copyright 2026 Open Conventions contributors. All rights reserved, except as stated here.
 
-You may use the Open Conventions logo to name the Open Conventions project.
+The artwork of the Open Conventions brand is reserved: the logos, the symbol, the wordmark, the icons,
+the drawings they are made from, and the images that show them.
+
+You may, without asking:
+
+1. use the unchanged artwork to name the Open Conventions project or to link to it;
+2. copy and pass on the unchanged artwork as part of a repository of the Open Conventions project, of
+   a release made from one, or of a fork, mirror, archive or package of either, in any medium.
+
+You may not, without permission:
+
+1. change the artwork, except for its size and its file format;
+2. use the artwork as the mark of another project, product or organisation, or in a way that suggests
+   that the Open Conventions project made or approved something it did not.
+
+Everything else that carries these terms is not artwork and is free for any use: the colour values and
+the design tokens, the style sheet, the manifest, the lists and the texts. To the extent possible under
+law, the Open Conventions contributors waive all rights in it under CC0 1.0 Universal,
+https://creativecommons.org/publicdomain/zero/1.0/legalcode.
+
+Artwork and data are provided as they are, without warranty of any kind. No trademark clearance was made.
+
+For permission, open an issue at https://github.com/openconventions/brand/issues.

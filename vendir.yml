@@ -16,7 +16,7 @@ directories:
       - path: brand
         git:
           url: https://github.com/openconventions/brand.git
-          ref: v1.0.2
+          ref: v1.1.0
         legalPaths: []
         includePaths:
           - dist/manifest.json
