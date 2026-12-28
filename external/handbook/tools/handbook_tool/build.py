@@ -254,9 +254,10 @@ class Rendering:
                 "applies_to": meta["applies_to"],
                 "implements": meta.get("implements", []),
                 "delivery": component.delivery,
-                "options": {name: self.param(name, spec["default"]) for name, spec in meta.get("options", {}).items()},
+                "options": {name: self.param(name, self.declared.get(name, spec)["default"])  # with default_when
+                            for name, spec in meta.get("options", {}).items()},
                 "targets": [{"link" if isinstance(source, InRepository) else "source": source, "path": path,
-                             **({"visibility": target["visibility"]} if "visibility" in target else {})}
+                             **{key: target[key] for key in ("visibility", "kind") if key in target}}
                             for (source, path), target in zip(self.targets(component), component.path_targets())],
             }
             if "replaces" in meta:
@@ -403,6 +404,9 @@ def command_build(hb, folder, check, out, err, notes=True):
             hb.write(Path(tmp))
             hb.findings.print(err, notes)
             problems = compare(Path(tmp), folder)
+        if not problems:  # the same bytes, but perhaps behind a link or without an executable bit
+            problems = [(rel, problem) for rel, _, problem in
+                        (text.partition(": ") for text in oc_release.verify(folder))]
         for rel, problem in problems:
             print(f"{folder}/{rel}: {problem}", file=err)
             hb.findings.error(f"{where}/{rel}", problem, f"Build again with handbook.py build into {where} "

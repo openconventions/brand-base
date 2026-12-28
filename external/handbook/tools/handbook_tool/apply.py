@@ -8,7 +8,7 @@ from pathlib import Path
 import oc_release
 
 from .base import DEFAULT_HANDBOOK_DIR, KIT_FILE, REPOSITORY_FILE, TOOL_ROOT, VENDOR_HINT, Findings, spec_doc
-from .files import applies, create_file, load_schemas, safe_path, validate
+from .files import applies, chosen_targets, create_file, load_schemas, safe_path, validate
 from .repository import (
     SYMLINK_HINT, TOOL_FOLDERS, handbook_folder_problem, licences_problem, link_as_text, link_state,
     missing_licences, read_declaration, source_licences, stale_links, target_problem, vendored_releases,
@@ -182,9 +182,7 @@ def apply(repo, check, out):
                 except OSError as error:
                     problem(path, f"cannot be written: {error.strerror or error}", write_hint)
             continue
-        for target in component["targets"]:
-            if target.get("visibility", declaration["visibility"]) != declaration["visibility"]:
-                continue
+        for target in chosen_targets(component["targets"], declaration):
             path = safe_path(target["path"])
             if cid == GATE_SCRIPT and own_gate(declaration, path):
                 note("skipped", path, f" (scaffold of {cid}; check_command in {REPOSITORY_FILE} names another gate)")

@@ -10,7 +10,9 @@ spec/tooling.md of common says. Python standard library only; reads the reposito
 """
 
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +28,27 @@ def version():
         return str(json.loads(manifest.read_text(encoding="utf-8"))["version"])
     except (OSError, ValueError, KeyError, TypeError):
         return "0.0.0"
+
+
+def read_file(path, limit=1 << 20):
+    """The bytes of a regular file of at most limit bytes, else OSError: a link to a pipe, a device or an
+    endless file in a repository would block the check or fill the memory."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0) | getattr(os, "O_BINARY", 0))
+    with open(fd, "rb") as file:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(f"{path} is not a regular file")
+        data = file.read(limit + 1)
+    if len(data) > limit:
+        raise OSError(f"{path} is larger than {limit} bytes")
+    return data
+
+
+def parse(loads, data):
+    """loads(data), json.loads or tomllib.loads, with a ValueError also for data nested too deeply."""
+    try:
+        return loads(data)
+    except RecursionError:
+        raise ValueError("is nested too deeply") from None
 
 
 class CouldNotRun(Exception):
@@ -92,7 +115,7 @@ def findings(repo, options):
                       "does not exist here, so Git runs no hook", "hint": "Run git config core.hooksPath .githooks, "
                       "and take the shellHook of the component nix-flake, which repairs such a value."})
     try:
-        flake = (repo / "flake.nix").read_text(encoding="utf-8", errors="replace")
+        flake = read_file(repo / "flake.nix").decode("utf-8", "replace")
     except OSError:
         flake = None
     if flake is None:

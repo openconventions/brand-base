@@ -1,0 +1,129 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Rules of the update service from the handbook release (DEP-1, DEP-2, GIT-3).",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    ":pinAllExceptPeerDependencies",
+    "helpers:pinGitHubActionDigests",
+    "schedule:weekly"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/vendor/**",
+    "**/examples/**",
+    "**/__fixtures__/**",
+    "**/external/**"
+  ],
+  "timezone": "Etc/UTC",
+  "updateNotScheduled": false,
+  "prConcurrentLimit": 5,
+  "rebaseWhen": "auto",
+  "prHourlyLimit": 0,
+  "automerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "ignoreTests": false,
+  "internalChecksAsSuccess": false,
+  "nix": {
+    "enabled": true
+  },
+  "major": {
+    "dependencyDashboardApproval": true,
+    "automerge": false
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-3 1 * *"],
+    "automerge": false
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null,
+    "dependencyDashboardApproval": false
+  },
+  "osvVulnerabilityAlerts": true,
+  "packageRules": [
+    {
+      "description": "New third-party releases wait before they are proposed (DEP-2); one without a release date is proposed at once, and a later rule keeps it from merging itself.",
+      "matchPackageNames": ["*"],
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "internalChecksFilter": "strict"
+    },
+    {
+      "description": "Pinning what is in use to its digest brings nothing new, so it does not wait (DEP-2).",
+      "matchUpdateTypes": ["pinDigest"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Routine third-party updates: one grouped pull request, merged after every check is green (DEP-2).",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "dependencies (non-major)",
+      "groupSlug": "non-major",
+      "automerge": true
+    },
+    {
+      "description": "A version without a release date, such as an image outside Docker Hub, may be minutes old: merged by hand (DEP-2).",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchJsonata": ["$not($exists(releaseTimestamp))"],
+      "groupName": "updates without a release date",
+      "groupSlug": "no-release-date",
+      "automerge": false
+    },
+    {
+      "description": "Where a tag now points elsewhere, only its old release date is known, such as for an action pinned by its commit: merged by hand (DEP-2).",
+      "matchUpdateTypes": ["digest"],
+      "groupName": "updates without a release date",
+      "groupSlug": "no-release-date",
+      "automerge": false
+    },
+    {
+      "description": "Docker Hub dates every push of a tag, so where Renovate knows that date, a new digest has waited too and is a routine update (DEP-2).",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "matchJsonata": ["$exists(currentVersionTimestamp)"],
+      "groupName": "dependencies (non-major)",
+      "groupSlug": "non-major",
+      "automerge": true
+    },
+    {
+      "description": "Majors are never merged automatically (DEP-2).",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "Runtimes whose version stands in several places move by hand, so the service proposes no majors of them (DEP-2).",
+      "matchPackageNames": [],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Lock file maintenance re-resolves many transitive packages: merged by hand (DEP-2).",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null,
+      "automerge": false
+    },
+    {
+      "description": "Own releases (the handbook with this preset, the brand, the design system) at once, together, merged by hand (DEP-1, DEP-2).",
+      "matchManagers": ["vendir", "renovate-config"],
+      "schedule": ["at any time"],
+      "minimumReleaseAge": null,
+      "dependencyDashboardApproval": false,
+      "groupName": "releases of own repositories",
+      "groupSlug": "own-releases",
+      "prPriority": 10,
+      "prConcurrentLimit": 0,
+      "automerge": false
+    },
+    {
+      "description": "vendir pins exact release tags, so lock file maintenance has nothing to renew (DEP-2).",
+      "matchManagers": ["vendir"],
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "enabled": false
+    }
+  ]
+}

@@ -68,11 +68,29 @@ def restoring(folder, source):
 
 def latest(folder, url):
     """The tag of the latest release of a Git source, without pre-releases."""
-    tags = re.findall(r"refs/tags/v(\S+)$", run(folder, "git", "ls-remote", "--tags", "--refs", url), re.M)
+    tags = re.findall(r"refs/tags/v(\S+)$", run(folder, "git", "ls-remote", "--tags", "--refs", "--", url), re.M)
     versions = [version for version in tags if is_version(version) and "-" not in version]
     if not versions:
         raise UsageError(f"{url} has no release tag vX.Y.Z", "Name the version, such as update . 1.2.0.")
     return max(versions, key=version_key)
+
+
+def synced_commit(folder, path):
+    """The commit that vendir.lock.yml records for the folder path, or None."""
+    try:
+        lines = (folder / "vendir.lock.yml").read_text(encoding="utf-8").split("\n")
+    except (OSError, ValueError):
+        return None
+    commit = None
+    for line in lines:  # the keys of a content are sorted: git with its sha comes before path
+        found = re.match(r"^\s*(?:- )?(sha|path): [\"']?([^\"'\s]+)", line)
+        if found and found[1] == "sha":
+            commit = found[2]
+        elif found:
+            if commit and (found[2] == path or path.endswith(f"/{found[2]}")):
+                return commit
+            commit = commit if found[2] == "." else None  # then the path of the directory names the folder
+    return None
 
 
 def with_ref(text, leaf, old, new):
@@ -238,16 +256,18 @@ def update(args, out):
         print(f"update: {STANDARD} is at {version} already", file=out)
         return 0, Findings()
     with restoring(folder, source):
-        return move(args, folder, source, packs, before, version, content["ref"], path, out)
+        return move(args, folder, source, packs, before, version, content, path, out)
 
 
-def move(args, folder, source, packs, before, version, ref, path, out):
+def move(args, folder, source, packs, before, version, content, path, out):
     """The part of update that changes files, once everything it needs is known."""
+    print(f"update: fetches v{version} from {content['url']}", file=out)
     vendir_yml = folder / "vendir.yml"
-    vendir_yml.write_text(with_ref(vendir_yml.read_text(encoding="utf-8"), path.rsplit("/", 1)[-1], ref, f"v{version}"),
+    vendir_yml.write_text(with_ref(vendir_yml.read_text(encoding="utf-8"), path.rsplit("/", 1)[-1], content["ref"], f"v{version}"),
                           encoding="utf-8", newline="\n")
     run(folder, "vendir", "sync", "--directory", path)  # only this release: another source may be unreadable here
-    print(f"update: {STANDARD} {before['version']} -> {version}", file=out)
+    print(f"update: {STANDARD} {before['version']} -> {version}, commit {synced_commit(folder, path) or 'unknown'}; "
+          "check and build now run the tool of this release", file=out)
     findings, rules = changes(folder, source, packs, before, version), built_rules(folder)
     for item in findings:
         print(f"{item.where}: {item.message}" if item.level == "note" else item.as_text(), file=out)

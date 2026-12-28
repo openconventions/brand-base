@@ -19,6 +19,12 @@ from .model import Rule
 from .text import LEGEND_PLACES, ONE_EMOJI, as_date, emoji_lines
 
 
+def same_scope(one, other):
+    """Whether a repository can get two targets of a component for one path, by their (visibility, kinds): a
+    target for certain kinds comes before one without, but a repository may have several kinds."""
+    return bool(one[1]) == bool(other[1]) and (one[0] == other[0] or "all" in (one[0], other[0]))
+
+
 class ProfileChecks:
     """The checks of a profile while Handbook loads it; a part of Handbook."""
 
@@ -285,7 +291,6 @@ class ProfileChecks:
                     f.warning("handbook.toml", f"kit.deselect: without the check {cid}, nothing checks the MUST "
                               f"rule {', '.join(must)}; deselecting is no deviation, but the rule still holds",
                               f"Keep {cid}, or check {', '.join(must)} another way, such as an own check in kit/.")
-        chosen = {component.id for component in self.kit_components()}
         for component in self.kit_components():  # a JSON template stays JSON with the handbook's values
             for source in component.meta.get("templated", []):
                 path = component.variant(source, self.profile["standard"]["language"])[1]
@@ -369,7 +374,7 @@ class ProfileChecks:
             where = self.rel(component.folder / "component.toml")
             allowed = self.rule_params | set(component.meta.get("options", {})) | set(BUILTIN_PARAMS)
             for (_, path), target in zip(self.targets(component), component.path_targets()):
-                visibility = target.get("visibility", "all")
+                scope = target.get("visibility", "all"), target.get("kind")
                 if set(PARAM.findall(target["path"])) - allowed:
                     continue  # reported above
                 if "release" in target and target["release"] not in generated:
@@ -385,12 +390,11 @@ class ProfileChecks:
                 elif reserved_target(path, base):
                     f.error(where, f"target {path} lies in .git/ or in the handbook folder {base}/",
                             f"Choose a target path in {where} outside .git/ and {base}/.")
-                elif path in paths and not (paths[path][0] == component.id
-                                            and {visibility, paths[path][1]} == {"private", "public"}):
-                    f.error(where, f"target {path} is also a target of {paths[path][0]}",
-                            f"Give the target in {where} another path, or replace {paths[path][0]} instead.")
+                elif any(cid != component.id or same_scope(scope, other) for cid, other in paths.get(path, [])):
+                    f.error(where, f"target {path} is also a target of {paths[path][0][0]}",
+                            f"Give the target in {where} another path, or replace {paths[path][0][0]} instead.")
                 else:
-                    paths[path] = component.id, visibility if path not in paths else "all"
+                    paths.setdefault(path, []).append((component.id, scope))
 
     def _check_locales(self):
         """The organisation's locales/<lang>.toml: known keys and the same placeholders as English."""

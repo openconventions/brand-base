@@ -1,0 +1,1 @@
+../../../external/handbook/kit/dependency-maintenance/SKILL.md

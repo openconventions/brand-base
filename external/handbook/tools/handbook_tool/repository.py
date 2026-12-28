@@ -17,7 +17,7 @@ from pathlib import Path
 import oc_release
 
 from .base import CHECK_ENVIRONMENT, REPOSITORY_FILE
-from .files import inside, read_toml, reserved_target, safe_path, validate
+from .files import inside, parse, read_file, read_toml, reserved_target, safe_path, validate
 from .labels import say
 from .text import plain
 
@@ -205,8 +205,11 @@ def licence_ids(repo, skip):
     for path in repository_files(repo, skip):
         name = path.name
         try:
-            with open(path, "rb") as handle:
-                head = handle.read(None if name == "REUSE.toml" or name.endswith(".license") else 4096)
+            if name == "REUSE.toml" or name.endswith(".license"):
+                head = read_file(path)
+            else:
+                with open(path, "rb") as handle:
+                    head = handle.read(4096)
         except OSError:
             continue
         for match in header.finditer(head.decode("utf-8", "replace")):
@@ -239,13 +242,23 @@ def source_licences(repo, releases):
     return [(found[name], None) for name in sorted(found)]
 
 
+def vendir_contents(repo):
+    """oc_release.vendir_contents of the vendir.yml of a repository; [] when it is missing, cannot be read or
+    is no regular file."""
+    try:
+        read_file(repo / "vendir.yml")
+    except OSError:
+        return []
+    return oc_release.vendir_contents(repo / "vendir.yml") or []
+
+
 def local_vendir_sources(repo):
     """The folders that vendir.yml of the repository fills from a directory: source, a folder of this
     machine, read line by line (the tool needs no YAML library). A folder is the path of a directory
     entry joined with the path of its content, so both `external` + `handbook` and `external/handbook`
     + `.` give external/handbook."""
     try:
-        lines = (repo / "vendir.yml").read_text(encoding="utf-8").split("\n")
+        lines = read_file(repo / "vendir.yml").decode("utf-8").split("\n")
     except (OSError, UnicodeDecodeError):
         return []
     entry = re.compile(r"^(\s*)- path:\s*[\"']?([^\"'#]+?)[\"']?\s*(#.*)?$")
@@ -291,10 +304,9 @@ def owner(path):
 
 def vendir_git_sources(repo):
     """[(folder, url, release name)] of the contents of vendir.yml that come from Git and whose folder holds
-    a release with a readable manifest; [] when vendir.yml is missing or cannot be read
-    (oc_release.vendir_contents)."""
+    a release with a readable manifest."""
     found = []
-    for content in oc_release.vendir_contents(repo / "vendir.yml") or []:
+    for content in vendir_contents(repo):
         folder = safe_path(content["folder"])
         if content["source"] != "git" or not content["url"] or folder in (None, "."):
             continue
@@ -302,7 +314,7 @@ def vendir_git_sources(repo):
         if any(part.is_symlink() for part in [repo / folder, *(repo / folder).parents] if inside(part, repo)):
             continue
         try:
-            name = json.loads(manifest.read_text(encoding="utf-8"))["name"]
+            name = parse(json.loads, read_file(manifest))["name"]
         except (OSError, ValueError, KeyError, TypeError):
             continue
         if isinstance(name, str):
@@ -352,8 +364,8 @@ def raw_declaration(repo):
     parameters and its explanations, as far as they have the right form, or None. A looser parameter
     thus counts even beside an unknown key."""
     try:
-        data = tomllib.loads((repo / REPOSITORY_FILE).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        data = parse(tomllib.loads, read_file(repo / REPOSITORY_FILE).decode("utf-8"))
+    except (OSError, ValueError):
         return None
     raw = {}
     if isinstance(data.get("name"), str) and REPOSITORY_NAME.match(data["name"]):
