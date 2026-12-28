@@ -6,6 +6,8 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 A review of the whole repository: the rights of an artwork reach every file made from it, nothing
 comes into a release through a symbolic link, and `check` sees more of what goes wrong later.
 

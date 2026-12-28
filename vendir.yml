@@ -5,8 +5,12 @@ directories:
   - path: external
     contents:
       - path: common
-        directory:
-          path: ../common/dist
+        git:
+          url: https://github.com/openconventions/common.git
+          ref: v0.6.0
+        includePaths:
+          - dist/**/*
+        newRootPath: dist
       # The project's own logo, only for the pages for people. It is no part of a release of this
       # repository, so that brand can keep building on the bases.
       - path: brand

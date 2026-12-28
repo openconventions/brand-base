@@ -1,13 +1,13 @@
 {
   "name": "openconventions/brand-base",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "executable": [
     "tools/brand.py"
   ],
   "files": {
     "CHANGELOG.md": {
-      "sha256": "2e08e356541308fed7da8ed1723c3c21e25f18d8cccc2032f3b92ce89b97eff5",
-      "bytes": 14745
+      "sha256": "7fc8cce4527554bca1f91dba6d7fbab69ba0f493fc9ff1cdcdd971c70356cd8b",
+      "bytes": 14770
     },
     "LICENSES/Apache-2.0.txt": {
       "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -22,7 +22,7 @@
       "bytes": 399
     },
     "VERSION": {
-      "sha256": "aba951626c8690ce493cbc8f018205bb468003f61fbf00fd3d3c71cebabc0177",
+      "sha256": "97a5d6e540a6120d09c39ddb667e0e8e2bac7fcc2ffef813b82e08fd60365bce",
       "bytes": 6
     },
     "docs/quick-start.md": {
@@ -74,23 +74,23 @@
       "bytes": 7273
     },
     "spec/common/README.md": {
-      "sha256": "e68dbc6c8bab9437baeee18fc78d036c6de856e43e21467ee5e57674d1d661c7",
+      "sha256": "0f92480a078dbd06fab49868dc0f81976da92fa9b75bca1e5895285809fbc352",
       "bytes": 1757
     },
     "spec/common/extension-model.md": {
-      "sha256": "693bff21283b49f8a2661b175782a16db3b52f662f65c8dbf7daed46656074a6",
+      "sha256": "5bae46b868a127eb8849a6ef74d89df3d947a8402a48393ee14c99043bbae441",
       "bytes": 4572
     },
     "spec/common/glossary.md": {
-      "sha256": "1a882ade898b7d56994542a2479e5cd837b9e2c6b6ea86ee5543c4d6686671df",
+      "sha256": "90a98adee263254950edb973aebb4728a1e931e9c10d5b0de65e7ad6487c59ef",
       "bytes": 14125
     },
     "spec/common/releases.md": {
-      "sha256": "f5f962debd2d2b5d008abf288b4935664b4c52c4f7dc0c27b2f473925b90e08a",
+      "sha256": "a9972aa7b9a61947d0f0fcad20c5cdda59438b62e6c99fcce242b560606e08c1",
       "bytes": 9923
     },
     "spec/common/tooling.md": {
-      "sha256": "69d8158cd28367730151bbda6d1a3f51aa17e7b92c9bec9b974987dfc9b6a303",
+      "sha256": "ed2634f759e87ba0a7f0159cafb17408e6d4a6c224108596d0e208bf2f62f310",
       "bytes": 9272
     },
     "spec/designers.md": {
@@ -114,16 +114,16 @@
       "bytes": 155809
     },
     "tools/oc_publish.py": {
-      "sha256": "9ccaf40d050bf8f831ba51fdf93a989e94afb859a0c8a70b560f94f40b8c135c",
-      "bytes": 18687
+      "sha256": "e65a6455b7fe218eab032c7e33f002a84a9db0206348b59f34e3466871972f35",
+      "bytes": 18852
     },
     "tools/oc_release.py": {
-      "sha256": "1bb59666608e3b961e0d7cc968abcf87a99d9054f49321d439d19ad3c7779092",
-      "bytes": 29646
+      "sha256": "6f817b5b6e74baafc4054c03c592c666189a9ac214ae52c2e7738511d599c832",
+      "bytes": 29769
     },
     "tools/oc_tools.py": {
-      "sha256": "31850073f2d8f81772c6076a874b0a2e21c5b707d9cd71ea2adf3d22572af903",
-      "bytes": 17455
+      "sha256": "bcb1f91bebc1dd05e86e5dbfe0d5d7440c7d33ec06f6137e67a64b6c9e9d123c",
+      "bytes": 17666
     }
   }
 }

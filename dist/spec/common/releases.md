@@ -1,6 +1,6 @@
 # Releases
 
-> Copy of `spec/releases.md` of the release openconventions/common 0.5.1, shipped with this release; do not edit it. The source is the repository openconventions/common.
+> Copy of `spec/releases.md` of the release openconventions/common 0.6.0, shipped with this release; do not edit it. The source is the repository openconventions/common.
 
 This contract is shared by every base repository of Open Conventions, by the repository `common`
 that holds it and by every release an organisation builds from them (handbook, brand, design

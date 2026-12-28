@@ -6,6 +6,8 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 What a review of the whole repository found.
 
 ### Migration
@@ -19,6 +21,8 @@ What a review of the whole repository found.
 - `oc_publish.py` refuses a commit whose `dist/` differs from the working tree, such as one with
   converted line endings: add `dist/** -text` to `.gitattributes` and run
   `git add --renormalize dist`.
+- `oc_publish.py` refuses a `VERSION` or `CHANGELOG.md` that is a symbolic link: put the file itself
+  there.
 
 ### Added
 

@@ -185,7 +185,10 @@ def glob_match(pattern, path):
 
 def _glob_regex(pattern):
     pattern = posixpath.normpath(pattern).lstrip("/")  # vendir joins it to a folder, which does the same
-    options = _alternatives(pattern)
+    try:
+        options = _alternatives(pattern)
+    except RecursionError:
+        raise re.error("too many braces", pattern) from None
     if len(options) > MAX_ALTERNATIVES:
         raise re.error("too many alternatives in braces", pattern)
     return "|".join(f"(?:{_parts_regex(option)})" for option in options)
@@ -385,7 +388,7 @@ def verify(dist, include=(), exclude=(), root=""):
         if not path.is_file() or (_EXECUTABLE_BITS and not path.stat().st_mode & stat.S_IXUSR):
             problems.append(f"{rel}: must be executable")
     if (dist / SUMS).is_file():
-        stated, actual = _sums((dist / SUMS).read_bytes().decode("utf-8", "replace")), _sums(_sums_text(dist))
+        stated, actual = _sums((dist / SUMS).read_bytes().decode("utf-8", "replace").replace("\r\n", "\n")), _sums(_sums_text(dist))
         if subset and stated is not None:  # the lines of the files that are there
             stated = {rel: digest for rel, digest in stated.items() if rel in actual}
         if stated != actual:

@@ -1,7 +1,12 @@
 apiVersion: vendir.k14s.io/v1alpha1
 directories:
 - contents:
-  - directory: {}
+  - git:
+      commitTitle: 'fix: release what the commit holds, and verify it the same on
+        every system (#12)...'
+      sha: df5dc0b1ea52e0c1b149b54a250c4b529d51e666
+      tags:
+      - v0.6.0
     path: common
   - git:
       commitTitle: 'feat: release 1.0.2 (#2)...'

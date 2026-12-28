@@ -105,6 +105,8 @@ class Repository:
 
     def text_of(self, commit, name):
         """The text of a file of the commit, or None when the commit has no such file."""
+        if self.run("git", "ls-tree", commit, f"./{name}").startswith("120000 "):
+            raise Refused(f"{name} is a symbolic link; put the file itself there")
         done = self.ask("git", "show", f"{commit}:./{name}")
         return None if done.returncode else done.stdout
 

@@ -256,11 +256,11 @@ def replace_folder(fresh, out):
         try:
             new.rename(out)
         except BaseException:  # also Ctrl+C between the two steps
-            if old.exists():
+            if old.exists() and not out.exists():
                 old.rename(out)  # when this fails too, the old release stays in beside
             raise
     except BaseException:
-        if not old.exists():
+        if out.exists() or not old.exists():
             shutil.rmtree(beside, ignore_errors=True)
         raise
     _remove(beside)
@@ -354,14 +354,16 @@ def changelog_section(text, version):
     block is never closed."""
     heading = re.compile(rf"##\s+\[?{re.escape(version)}\]?(?:\([^)\n]*\))?(?=\s|$)")
     lines = text.splitlines(keepends=True)
-    code, opened, fence = set(), 0, None  # the numbers of the lines in closed code blocks
+    code, opened, fence, indented = set(), 0, None, False  # the numbers of the lines in closed code blocks
     for number, line in enumerate(lines):
+        if fence and indented and re.match(r"##\s", line):  # the list item with the open block ends here
+            fence = None
         marker = re.match(r" {0,3}(`{3,}|~{3,})([^\n]*)", line)
         if fence and marker and marker[1].startswith(fence) and not marker[2].strip():
             code.update(range(opened, number))
             fence = None
         elif not fence and marker and not (marker[1][0] == "`" and "`" in marker[2]):
-            opened, fence = number, marker[1]
+            opened, fence, indented = number, marker[1], line[0] == " "
     start, at = None, 0
     for number, line in enumerate(lines):
         if number not in code and re.match(r"##\s", line):
