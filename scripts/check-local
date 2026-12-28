@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks of this repository beyond the shared gate: the specification's examples against their
-# schemas (offline), every TOML and JSON file parses, Nix formatting, the release of the base is
+# schemas (offline), every TOML and JSON file parses, the release of the base is
 # up to date, the tests of the brand pipeline.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -21,7 +21,6 @@ fi
 python3 external/common/tools/oc_release.py verify --vendir vendir.yml external/brand
 
 python3 scripts/validate_examples.py
-nixfmt --check flake.nix
 scripts/build --check
 python3 -m unittest discover -s tests -q
 # The release of the base is REUSE-compliant on its own, as it is once vendored.

@@ -339,7 +339,9 @@
           },
           "source": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:\\S+$",
+            "description": "Where the font comes from, as a URI with its scheme, e.g. https://example.com/fonts/example-sans."
           },
           "sha256": {
             "type": "string",
@@ -569,6 +571,28 @@
         "^x-[a-z0-9]+(-[a-z0-9]+)*$": {
           "$ref": "#/$defs/source",
           "description": "An own source that an own platform profile names."
+        }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "description": "The own licence or copyright of single sources where they differ from the brand's, by the path of the source relative to the brand's root: a source of web, such as a banner by an outside illustrator, or one file of a collection. An artwork of assets[] states its rights there and needs no entry here.",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "licence": {
+            "$ref": "#/$defs/spdx",
+            "description": "Licence of this work; its text is LICENSES/<licence>.txt."
+          },
+          "copyright": {
+            "$ref": "#/$defs/copyright",
+            "description": "The copyright of this work."
+          }
         }
       }
     },

@@ -24,6 +24,8 @@ Tools come from the Nix dev shell (`nix develop` or direnv).
   manifest and findings schemas from; never edit it. To try an unreleased change of common, point
   `vendir.yml` at `../common/dist` for the time of the work: `scripts/check` then also compares
   `external/common/` with that folder; release common and pin the new tag before committing.
+- `scripts/release` – makes the release of the version in `VERSION` after the gate; `--dry-run`
+  tries it, and only `--publish` pushes the tag and publishes.
 
 ## Shared parts
 

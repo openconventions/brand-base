@@ -6,6 +6,59 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+What a review of the whole repository found.
+
+### Migration
+
+- `oc_release.py verify` reports a manifest without `name`, `version` or the size of a file, which
+  the schema always required, and a release folder that is itself a symbolic link: vendor the
+  release into a folder of its own.
+- Patterns of `includePaths` and `excludePaths` mean what they mean to vendir: `**` spans folders
+  only as a whole part of the path, so write `dist/**/*.svg` instead of `dist/**.svg`, and only
+  `[^...]` negates a class, not `[!...]`.
+- `oc_publish.py` refuses a commit whose `dist/` differs from the working tree, such as one with
+  converted line endings: add `dist/** -text` to `.gitattributes` and run
+  `git add --renormalize dist`.
+- `oc_publish.py` refuses a `VERSION` or `CHANGELOG.md` that is a symbolic link: put the file itself
+  there.
+
+### Added
+
+- `oc_tools.py`: `link_below` and `write_new`, which write into a repository but never through a
+  symbolic link, and `replace_folder`, which never leaves a part of a release after an interruption.
+- `verify --vendir` warns about a folder that `vendir.yml` does not name, whose tag it cannot
+  compare.
+
+### Changed
+
+- `oc_publish.py` takes the version, the notes and `dist/` from the commit, not from the working
+  tree, and tags the commit it checked: when `HEAD` moves during the gate, there is no release.
+- `oc_publish.py` completes a draft whose upload broke off, and looks again after the gate at what
+  another run published in the meantime.
+- `deterministic_zip` packs only what the manifest lists, and the command `zip` verifies first.
+- `compare_trees` follows no symbolic link and reports a lost executable bit.
+
+### Fixed
+
+- `verify` rejected every complete release on Windows, where paths sort without regard to case;
+  `SHA256SUMS` may be in any order, and a build has the same order everywhere.
+- Files that cannot be read end with a message and exit code 2 instead of a traceback; a manifest
+  that is a pipe or nested without end is a problem and stops nothing.
+- `vendir.yml` with `null`, `~` or an apostrophe inside a plain value was read wrongly.
+- Release notes keep the links that are defined elsewhere in `CHANGELOG.md`; a heading with a link
+  and a line `##` in a code block are read rightly.
+- `toml_string` wrote characters beyond U+FFFF, such as emojis, in a form TOML refuses.
+- The files that `oc_publish.py` writes into `release/` are no uncommitted changes of the next run,
+  and untracked files count whatever `status.showUntrackedFiles` says.
+
+### Security
+
+- `oc_publish.py` compares a release with the main branch of `origin` also when a tag has the same
+  name, and keeps the tokens for GitHub Enterprise and of a GitHub Actions job from the check gate.
+  The documentation says that it does not check the signature of a tag.
+
 ## [0.5.1] - 2026-12-23
 
 What a trial run and a security review before the publication found.

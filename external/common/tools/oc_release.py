@@ -29,11 +29,12 @@ Command line:
 verify checks each folder and prints its problems as <folder>: <problem>, and what it could not check
 as <folder>: warning: <text>, then one line per folder;
 the exit code is 0 when every folder matches its manifest, 1 when one does not and 2 for a wrong
-command line (spec/tooling.md). With --vendir, a folder that vendir.yml fills with includePaths or
+command line or a file that cannot be read (spec/tooling.md). zip packs only a folder that verifies. With --vendir, a folder that vendir.yml fills with includePaths or
 excludePaths is checked as the subset they select (spec/releases.md); every other folder is checked in
 full. A folder whose version is not that of the tag vX.Y.Z in vendir.yml has a problem as well: the
 folder was not updated after the tag changed. A vendir.yml that does not exist is a problem; one in a
-form this tool does not read gives a warning, since the tag and the selection are then not checked.
+form this tool does not read, or that names no such folder, gives a warning, since the tag and the
+selection are then not checked.
 """
 
 import hashlib
@@ -49,6 +50,7 @@ from pathlib import Path
 
 MANIFEST = "manifest.json"
 SUMS = "SHA256SUMS"
+MAX_ALTERNATIVES = 1000  # a pattern with braces stands for at most so many others
 ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 _PRE = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"  # one identifier of a pre-release
 SEMVER = re.compile(rf"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-{_PRE}(?:\.{_PRE})*)?$")
@@ -57,10 +59,16 @@ SEMVER = re.compile(rf"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-{_PRE
 _EXECUTABLE_BITS = os.name != "nt"
 
 
+def _all_files(dist: Path):
+    """Every file below dist, sorted by the parts of its path: paths themselves sort without regard to
+    case on Windows, and the order must be the same everywhere."""
+    return sorted((path for path in dist.rglob("*") if path.is_file()), key=lambda path: path.relative_to(dist).parts)
+
+
 def _files(dist: Path):
     """Every file of the release except the top-level manifest and checksum list."""
-    for path in sorted(dist.rglob("*")):
-        if path.is_file() and path.relative_to(dist).as_posix() not in (MANIFEST, SUMS):
+    for path in _all_files(dist):
+        if path.relative_to(dist).as_posix() not in (MANIFEST, SUMS):
             yield path
 
 
@@ -73,6 +81,18 @@ def _png_size(path: Path):
     if head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
         return struct.unpack(">II", head[16:24])
     return None
+
+
+def _read_manifest(dist: Path):
+    """The parsed manifest of a release. A file of someone else may be anything: a pipe or a device, which
+    would never end, and nesting without end raise ValueError like text that is no JSON."""
+    path = dist / MANIFEST
+    if path.exists() and not path.is_file():
+        raise ValueError("it is no regular file")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except RecursionError:
+        raise ValueError("it is nested too deeply") from None
 
 
 def write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True):
@@ -101,10 +121,24 @@ def write_manifest(dist, name, version, standard=None, executable=(), extra=None
 def _sums_text(dist: Path) -> str:
     lines = [
         f"{_sha256(path)}  {path.relative_to(dist).as_posix()}"
-        for path in sorted(dist.rglob("*"))
-        if path.is_file() and path.relative_to(dist).as_posix() != SUMS
+        for path in _all_files(dist)
+        if path.relative_to(dist).as_posix() != SUMS
     ]
     return "\n".join(lines) + "\n"
+
+
+def _sums(text):
+    """{path: hash} of a list in the format of sha256sum, in any order; None for a line of another form
+    or a path that is there twice."""
+    sums = {}
+    for line in text.split("\n"):
+        if not line:
+            continue
+        match = re.fullmatch(r"([0-9a-f]{64})  (.+)", line)
+        if not match or match[2] in sums:
+            return None
+        sums[match[2]] = match[1]
+    return sums
 
 
 def write_sha256sums(dist):
@@ -129,7 +163,7 @@ def replace_problem(out, name):
     if not any(out.iterdir()):
         return None
     try:
-        manifest = json.loads((out / MANIFEST).read_text(encoding="utf-8"))
+        manifest = _read_manifest(out)
     except (OSError, ValueError):
         return f"{out} is not empty and holds no release; refusing to replace it"
     found = manifest.get("name") if isinstance(manifest, dict) else None
@@ -139,38 +173,136 @@ def replace_problem(out, name):
 
 
 def glob_match(pattern, path):
-    """Whether a path relative to a source matches a pattern of vendir's includePaths or excludePaths:
-    `*` and `?` stay within one folder, `**` spans folders (`a/**/b` also matches `a/b`), `{x,y}` is
-    either, and `[...]` one character of a class. Raises re.error for a pattern that is not valid,
+    """Whether a path relative to a source matches a pattern of vendir's includePaths or excludePaths, as
+    doublestar 1, which vendir uses, reads it: `*` and `?` stay within one folder, `**` spans folders only
+    as a whole part of the path (`a/**/b` also matches `a/b`; in `a**` it is a `*`), `{x,y}` is either,
+    also nested, `[...]` one character of a class and `[^...]` one outside it (`[!...]` negates nothing),
+    and a backslash takes the next character as it is. A pattern is made plain first, so ./dist//a is
+    dist/a. Raises re.error for a pattern that is not valid,
     such as the class [z-a]; verify reports such a pattern as a problem."""
     return re.fullmatch(_glob_regex(pattern), path) is not None
 
 
 def _glob_regex(pattern):
-    out, i = "", 0
+    pattern = posixpath.normpath(pattern).lstrip("/")  # vendir joins it to a folder, which does the same
+    try:
+        options = _alternatives(pattern)
+    except RecursionError:
+        raise re.error("too many braces", pattern) from None
+    if len(options) > MAX_ALTERNATIVES:
+        raise re.error("too many alternatives in braces", pattern)
+    return "|".join(f"(?:{_parts_regex(option)})" for option in options)
+
+
+def _alternatives(pattern):
+    """The patterns without braces that a pattern stands for."""
+    depth, start, cuts, i = 0, None, [], 0
     while i < len(pattern):
         char = pattern[i]
-        if pattern.startswith("**/", i):
-            out, i = out + "(?:.*/)?", i + 3
-        elif pattern.startswith("**", i):
-            out, i = out + ".*", i + 2
+        if char == "\\":
+            i += 1
+        elif char == "[" and not depth:  # a class of its own; a brace in it is a character
+            i = _class_end(pattern, i)
+        elif char == "{":
+            depth += 1
+            if depth == 1:
+                start, cuts = i, [i]
+        elif char == "}" and depth:
+            depth -= 1
+            if not depth:
+                cuts.append(i)
+                found = []
+                for a, b in zip(cuts, cuts[1:]):
+                    found += _alternatives(_one_part(pattern[:start] + pattern[a + 1:b] + pattern[i + 1:], start))
+                    if len(found) > MAX_ALTERNATIVES:
+                        break
+                return found
+        elif char == "," and depth == 1:
+            cuts.append(i)
+        i += 1
+    if depth:
+        raise re.error("a brace is not closed", pattern, start)
+    return [pattern]
+
+
+def _one_part(pattern, at):
+    """A pattern whose part of the path at the index at came out of braces: there, ** is only a *."""
+    begin = pattern.rfind("/", 0, at) + 1
+    end = pattern.find("/", begin)
+    end = len(pattern) if end < 0 else end
+    return pattern[:begin] + "*" + pattern[end:] if pattern[begin:end] == "**" else pattern
+
+
+def _class_end(pattern, start):
+    """The index of the bracket that closes the class at pattern[start]."""
+    i = start + 1
+    while i < len(pattern) and pattern[i] != "]":
+        i += 2 if pattern[i] == "\\" else 1
+    if i >= len(pattern) or i == start + 1:
+        raise re.error("a class is empty or not closed", pattern, start)
+    return i
+
+
+def _parts_regex(pattern):
+    """The regular expression of a pattern without braces, part by part of the path."""
+    parts, part, i = [], "", 0  # a part is None for **
+    begin = 0
+    while i <= len(pattern):
+        char = pattern[i] if i < len(pattern) else "/"
+        if char == "/":
+            if pattern[begin:i] != "**":
+                parts.append(part)
+            elif not parts or parts[-1] is not None:  # ** twice in a row says nothing more
+                parts.append(None)
+            part, begin = "", i + 1
         elif char == "*":
-            out, i = out + "[^/]*", i + 1
+            part += "[^/]*"
         elif char == "?":
-            out, i = out + "[^/]", i + 1
-        elif char == "{" and "}" in pattern[i:]:
-            end = pattern.index("}", i)
-            out += "(?:" + "|".join(_glob_regex(part) for part in pattern[i + 1:end].split(",")) + ")"
-            i = end + 1
-        elif char == "[" and "]" in pattern[i + 1:]:
-            end = pattern.index("]", i + 1)
-            body = pattern[i + 1:end]
-            body = body.replace("\\", "\\\\")
-            out += "[" + ("^" + body[1:] if body[:1] in ("!", "^") else body) + "]"
-            i = end + 1
+            part += "[^/]"
+        elif char == "\\":
+            i += 1
+            if i == len(pattern):
+                raise re.error("a backslash at the end", pattern, i - 1)
+            part += re.escape(pattern[i])
+        elif char == "[":
+            end = _class_end(pattern, i)
+            part += _class_regex(pattern, i, end)
+            i = end
         else:
-            out, i = out + re.escape(char), i + 1
+            part += re.escape(char)
+        i += 1
+    out = ""
+    for index, part in enumerate(parts):
+        last = index == len(parts) - 1
+        if part is None:
+            out += ".+" if last else "(?:[^/]+/)*"
+        else:
+            out += part + ("" if last else "/")
     return out
+
+
+def _class_regex(pattern, start, end):
+    """The regular expression of the class pattern[start:end + 1]; it never matches a slash."""
+    body, negated = pattern[start + 1:end], pattern[start + 1] == "^"
+    characters = re.findall(r"\\.|.", body[negated:], re.S)
+    ranges, i = "", 0
+    while i < len(characters):
+        low = high = characters[i]
+        if low == "-":
+            raise re.error("a class with a range that has no start", pattern, start)
+        if characters[i + 1:i + 2] == ["-"]:
+            if i + 2 >= len(characters) or characters[i + 2] == "-":
+                raise re.error("a class with a range that has no end", pattern, start)
+            high = characters[i + 2]
+            i += 2
+        low, high = low[-1], high[-1]
+        if low > high:
+            raise re.error(f"bad character range {low}-{high}", pattern, start)
+        ranges += re.escape(low) + ("" if low == high else "-" + re.escape(high))
+        i += 1
+    if not ranges:
+        raise re.error("a class is empty", pattern, start)
+    return f"(?!/)[{'^' if negated else ''}{ranges}]"
 
 
 def verify(dist, include=(), exclude=(), root=""):
@@ -183,6 +315,8 @@ def verify(dist, include=(), exclude=(), root=""):
     present, and a pattern of include that selects no file of the release is a problem.
     """
     dist = Path(dist)
+    if dist.is_symlink():  # it could lead anywhere, also out of the repository
+        return ["is a symbolic link; a release is a folder of its own"]
     problems = []
     include, exclude = list(include), list(exclude)
     subset = bool(include or exclude)
@@ -204,14 +338,21 @@ def verify(dist, include=(), exclude=(), root=""):
         return problems
 
     try:
-        manifest = json.loads((dist / MANIFEST).read_text(encoding="utf-8"))
+        manifest = _read_manifest(dist)
     except (OSError, ValueError) as error:
         return [f"no readable {MANIFEST}: {error}"]
     if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
         return [f"{MANIFEST} has no files table"]
+    if not isinstance(manifest.get("name"), str) or not manifest["name"]:
+        problems.append(f"{MANIFEST} has no name")
+    if not isinstance(manifest.get("version"), str) or not SEMVER.fullmatch(manifest["version"]):
+        problems.append(f"{MANIFEST} has no version X.Y.Z")
     links = sorted(p.relative_to(dist).as_posix() for p in dist.rglob("*") if p.is_symlink())
     if links:  # a release holds only files and folders; a link could lead anywhere
         return [f"{rel}: is a symbolic link; a release holds no links" for rel in links]
+    for path in sorted(dist.rglob("*")):
+        if not path.is_file() and not path.is_dir():
+            problems.append(f"{path.relative_to(dist).as_posix()}: is neither a file nor a folder")
     listed = manifest["files"]
     present = {p.relative_to(dist).as_posix() for p in _files(dist)}
     for rel in sorted(set(listed) - present):
@@ -229,7 +370,9 @@ def verify(dist, include=(), exclude=(), root=""):
             continue
         if _sha256(dist / rel) != entry["sha256"]:
             problems.append(f"{rel}: content differs from the manifest")
-        elif "bytes" in entry and entry["bytes"] != (dist / rel).stat().st_size:
+        elif "bytes" not in entry:
+            problems.append(f"{rel}: the manifest entry has no bytes")
+        elif entry["bytes"] != (dist / rel).stat().st_size:
             problems.append(f"{rel}: size differs from the manifest")
     executable = manifest.get("executable", [])  # missing in a release from before the contract: advice()
     if not isinstance(executable, list):
@@ -244,14 +387,11 @@ def verify(dist, include=(), exclude=(), root=""):
             continue  # left out of the subset; reported above when it should be there
         if not path.is_file() or (_EXECUTABLE_BITS and not path.stat().st_mode & stat.S_IXUSR):
             problems.append(f"{rel}: must be executable")
-    sums = dist / SUMS
-    if sums.is_file() and not subset and sums.read_text(encoding="utf-8") != _sums_text(dist):
-        problems.append(f"{SUMS}: does not match the files of the release")
-    elif sums.is_file() and subset:  # the lines of the files that are there
-        lines = dict(reversed(line.split("  ", 1)) for line in sums.read_text(encoding="utf-8").split("\n")
-                     if "  " in line)
-        if any(lines.get(rel) != digest for digest, rel in
-               (line.split("  ", 1) for line in _sums_text(dist).split("\n") if line)):
+    if (dist / SUMS).is_file():
+        stated, actual = _sums((dist / SUMS).read_bytes().decode("utf-8", "replace").replace("\r\n", "\n")), _sums(_sums_text(dist))
+        if subset and stated is not None:  # the lines of the files that are there
+            stated = {rel: digest for rel, digest in stated.items() if rel in actual}
+        if stated != actual:
             problems.append(f"{SUMS}: does not match the files of the release")
     return problems
 
@@ -261,7 +401,7 @@ def advice(dist):
     A manifest without the list of executable files comes from a release made before the contract: its
     hashes were checked like any other's, only the executable bits were not."""
     try:
-        manifest = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8"))
+        manifest = _read_manifest(Path(dist))
     except (OSError, ValueError):
         return []  # a problem of verify
     if isinstance(manifest, dict) and "executable" not in manifest:
@@ -279,9 +419,27 @@ def _yaml_scalar(text):
         return text[1:-1].replace("''", "'") if text[0] == "'" else json.loads(text)
     if text in ("[]", "{}"):  # the empty list or mapping, such as `legalPaths: []`
         return json.loads(text)
+    if text in ("~", "null", "Null", "NULL"):
+        return None
     if text[:1] in "[{&*!|>%@`" or text.startswith(("'", '"')):
         raise ValueError(f"not a plain scalar: {text}")
     return text
+
+
+def _yaml_content(content):
+    """The content of a line without its comment. A quote counts only where the value starts: inside a
+    plain value it is a character. A comment starts at a # after a space or a tab."""
+    start = 0
+    while content[start:start + 2] == "- ":
+        start += len(content[start:]) - len(content[start + 1:].lstrip(" "))
+    match = _YAML_KEY.match(content[start:])
+    if match:
+        start += match.start("value") if match["value"] else len(match["key"]) + 1
+    if content[start:start + 1] == "#":  # no value, only a comment
+        return content[:start].rstrip()
+    value = re.match(r"""'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|""", content[start:])
+    comment = re.compile(r"[ \t]#").search(content, start + value.end())
+    return (content[:comment.start()] if comment else content).rstrip()
 
 
 def _yaml_lines(text):
@@ -291,18 +449,9 @@ def _yaml_lines(text):
         content = line.lstrip(" ")
         if not content or content.startswith("#") or content == "---":
             continue
-        if "\t" in line[:len(line) - len(content)]:
+        if "\t" in line[:len(line) - len(content)] or content.startswith("\t"):
             raise ValueError("a tab in the indentation")
-        quoted = None
-        for index, char in enumerate(content):  # a comment starts at " #" outside quotes
-            if quoted:
-                quoted = None if char == quoted else quoted
-            elif char in "'\"":
-                quoted = char
-            elif char == "#" and index and content[index - 1] == " ":
-                content = content[:index].rstrip()
-                break
-        yield len(line) - len(line.lstrip(" ")), content
+        yield len(line) - len(content), _yaml_content(content)
 
 
 def _yaml_block(lines, at, indent):
@@ -331,7 +480,7 @@ def _yaml_block(lines, at, indent):
         if match["value"]:
             mapping[match["key"]], at = _yaml_scalar(match["value"]), at + 1
         elif at + 1 < len(lines) and (lines[at + 1][0] > indent or (
-                lines[at + 1][0] == indent and lines[at + 1][1].startswith("- "))):
+                lines[at + 1][0] == indent and (lines[at + 1][1] + " ").startswith("- "))):
             mapping[match["key"]], at = _yaml_block(lines, at + 1, lines[at + 1][0])
         else:
             mapping[match["key"]], at = None, at + 1
@@ -345,6 +494,8 @@ def vendir_contents(vendir_file):
     folder), source (git, directory, …), url and ref (of a git source, else None), include and exclude
     (includePaths, excludePaths) and root (newRootPath); None when the file cannot be read or uses YAML
     beyond the plain block form of mappings, lists and one-line scalars that vendir.yml is written in."""
+    if not Path(vendir_file).is_file():  # reading a pipe would never end
+        return None
     try:
         text = Path(vendir_file).read_text(encoding="utf-8")
         lines = list(_yaml_lines(text))
@@ -367,7 +518,7 @@ def vendir_contents(vendir_file):
                     "root": str(content.get("newRootPath") or ""),
                 })
         return found
-    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
         return None
 
 
@@ -394,7 +545,7 @@ def vendir_ref_problem(vendir_file, dist):
     its own manifest. Another ref (a branch, a commit) or a manifest without a version says nothing."""
     ref = str((_vendir_content(vendir_file, dist) or {}).get("ref") or "")
     try:
-        version = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8")).get("version")
+        version = _read_manifest(Path(dist)).get("version")
     except (OSError, ValueError, AttributeError):
         return None  # a problem of verify
     if not (ref.startswith("v") and SEMVER.match(ref[1:]) and isinstance(version, str)) or version == ref[1:]:
@@ -404,17 +555,20 @@ def vendir_ref_problem(vendir_file, dist):
 
 
 def deterministic_zip(dist, out, top):
-    """Packs exactly the files of dist under one top folder, with fixed dates and modes."""
+    """Packs the files the manifest of dist lists, the manifest and SHA256SUMS under one top folder, with
+    fixed dates and modes; a file that the manifest does not list stays out. The caller verified dist."""
     dist, out = Path(dist), Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    executable = set(json.loads((dist / MANIFEST).read_text(encoding="utf-8")).get("executable", []))
+    manifest = json.loads((dist / MANIFEST).read_text(encoding="utf-8"))
+    executable = set(manifest.get("executable", []))
+    names = [*manifest["files"], MANIFEST, *([SUMS] if (dist / SUMS).is_file() else [])]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(p for p in dist.rglob("*") if p.is_file()):
-            rel = path.relative_to(dist).as_posix()
+        for rel in sorted(names, key=lambda rel: rel.split("/")):
             info = zipfile.ZipInfo(f"{top}/{rel}", ZIP_DATE)
+            info.create_system = 3  # Unix on every system, or the modes would not count
             info.external_attr = (0o755 if rel in executable else 0o644) << 16
             info.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(info, path.read_bytes())
+            archive.writestr(info, (dist / rel).read_bytes())
     return out
 
 
@@ -424,7 +578,14 @@ def usage():
 
 
 def main(argv):
-    args = argv[1:]
+    try:
+        return _run(argv[1:])
+    except OSError as error:  # an unreadable file: the tool could not run
+        print(f"oc_release.py: {error.filename or 'a file'}: {error.strerror or error}", file=sys.stderr)
+        return 2
+
+
+def _run(args):
     if args and args[0] in ("-h", "--help", "help"):
         print(usage())
         return 0
@@ -432,13 +593,15 @@ def main(argv):
     if len(args) >= 3 and args[0] == "verify" and args[1] == "--vendir":
         vendir, args = args[2], [args[0], *args[3:]]
     if len(args) >= 2 and args[0] == "verify" and not any(arg.startswith("-") for arg in args[1:]):
-        failed = 0
+        failed, readable = 0, False
         if vendir and not Path(vendir).is_file():
             print(f"{vendir}: does not exist; leave out --vendir for a folder without vendir.yml")
             failed = 1
         elif vendir and vendir_contents(vendir) is None:
             print(f"{vendir}: warning: not in the plain block form this tool reads, so its tags are not compared with "
                   "the folders, and every folder is checked in full")
+        else:
+            readable = bool(vendir)
         for folder in args[1:]:
             selection = vendir_selection(vendir, folder) if vendir else None
             problems = verify(folder, *selection) if selection else verify(folder)
@@ -448,11 +611,21 @@ def main(argv):
                 print(f"{folder}: {problem}")
             for text in advice(folder):
                 print(f"{folder}: warning: {text}")
+            if readable and selection is None:
+                print(f"{folder}: warning: {vendir} names no such folder, so its version is not compared with a tag")
             print(f"verify: {folder}: {'ok' if not problems else f'{len(problems)} problem(s)'}")
             failed += bool(problems)
         return 1 if failed else 0
     if len(args) == 4 and args[0] == "zip":
-        print(deterministic_zip(args[1], args[2], args[3]))
+        dist, out = Path(args[1]), Path(args[2])
+        problems = verify(dist)
+        if out.resolve().is_relative_to(dist.resolve()):
+            problems.append(f"the archive {out} would lie in the release; write it to another folder")
+        for problem in problems:
+            print(f"{dist}: {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print(deterministic_zip(dist, out, args[3]))
         return 0
     print(f"oc_release.py: wrong command line: {' '.join(args) or '(none)'}\n\n{usage()}", file=sys.stderr)
     return 2

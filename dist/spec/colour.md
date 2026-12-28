@@ -115,7 +115,8 @@ stays missing; tooling MUST NOT derive it from sRGB.
   `dist/fonts/`, upstream source, SHA-256, licence and copyright line, and ship the licence text
   next to the files.
   The sources live under the same path in `src/` (`src/fonts/woff2/<name>.woff2`), the licence text
-  as `src/fonts/<licence>.txt`; every font file there MUST be listed.
+  as `src/fonts/<licence>.txt`; every font file there MUST be listed. A file is what its ending says,
+  WOFF2 or TrueType, not for example a Git LFS pointer.
 - A brand whose fonts may not be redistributed sets `redistribute = false`, does not ship them and
   names the source and a `fallback` instead.
 - The release carries the shipped files, their licence texts (in `fonts/` and in `LICENSES/`),

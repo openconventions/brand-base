@@ -79,6 +79,9 @@ The tests contain a complete [example brand](tests/fixtures/example-co/) and a
 `scripts/check` is the gate and `scripts/build` rebuilds `dist/`, both in the Nix dev shell. Start
 with [how to contribute][contributing] and [AGENTS.md](AGENTS.md).
 
+`scripts/release` makes the release of the version in `VERSION`: `--dry-run` tries it, and only
+`--publish` pushes the tag and publishes.
+
 ## 📜 Licence
 
 Code and schemas: Apache-2.0. Specification and documentation: CC BY 4.0. Your brand keeps its own

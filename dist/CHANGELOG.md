@@ -6,6 +6,71 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+A review of the whole repository: the rights of an artwork reach every file made from it, nothing
+comes into a release through a symbolic link, and `check` sees more of what goes wrong later.
+
+### Migration
+
+- Most brands change nothing: vendor the release, run `check`, build again and commit `dist/`.
+- A brand whose artwork with its own `licence` or `copyright` is also a web source, or lies in a
+  collection, gets these rights in `REUSE.toml` and the manifest of its next release. Tell the
+  consumers who use these files, such as the app icons. Where two entries name different rights for
+  one source, `check` asks for one.
+- A child brand that uses files of its parent as sources, such as the symbol as its favicon, gets
+  the parent's rights for them in `REUSE.toml` and the manifest, and the parent's licence texts in
+  `LICENSES/` of its release; its consumers add these texts to their own `LICENSES/`. Where both
+  brands have own terms of the same name `LicenseRef-…` with different texts, `check` asks for
+  another name.
+- State the rights of other sources that are not the brand's own, such as a banner by an outside
+  illustrator or one icon of a collection, in the new field `rights`.
+- Replace symbolic links among the sources with the files or folders themselves, also links inside
+  the brand and a vendored parent that is a link.
+- `check` now refuses an empty `RIGHTS.md` or licence text, a font file that is no font, a font
+  `source` that is no URI, and `NaN` or `Infinity` in a JSON file.
+- `check` refuses more office files that load something on opening: with the Word fields `DATABASE`
+  or `RD`, the data source of a mail merge, an imported part, a data connection of a workbook, an
+  Office add-in, or a DDE link in an OpenDocument file. Remove it and export the file again.
+
+### Added
+
+- `rights` in the identity file, the licence and copyright of single sources by path, and `rights`
+  in the manifest, those of single files such as an app icon. Both are optional.
+- `check` warns about a shape without a `fill`, which is black, in a logo with the treatment `white`
+  or `mono`, and says when a `<style>` element makes it unclear.
+- `check` warns about a `width` and `height` that do not fit the `viewBox`, about placeholders in
+  the licence texts of artworks, collections and fonts, and about unlisted `.otf`, `.woff` and
+  `.TTF` files.
+
+### Changed
+
+- An artwork that `rsvg-convert` cannot render is an error that names the source, no longer a tool
+  that could not run.
+- `brand.py` on a file instead of a folder ends with exit code 2.
+
+### Fixed
+
+- Platform files, copies in collections and files made from a parent's artwork kept no rights of
+  their own: the release gave them the brand's licence and copyright.
+- Input that cannot be read, such as a file that is not UTF-8, ended in a traceback, and `--json`
+  printed nothing. Now there is always one findings object.
+- A build that broke off, for example on a full disk, left a part of a release that the next build
+  refused to replace.
+- A line break at the end of a value such as `slug` passed `check` and broke the build later.
+- A `viewBox` with a number out of range gave a manifest that is no valid JSON.
+
+### Security
+
+- A symbolic link among the sources, for example in a contribution, could put a private file of
+  whoever builds into the release: fonts and their licence texts were not checked, and links to
+  untracked files inside the brand were allowed everywhere. `check` and `build` now refuse every
+  link.
+- `init` no longer writes through a linked folder out of the brand, nor `build` through a linked
+  `dist/`, and `build --check` reports links in the release.
+- The check of office files finds content types in another encoding, parts of another file name and
+  script listeners under another prefix.
+
 ## [0.5.1] - 2026-12-23
 
 ### Fixed

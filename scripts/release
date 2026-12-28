@@ -1,0 +1,6 @@
+#!/bin/sh
+# Releases the version in VERSION: checks, the notes from CHANGELOG.md, a ZIP of dist/ and the signed
+# tag. --dry-run creates no tag; only --publish pushes the tag and creates the GitHub release.
+# Another check gate than scripts/check: add --gate '<command>'.
+cd "$(dirname "$0")/.." || exit 1
+exec python3 -B external/common/tools/oc_publish.py . --title 'Brand Base' "$@"

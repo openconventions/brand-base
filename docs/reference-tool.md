@@ -21,6 +21,8 @@ python3 tools/brand.py build <brand root> --out <folder>
 
 - `where` is relative to the brand root where possible, and hints point into the vendored
   release, such as `external/brand-base/spec/assets.md`.
+- A file it cannot read, a full disk or a fault of its own is a finding too, with exit code 2; for a
+  fault the traceback goes to stderr.
 - `brand.py` tells the [placement](../spec/architecture.md#placement) by where the identity file
   is.
 
@@ -39,6 +41,8 @@ logo and the symbol in colour and a favicon, `VERSION` and `CHANGELOG.md` (in `d
   `vendir.lock.yml` and `.git`, unless `--force` adds the missing ones; to an `AGENTS.md` that does
   not name `brand.py` yet it adds the brand's commands, at the end of its section Commands or as a
   new one.
+- It writes nothing through a symbolic link and nothing at all where a file is in the way of a
+  folder it needs.
 - A text of a `LicenseRef-…` licence, or of an SPDX licence that brand-base does not carry, is a
   placeholder too; the placeholder of own terms says that the text travels into every consumer's
   `LICENSES/` and so names the holder and the terms in full.
@@ -49,6 +53,11 @@ logo and the symbol in colour and a favicon, `VERSION` and `CHANGELOG.md` (in `d
 - A logo or platform file whose source has no `<title>` with text gets the brand's `name` as its
   title, as the first child of `<svg>`, and every SVG with a title gets `role="img"`. A collection
   SVG without a title keeps what its source has.
+- The new release is written next to the old one and takes its place at the end, so a build that
+  breaks off leaves the old one. `build` refuses a `dist/` that a symbolic link in the brand leads
+  elsewhere, and `build --check` reports every link in the release.
+- An artwork that `rsvg-convert` refuses, for example because an extreme aspect ratio gives an image
+  that is too large, is an error that names the source; `check` does not render and cannot see it.
 - The build checks every file it wrote once more for tags and notices of rights
   ([licences](../spec/release.md#licences)).
 - PNG and PDF files are rendered by `rsvg-convert` from the canonical serialisation of each SVG.
@@ -67,16 +76,33 @@ holds only the SVG elements and attributes the check allows, SVG elements unpref
 namespace, `xlink:` declared only where used, all text escaped, attributes in a fixed order; no
 comments, CDATA sections, processing instructions, DOCTYPE or `<metadata>`. Elements and attributes
 of other namespaces, such as an editor's, are dropped, and so are SPDX tags and REUSE's
-`REUSE-Ignore…` markers in text and attributes. The result passes the check once more, since a tag that
-is gone joins the text around it.
+`REUSE-Ignore…` markers in text and attributes. The result passes the check once more, since a tag
+that is gone joins the text around it.
+
+### Size of an artwork
+
+The aspect ratio in the manifest comes from the `viewBox`. `check` warns when `width` and `height`
+in the same unit give another one: a browser then reserves a box of that shape and leaves empty
+space in it.
 
 ### Colours of an artwork
 
-`check` compares the colours that an SVG states in attributes and CSS with the treatment of its asset
-and warns when another one appears: anything but white in `white`, anything but black in `black`, a
-second colour in `mono`, a colour that is no grey in `grayscale`. It does not see the colours of
-embedded raster images, `currentColor`, a missing `fill`, which a browser draws black, and a notation
-other than hexadecimal, `rgb()` or a name, such as `hsl()`.
+`check` compares the colours that an SVG states in attributes and CSS with the treatment of its
+asset and warns when another one appears: anything but white in `white`, anything but black in
+`black`, a second colour in `mono`, a colour that is no grey in `grayscale`. A shape without a
+`fill`, own, inherited or from CSS, counts as black, because a browser draws it so; one that is
+hidden (`display: none`, an opacity of 0, a size of 0) or a single straight line does not. In a
+`<style>` element the check reads selectors of a type, classes and an ID, such as `path.a`; where
+another selector or a rule in `@media` might give the shape its fill, the warning says that it is
+unclear. It does not see the colours of embedded raster images, `currentColor`, a gradient stop
+without a colour, and a notation other than hexadecimal, `rgb()` or a name, such as `hsl()`.
+
+### Fonts and texts
+
+`check` compares the first bytes of a brand's font files with their type, and warns about a file in
+`fonts/` that looks like a font (also `.otf`, `.woff` or an ending in capitals) and is not listed.
+An empty `RIGHTS.md` or licence text is an error, and a placeholder of `init` a warning, for every
+text the release takes, also those of single artworks, collections and fonts.
 
 ## 📦 scripts/release
 

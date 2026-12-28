@@ -75,6 +75,9 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
     "linkPreview": { "source": "src/social/og.svg", "alt": "The Example Co logo" },
     "x-banner": "src/social/banner.svg"
   },
+  "rights": {
+    "src/social/banner.svg": { "copyright": "2026 Example Illustration Studio" }
+  },
   "deviations": {
     "symbol-black": "The symbol is always shown in colour or white."
   }
@@ -94,12 +97,13 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
 | `copyright` | yes | The copyright line of the release, for example `2026 Example Co`, or a list with one line per holder; each line holds text and no line break. |
 | `assets[]` | yes | One entry per logo artwork: SVG source, the name parts (asset kind, layout, addition, treatment, surface), and optionally the minimum width in px, in mm or both, and the clear space as a fraction of the artwork's height ([clear space](designers.md#clear-space-and-minimum-size)). |
 | `assets[].widths` | no | Extra PNG widths for this asset, added to the default series of its shape. |
-| `assets[].licence`, `assets[].copyright` | no | Rights of this artwork where they differ from the brand's, for example a mascot drawn by an outside illustrator; the missing one is the brand's. |
+| `assets[].licence`, `assets[].copyright` | no | Rights of this artwork where they differ from the brand's, for example a mascot drawn by an outside illustrator; the missing one is the brand's. They hold for [every file made from its source](release.md#rights-of-a-work). |
 | `shapes` | no | Default PNG width series per shape; `wide` applies when width ÷ height ≥ 2.5, `square` to every other asset. Without it the tooling uses `wide` 640, 1280, 2560 and `square` 256, 512, 1024. |
 | `vocabulary` | no | Own vocabulary values per name part; each MUST start with `x-`, and an asset MAY use an own value only if it is listed here. |
 | `collections[]` | no | Sets of files beyond logos, see [collections](assets.md#collections): the collection kind `kind`, `source` folder, allowed `types`, and an own `licence` or `copyright`. |
-| `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`, or `licenceText` names another file in `fonts/`, see [naming](naming.md#fonts)) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`); `web = false` for a file meant for office programs, which ships without a rule in `fonts.css` and which a design system built on the brand does not take either; `unicodeRange` for a file that holds a subset, such as `U+0000-00FF`, see [type](colour.md#type). |
+| `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source as a URI, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`, or `licenceText` names another file in `fonts/`, see [naming](naming.md#fonts)) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`); `web = false` for a file meant for office programs, which ships without a rule in `fonts.css` and which a design system built on the brand does not take either; `unicodeRange` for a file that holds a subset, such as `U+0000-00FF`, see [type](colour.md#type). |
 | `web` | no | Sources of the platform files of a brand on the web, see below. |
+| `rights` | no | The own `licence`, `copyright` or both of single sources where they differ from the brand's, by the path of the source: a source of `web`, for example a banner by an outside illustrator, or one file of a collection. An artwork of `assets[]` states its rights there. See [rights of a work](release.md#rights-of-a-work). |
 | `parent` | no | The parent brand, its vendored release and version, and the relation, see [brand architecture](architecture.md). |
 | `deviations` | no | Recommended variants the brand does not have, each with its reason, shown as a note, see [assets](assets.md#recommended-variants). |
 | `x-<name>` | no | An own addition of the organisation, here and in an entry of `assets[]`; the tooling ignores it and does not ship it. |

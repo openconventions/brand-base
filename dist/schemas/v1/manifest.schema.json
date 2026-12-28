@@ -269,6 +269,29 @@
         "minLength": 1
       }
     },
+    "rights": {
+      "type": "object",
+      "description": "The licence and copyright of single files made from a work with rights of its own, by path: platform files, such as an app icon, and files of a collection whose own rights differ from it. An entry here comes before the licence and copyright of the collection that lists the file.",
+      "propertyNames": {
+        "$ref": "#/$defs/path"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "licence",
+          "copyright"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "licence": {
+            "$ref": "#/$defs/licence"
+          },
+          "copyright": {
+            "$ref": "#/$defs/copyright"
+          }
+        }
+      }
+    },
     "roles": {
       "type": "object",
       "description": "The brand roles per context, in the order of tokens/brand.css: the five, focus-on-brand if the brand has it, and own roles x-<name>. Each is the token color.role.<context>.<role> and the custom property --<cssPrefix>-<role>; tokens/contrast.json has the checked pairs.",
