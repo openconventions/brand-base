@@ -90,11 +90,12 @@ space in it.
 `check` compares the colours that an SVG states in attributes and CSS with the treatment of its
 asset and warns when another one appears: anything but white in `white`, anything but black in
 `black`, a second colour in `mono`, a colour that is no grey in `grayscale`. A shape without a
-`fill`, own, inherited or from CSS, counts as black, because a browser draws it so. In a `<style>`
-element the check reads selectors of a type, classes and an ID, such as `path.a`; where another
-selector or a rule in `@media` might give the shape its fill, the warning says that it is unclear.
-It does not see the colours of embedded raster images, `currentColor`, a gradient stop without a
-colour, and a notation other than hexadecimal, `rgb()` or a name, such as `hsl()`.
+`fill`, own, inherited or from CSS, counts as black, because a browser draws it so; one that is
+hidden (`display: none`, an opacity of 0, a size of 0) or a single straight line does not. In a
+`<style>` element the check reads selectors of a type, classes and an ID, such as `path.a`; where
+another selector or a rule in `@media` might give the shape its fill, the warning says that it is
+unclear. It does not see the colours of embedded raster images, `currentColor`, a gradient stop
+without a colour, and a notation other than hexadecimal, `rgb()` or a name, such as `hsl()`.
 
 ### Fonts and texts
 

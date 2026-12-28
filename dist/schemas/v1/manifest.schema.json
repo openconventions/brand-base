@@ -271,7 +271,7 @@
     },
     "rights": {
       "type": "object",
-      "description": "The licence and copyright of single files made from a work with rights of its own, by path: platform files, such as an app icon, and files of a collection whose own rights differ. Files under assets and collections have theirs there.",
+      "description": "The licence and copyright of single files made from a work with rights of its own, by path: platform files, such as an app icon, and files of a collection whose own rights differ from it. An entry here comes before the licence and copyright of the collection that lists the file.",
       "propertyNames": {
         "$ref": "#/$defs/path"
       },

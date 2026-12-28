@@ -109,6 +109,19 @@ class Case(unittest.TestCase):
         problems = self.problems(root)
         self.assertTrue(any(text in p for p in problems), f"{text!r} not in {problems}")
 
+    def with_font(self, root):
+        """Adds a shipped font to the fixture; returns its file and its licence text."""
+        font, text = root / "src/fonts/woff2/example-serif.woff2", root / "src/fonts/OFL-1.1.txt"
+        font.parent.mkdir(parents=True)
+        font.write_bytes(b"wOF2 not a real font")
+        text.write_text("Licence text\n")
+        edit_json(root / "src/identity.json", lambda d: d["fonts"].append({
+            "family": "Example Serif", "style": "normal", "file": "fonts/woff2/example-serif.woff2",
+            "source": "https://example.com/fonts/example-serif", "sha256": hashlib.sha256(font.read_bytes()).hexdigest(),
+            "licence": "OFL-1.1", "copyright": "2026 Example Type Foundry"}))
+        self.assertEqual(self.problems(root), [])
+        return font, text
+
     def assertReuseCompliant(self, folder):
         """reuse lint of the folder on its own, where the REUSE tool is installed (dev shell)."""
         if shutil.which("reuse"):
@@ -584,19 +597,6 @@ class CheckTest(Case):
             edit_json(root / "src/identity.json", lambda d: d["fonts"][1].update(licence=licence))
             self.assertProblem(root, "fonts/1/licence")
 
-    def with_font(self, root):
-        """Adds a shipped font to the fixture; returns its file and its licence text."""
-        font, text = root / "src/fonts/woff2/example-serif.woff2", root / "src/fonts/OFL-1.1.txt"
-        font.parent.mkdir(parents=True)
-        font.write_bytes(b"wOF2 not a real font")
-        text.write_text("Licence text\n")
-        edit_json(root / "src/identity.json", lambda d: d["fonts"].append({
-            "family": "Example Serif", "style": "normal", "file": "fonts/woff2/example-serif.woff2",
-            "source": "https://example.com/fonts/example-serif", "sha256": hashlib.sha256(font.read_bytes()).hexdigest(),
-            "licence": "OFL-1.1", "copyright": "2026 Example Type Foundry"}))
-        self.assertEqual(self.problems(root), [])
-        return font, text
-
     def test_font_files_are_fonts_and_listed(self):
         root = self.fixture()
         font, _ = self.with_font(root)
@@ -766,7 +766,11 @@ class CheckTest(Case):
                 f'<g stroke="#fff">{shape}</g>', f'<defs><g id="a">{shape}</g></defs><use xlink:href="#a"/>',
                 f'<symbol id="a">{shape}</symbol><use href="#a"/>',
                 f'<style>.b{{fill:#fff}} .a{{fill-rule:evenodd}}</style><g class="a">{shape}</g>',
-                f'<defs><pattern id="p">{shape}</pattern></defs><path d="M0 0h9" fill="url(#p)"/>'):
+                f'<defs><pattern id="p">{shape}</pattern></defs><path d="M0 0h9" fill="url(#p)"/>',
+                # no value and the initial one are black as well
+                '<path d="M0 0h9v9z" fill=""/>', '<g fill="#fff"><path d="M0 0h9v9z" fill="initial"/></g>',
+                f'<g style="display:inline" display="none">{shape}</g>', f'<g opacity="0.5">{shape}</g>',
+                '<path d="M0 0L9 0 9 9"/>', '<path d="M1 1h9M0 0q9 9 9 0"/>'):
             with self.subTest(body):
                 self.assertEqual(problem(body), black)
         for body in (
@@ -775,6 +779,11 @@ class CheckTest(Case):
                 f'<defs><g id="a">{shape}</g></defs><use href="#a" fill="#fff"/>',
                 f"<style>path{{fill:#fff}}</style>{shape}", f'<style>rect, .a.b {{ fill: #fff }}</style><g class="b a">{shape}</g>',
                 f'<style>#a{{fill:#fff}}</style><g id="a">{shape}</g>', f"<style>*{{fill:#fff}}</style>{shape}",
+                f'<g fill="#fff"><g fill="">{shape}</g></g>',
+                # what is hidden, such as a layer that an editor hides, and what has no area
+                f'<g style="display:none">{shape}</g>', f'<g display="none"><g>{shape}</g></g>', f'<g opacity="0">{shape}</g>',
+                f'<g style="fill-opacity: .0">{shape}</g>', f"<style>.h{{display:none}}</style><g class='h'>{shape}</g>",
+                '<path d="M5 12h14M12 5v14" stroke="#fff"/>', '<circle r="0"/>', '<rect width="9" height="0.0px"/>',
                 '<g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g>'):  # each other, without an end
             with self.subTest(body):
                 self.assertIsNone(problem(body))
@@ -1128,30 +1137,38 @@ class CheckTest(Case):
             self.assertEqual(manifest["rights"][path], {"licence": mascot[0], "copyright": mascot[1]}, path)
         self.assertNotIn("images/symbol.svg", rights)  # a file of the brand itself
         # A second entry that says something else about the work is an error, the same is not.
-        edit_json(identity, lambda d: d["web"].update(rights={"appIcon": {"licence": "LicenseRef-Example-Mascot"}}))
+        edit_json(identity, lambda d: d.update(rights={"src/art/mascot.svg": {"licence": "LicenseRef-Example-Mascot"}}))
         self.assertEqual(self.problems(root), [])
-        edit_json(identity, lambda d: d["web"]["rights"]["appIcon"].update(licence="LicenseRef-Example-Co-Brand"))
-        self.assertProblem(root, "web.rights.appIcon src/art/mascot.svg: licence 'LicenseRef-Example-Co-Brand' differs from "
+        edit_json(identity, lambda d: d["rights"]["src/art/mascot.svg"].update(licence="LicenseRef-Example-Co-Brand"))
+        self.assertProblem(root, "rights src/art/mascot.svg: licence 'LicenseRef-Example-Co-Brand' differs from "
                                  "'LicenseRef-Example-Mascot' in assets[4]; a work has one")
 
-    def test_a_web_source_states_rights_of_its_own(self):
+    def test_a_single_source_states_rights_of_its_own(self):
         root = self.fixture()
-        identity = root / "src/identity.json"
-        edit_json(identity, lambda d: d["web"].update(rights={"linkPreview": {"copyright": "2025 Example Illustration Studio"}}))
+        identity, studio = root / "src/identity.json", "2025 Example Illustration Studio"
+        edit_json(identity, lambda d: d.update(rights={"./src/social/og.svg": {"copyright": studio}, "src/icons/check.svg": {"copyright": studio}}))
         manifest, rights = self.built(root)
-        self.assertEqual(manifest["rights"], {"social/example-og-1200.png": {
-            "licence": "LicenseRef-Example-Co-Brand", "copyright": "2025 Example Illustration Studio"}})
-        self.assertEqual(rights["social/example-og-1200.png"], ("LicenseRef-Example-Co-Brand", "2025 Example Illustration Studio"))
-        edit_json(identity, lambda d: d["web"].update(rights={"linkPreview": {"licence": "CC-BY-4.0"}}))
-        self.assertProblem(root, "web.rights.linkPreview: the licence text LICENSES/CC-BY-4.0.txt is missing")
+        self.assertEqual(manifest["rights"], {path: {"licence": "LicenseRef-Example-Co-Brand", "copyright": studio}
+                                              for path in ("icons/check.svg", "social/example-og-1200.png")})
+        for path in manifest["rights"]:
+            self.assertEqual(rights[path], ("LicenseRef-Example-Co-Brand", studio))
+        # The entry of one file comes before that of its collection.
         (root / "LICENSES/CC-BY-4.0.txt").write_text("Creative Commons Attribution 4.0\n")
-        manifest, _ = self.built(root)
-        self.assertIn("LICENSES/CC-BY-4.0.txt", manifest["files"])
-        edit_json(identity, lambda d: d["web"].update(rights={"x-banner": {"licence": "CC-BY-4.0"}}))
-        self.assertProblem(root, "web.rights.x-banner: web has no source x-banner")
-        for wrong in ({"favicon": {}}, {"shortName": {"licence": "CC-BY-4.0"}}, {"favicon": {"license": "CC-BY-4.0"}}):
-            edit_json(identity, lambda d: d["web"].update(rights=wrong))
-            self.assertProblem(root, "src/identity.json: web/rights")
+        edit_json(identity, lambda d: d["collections"][0].update(licence="CC-BY-4.0", copyright="2026 Example Icons"))
+        manifest, rights = self.built(root)
+        self.assertEqual(rights["icons/**"], ("CC-BY-4.0", "2026 Example Icons"))
+        self.assertEqual(rights["icons/check.svg"], ("CC-BY-4.0", studio))
+        # One copyright line and a list with it say the same.
+        edit_json(identity, lambda d: (d["assets"][0].update(copyright=[studio]), d.update(rights={"src/logo/horizontal.svg": {"copyright": studio}})))
+        self.assertEqual(self.problems(root), [])
+        edit_json(identity, lambda d: d.update(rights={"src/social/og.svg": {"licence": "MIT"}}))
+        self.assertProblem(root, "rights src/social/og.svg: the licence text LICENSES/MIT.txt is missing")
+        for path in ("src/social/none.svg", "src/icons/none.svg", "RIGHTS.md", "../outside.svg"):
+            edit_json(identity, lambda d: d.update(rights={path: {"copyright": studio}}))
+            self.assertProblem(root, f"rights {path}: is no source of the release")
+        for wrong in ({"src/social/og.svg": {}}, {"src/social/og.svg": {"license": "MIT"}}):
+            edit_json(identity, lambda d: d.update(rights=wrong))
+            self.assertProblem(root, "src/identity.json: rights/src/social/og.svg")
 
     def test_a_source_in_a_collection_has_the_rights_of_the_collection(self):
         root = self.fixture()
@@ -1468,6 +1485,26 @@ class CheckTest(Case):
         for text in (listener, listener.encode("utf-16")):
             self.assertEqual(brand.content_problem(container(opendoc, ("content.xml", text)), "odt"),
                              "content.xml has a script event listener")
+        # Every part that parses is read: a VML drawing by its type, a percent-encoded name, a part called an SVG.
+        image = f'<w:document {namespaces}><v:imagedata src="https://example.com/a.png"/></w:document>'
+        vml = "application/vnd.openxmlformats-officedocument.vmlDrawing"
+        for name, part, content_type in (("word/x.dat", "/word/x.dat", vml), ("word/f.bin", "/word/%66.bin", "application/xml"),
+                                         ("word/%66.bin", "/word/f.bin", "application/xml"), ("word/a.svg", "/word/a.svg", "image/svg+xml"),
+                                         ("word/a.png", "/word/a.png", "image/png")):
+            declared = f'<Types><Override PartName="{part}" ContentType="{content_type}"/></Types>'
+            with self.subTest(part, content_type=content_type):
+                self.assertEqual(brand.content_problem(container(("[Content_Types].xml", declared), (name, image)), "docx"),
+                                 f"{name} has a VML src outside the file ('https://example.com/a.png')")
+                broken = brand.content_problem(container(("[Content_Types].xml", declared), (name, "<w>")), "docx")
+                self.assertEqual(broken, None if content_type.startswith("image/") else f"{name} does not parse as XML")
+        # The hyperlinks of a part whose name is encoded in one place only
+        encoded = container(types, ("word/f.xml", f'<w:document {namespaces}><a:blip r:link="r1"/></w:document>'), ("word/_rels/%66.xml.rels", link))
+        self.assertEqual(brand.content_problem(encoded, "docx"), "word/f.xml uses the hyperlink r1 in <blip link>, which loads it")
+        self.assertEqual(brand.content_problem(container(types, ("word/a.xml", "<w/>"), ("word/%61.xml", "<w/>")), "docx"), "has an entry twice")
+        svg = f'<svg xmlns="{SVG_NS}"><a xlink:href="https://example.com/" {XLINK}><path d="M0 0h1"/></a></svg>'
+        self.assertIsNone(brand.content_problem(container(types, ("word/media/a.svg", svg)), "docx"))
+        empty = ("Configurations2/accelerator/current.xml", "")
+        self.assertIsNone(brand.content_problem(container(opendoc, ("content.xml", content.format("")), empty), "odt"))
         unknown = '<?xml version="1.0" encoding="x-unknown"?><w/>'
         self.assertEqual(brand.content_problem(container(types, ("word/document.xml", unknown)), "docx"),
                          "word/document.xml does not parse as XML")
@@ -2053,6 +2090,44 @@ class BuildTest(Case):
         (root / ".env").write_text("private\n")  # the brand's own text comes first, so it is checked too
         (root / "LICENSES/LicenseRef-Example-Mascot.txt").symlink_to("../.env")
         self.assertProblem(root, "LICENSES/LicenseRef-Example-Mascot.txt: is a link inside the brand")
+
+    def test_one_licence_name_has_one_text(self):
+        root = self.vendored_child()
+        text = root / "LICENSES/LicenseRef-Example-Co-Brand.txt"
+        given = text.read_text()
+        text.write_text("Other terms.\n")
+        self.assertEqual(self.problems(root), [])  # nothing of the parent is used under this name
+        edit_json(root / "src/identity.json", lambda d: d.update(web={
+            "profile": "web-2026", "favicon": "external/brand-example/logo/svg/example-symbol-color-on-light.svg"}))
+        self.assertProblem(root, "LICENSES/LicenseRef-Example-Co-Brand.txt: differs from")
+        self.assertEqual(run("build", root, "--out", self.tmp / "dist")[0], 1)
+        text.write_bytes(given.replace("\n", " \r\n").encode() + b"\r\n\n")  # only white space at the end
+        self.assertEqual(self.problems(root), [])
+
+    def test_two_texts_of_a_listed_licence_are_a_warning(self):
+        parent, vendored = self.fixture(), self.tmp / "vendored"
+        edit_json(parent / "src/identity.json", lambda d: d["assets"][2].update(licence="CC-BY-4.0"))
+        (parent / "LICENSES/CC-BY-4.0.txt").write_text("Creative Commons Attribution 4.0\n")
+        self.assertEqual(run("build", parent, "--out", vendored)[0], 0)
+        root = self.fixture("example-pay")
+        shutil.copytree(vendored, root / "external/brand-example")
+        (root / "LICENSES/CC-BY-4.0.txt").write_text("CC BY 4.0, another form\n")
+        edit_json(root / "src/identity.json", lambda d: d.update(web={
+            "profile": "web-2026", "favicon": "external/brand-example/logo/svg/example-symbol-color-on-light.svg"}))
+        loaded, problems = brand.check(root)
+        self.assertEqual(problems, [])
+        self.assertEqual([n.level for n in loaded["notes"] if n.startswith("LICENSES/CC-BY-4.0.txt: differs from")], ["warning"])
+
+    def test_inherited_fonts_keep_the_terms_of_the_parent(self):
+        parent = self.fixture()
+        self.with_font(parent)
+        edit_json(parent / "src/identity.json", lambda d: d["fonts"][1].update(licence="LicenseRef-Example-Font"))
+        (parent / "src/fonts/OFL-1.1.txt").rename(parent / "src/fonts/LicenseRef-Example-Font.txt")
+        root = self.fixture("example-pay")
+        self.assertEqual(run("build", parent, "--out", root / "external/brand-example")[0], 0)
+        self.assertEqual(self.problems(root), [])
+        (root / "LICENSES/LicenseRef-Example-Font.txt").write_text("Other terms.\n")
+        self.assertProblem(root, "LICENSES/LicenseRef-Example-Font.txt: differs from")
 
     @unittest.skipIf(os.name == "nt", "symbolic links")
     def test_a_parent_behind_a_link_is_refused(self):

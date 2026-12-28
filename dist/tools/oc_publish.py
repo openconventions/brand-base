@@ -103,9 +103,16 @@ class Repository:
                     f":(exclude,glob){FOLDER}/*-notes.txt", f":(exclude,glob){FOLDER}/*.zip"):
             raise Refused(f"the working tree has uncommitted changes{when}; commit them first")
 
+    def text_of(self, commit, name):
+        """The text of a file of the commit, or None when the commit has no such file."""
+        done = self.ask("git", "show", f"{commit}:./{name}")
+        return None if done.returncode else done.stdout
+
     def export(self, commit, folder, out):
         """Writes the files that commit holds in folder to out, with the bytes and executable bits Git
-        records: what a consumer of the tag gets, whatever the working tree and its settings show."""
+        records: what a consumer of the tag gets, whatever the working tree and its settings show. Returns
+        the names of the executable ones, for a system without that bit."""
+        executable = set()
         listed = self.run("git", "ls-tree", "-r", "-z", commit, f"{folder}/")
         for entry in filter(None, listed.split("\0")):
             (mode, kind, name), rel = entry.split("\t", 1)[0].split(" "), entry.split("\t", 1)[1]
@@ -117,6 +124,9 @@ class Repository:
                 if subprocess.run(["git", "cat-file", "blob", name], cwd=self.root, stdout=handle).returncode:
                     raise Refused(f"git cannot read {rel} of {commit}")
             target.chmod(0o755 if mode == "100755" else 0o644)
+            if mode == "100755":
+                executable.add(rel.removeprefix(f"{folder}/"))
+        return executable
 
 
 def check_gate(repo, command):
@@ -212,7 +222,8 @@ def publish(repo, tag, title, archive, notes, github, pushed, release):
     asset = next((item for item in release["assets"] if item["name"] == archive.name), None)
     same = asset and asset.get("digest") == f"sha256:{hashlib.sha256(archive.read_bytes()).hexdigest()}"
     if asset is None or (release["isDraft"] and not same):  # in a draft, what a broken upload left
-        repo.run("gh", "release", "upload", tag, str(archive), "--clobber", "--repo", github)
+        replace = ["--clobber"] if release["isDraft"] else []
+        repo.run("gh", "release", "upload", tag, str(archive), *replace, "--repo", github)
     elif not same:
         raise Refused(f"the release {tag} has another {archive.name}, or one without a hash; a published file is "
                       "never replaced: compare them, and raise VERSION if the content differs")
@@ -225,20 +236,20 @@ def release(args):
     if not (repo.root / "VERSION").is_file():
         raise UsageError(f"{args.repository} holds no VERSION", "Pass the root of the repository to release.")
     commit = repo.run("git", "rev-parse", "HEAD")  # every check below and the tag are about this commit
-    version = (repo.root / "VERSION").read_text(encoding="utf-8").strip()
+    repo.require_clean()
+    version = (repo.text_of(commit, "VERSION") or "").strip()
     if not is_version(version):
         raise Refused(f"VERSION holds {version!r}, no version X.Y.Z")
-    tag, dist, changelog = f"v{version}", repo.root / "dist", repo.root / "CHANGELOG.md"
-    notes = notes_of(changelog.read_text(encoding="utf-8"), version) if changelog.is_file() else None
+    tag, dist = f"v{version}", repo.root / "dist"
+    notes = notes_of(repo.text_of(commit, "CHANGELOG.md") or "", version)
     if notes is None:
-        raise Refused(f"CHANGELOG.md has no section ## [{version}] with text")
+        raise Refused(f"CHANGELOG.md of the commit has no section ## [{version}] with text")
     problems = verify(dist)
     if problems:
         raise Refused(f"dist/ is no complete release, build it again: {problems[0]}")
     manifest = read_json(dist / MANIFEST)
     if manifest["version"] != version:
         raise Refused(f"dist/ holds version {manifest['version']}, VERSION says {version}: build it again and commit")
-    repo.require_clean()
     committed = set(repo.run("git", "ls-tree", "-r", "-z", "--name-only", commit, "dist/").split("\0"))
     missing = [name for name in sorted({MANIFEST, *manifest["files"]}) if f"dist/{name}" not in committed]
     if missing:  # git status does not name them, because .gitignore hides them
@@ -246,8 +257,13 @@ def release(args):
                       "would hold no complete release: take them out of .gitignore and commit them")
     with tempfile.TemporaryDirectory() as tmp:
         tagged = Path(tmp) / "dist"
-        repo.export(commit, "dist", tagged)
+        executable = repo.export(commit, "dist", tagged)
         problems = verify(tagged)
+        if not problems:
+            recorded = read_json(tagged / MANIFEST)
+            problems = [f"{rel}: must be executable" for rel in recorded.get("executable", []) if rel not in executable]
+            if (recorded["name"], recorded["version"]) != (manifest["name"], version):
+                problems.append(f"{MANIFEST} says {recorded['name']} {recorded['version']}")
         if problems:  # git status shows neither converted line endings nor, with core.fileMode off, a lost bit
             raise Refused(f"the commit holds another dist/ than the working tree: {problems[0]}. Keep the bytes of dist/ "
                           "with `dist/** -text` in .gitattributes and run git add --renormalize dist; set an executable "

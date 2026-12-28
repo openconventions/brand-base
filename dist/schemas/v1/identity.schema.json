@@ -565,34 +565,34 @@
           "type": "string",
           "pattern": "^\\{color\\.palette\\.[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)*\\}$",
           "description": "background_color of the web app manifest, a reference to a palette colour; defaults to the light context's background."
-        },
-        "rights": {
-          "type": "object",
-          "description": "The own licence or copyright of a web source, by its name, where they differ from the brand's, e.g. of a banner by an outside illustrator. A source that is also one of assets[] with rights of its own needs no entry.",
-          "propertyNames": {
-            "pattern": "^(favicon|appIcon|maskable|monochrome|linkPreview|x-[a-z0-9]+(-[a-z0-9]+)*)$"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "minProperties": 1,
-            "additionalProperties": false,
-            "properties": {
-              "licence": {
-                "$ref": "#/$defs/spdx",
-                "description": "Licence of this artwork; its text is LICENSES/<licence>.txt."
-              },
-              "copyright": {
-                "$ref": "#/$defs/copyright",
-                "description": "The copyright of this artwork."
-              }
-            }
-          }
         }
       },
       "patternProperties": {
         "^x-[a-z0-9]+(-[a-z0-9]+)*$": {
           "$ref": "#/$defs/source",
           "description": "An own source that an own platform profile names."
+        }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "description": "The own licence or copyright of single sources where they differ from the brand's, by the path of the source relative to the brand's root: a source of web, such as a banner by an outside illustrator, or one file of a collection. An artwork of assets[] states its rights there and needs no entry here.",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "licence": {
+            "$ref": "#/$defs/spdx",
+            "description": "Licence of this work; its text is LICENSES/<licence>.txt."
+          },
+          "copyright": {
+            "$ref": "#/$defs/copyright",
+            "description": "The copyright of this work."
+          }
         }
       }
     },

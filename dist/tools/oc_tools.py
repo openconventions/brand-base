@@ -255,7 +255,7 @@ def replace_folder(fresh, out):
             out.rename(old)
         try:
             new.rename(out)
-        except OSError:
+        except BaseException:  # also Ctrl+C between the two steps
             if old.exists():
                 old.rename(out)  # when this fails too, the old release stays in beside
             raise
@@ -350,22 +350,26 @@ def next_breaking(version):
 
 def changelog_section(text, version):
     """The text of the section ## [version] of a changelog (Keep a Changelog) after the version and its
-    link in the heading, or None if it has none. A line in a fenced code block is no heading."""
+    link in the heading, or None if it has none. A line in a fenced code block is no heading, unless the
+    block is never closed."""
     heading = re.compile(rf"##\s+\[?{re.escape(version)}\]?(?:\([^)\n]*\))?(?=\s|$)")
-    start, fence, at = None, None, 0
-    for line in text.splitlines(keepends=True):
+    lines = text.splitlines(keepends=True)
+    code, opened, fence = set(), 0, None  # the numbers of the lines in closed code blocks
+    for number, line in enumerate(lines):
         marker = re.match(r" {0,3}(`{3,}|~{3,})([^\n]*)", line)
-        if fence:
-            if marker and marker[1].startswith(fence) and not marker[2].strip():
-                fence = None
-        elif marker and not (marker[1][0] == "`" and "`" in marker[2]):
-            fence = marker[1]
-        elif re.match(r"##\s", line):
+        if fence and marker and marker[1].startswith(fence) and not marker[2].strip():
+            code.update(range(opened, number))
+            fence = None
+        elif not fence and marker and not (marker[1][0] == "`" and "`" in marker[2]):
+            opened, fence = number, marker[1]
+    start, at = None, 0
+    for number, line in enumerate(lines):
+        if number not in code and re.match(r"##\s", line):
             if start is not None:
                 return text[start:at]
             found = heading.match(line)
             if found:
-                start = at + found.end() + (line[found.end():found.end() + 1].isspace())
+                start = at + found.end() + line[found.end():found.end() + 1].isspace()
         at += len(line)
     return None if start is None else text[start:]
 

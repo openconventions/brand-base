@@ -50,6 +50,7 @@ from pathlib import Path
 
 MANIFEST = "manifest.json"
 SUMS = "SHA256SUMS"
+MAX_ALTERNATIVES = 1000  # a pattern with braces stands for at most so many others
 ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 _PRE = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"  # one identifier of a pre-release
 SEMVER = re.compile(rf"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-{_PRE}(?:\.{_PRE})*)?$")
@@ -80,6 +81,18 @@ def _png_size(path: Path):
     if head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
         return struct.unpack(">II", head[16:24])
     return None
+
+
+def _read_manifest(dist: Path):
+    """The parsed manifest of a release. A file of someone else may be anything: a pipe or a device, which
+    would never end, and nesting without end raise ValueError like text that is no JSON."""
+    path = dist / MANIFEST
+    if path.exists() and not path.is_file():
+        raise ValueError("it is no regular file")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except RecursionError:
+        raise ValueError("it is nested too deeply") from None
 
 
 def write_manifest(dist, name, version, standard=None, executable=(), extra=None, image_sizes=True):
@@ -150,7 +163,7 @@ def replace_problem(out, name):
     if not any(out.iterdir()):
         return None
     try:
-        manifest = json.loads((out / MANIFEST).read_text(encoding="utf-8"))
+        manifest = _read_manifest(out)
     except (OSError, ValueError):
         return f"{out} is not empty and holds no release; refusing to replace it"
     found = manifest.get("name") if isinstance(manifest, dict) else None
@@ -164,13 +177,18 @@ def glob_match(pattern, path):
     doublestar 1, which vendir uses, reads it: `*` and `?` stay within one folder, `**` spans folders only
     as a whole part of the path (`a/**/b` also matches `a/b`; in `a**` it is a `*`), `{x,y}` is either,
     also nested, `[...]` one character of a class and `[^...]` one outside it (`[!...]` negates nothing),
-    and a backslash takes the next character as it is. Raises re.error for a pattern that is not valid,
+    and a backslash takes the next character as it is. A pattern is made plain first, so ./dist//a is
+    dist/a. Raises re.error for a pattern that is not valid,
     such as the class [z-a]; verify reports such a pattern as a problem."""
     return re.fullmatch(_glob_regex(pattern), path) is not None
 
 
 def _glob_regex(pattern):
-    return "|".join(f"(?:{_parts_regex(option)})" for option in _alternatives(pattern))
+    pattern = posixpath.normpath(pattern).lstrip("/")  # vendir joins it to a folder, which does the same
+    options = _alternatives(pattern)
+    if len(options) > MAX_ALTERNATIVES:
+        raise re.error("too many alternatives in braces", pattern)
+    return "|".join(f"(?:{_parts_regex(option)})" for option in options)
 
 
 def _alternatives(pattern):
@@ -190,14 +208,26 @@ def _alternatives(pattern):
             depth -= 1
             if not depth:
                 cuts.append(i)
-                return [option for a, b in zip(cuts, cuts[1:])
-                        for option in _alternatives(pattern[:start] + pattern[a + 1:b] + pattern[i + 1:])]
+                found = []
+                for a, b in zip(cuts, cuts[1:]):
+                    found += _alternatives(_one_part(pattern[:start] + pattern[a + 1:b] + pattern[i + 1:], start))
+                    if len(found) > MAX_ALTERNATIVES:
+                        break
+                return found
         elif char == "," and depth == 1:
             cuts.append(i)
         i += 1
     if depth:
         raise re.error("a brace is not closed", pattern, start)
     return [pattern]
+
+
+def _one_part(pattern, at):
+    """A pattern whose part of the path at the index at came out of braces: there, ** is only a *."""
+    begin = pattern.rfind("/", 0, at) + 1
+    end = pattern.find("/", begin)
+    end = len(pattern) if end < 0 else end
+    return pattern[:begin] + "*" + pattern[end:] if pattern[begin:end] == "**" else pattern
 
 
 def _class_end(pattern, start):
@@ -217,7 +247,10 @@ def _parts_regex(pattern):
     while i <= len(pattern):
         char = pattern[i] if i < len(pattern) else "/"
         if char == "/":
-            parts.append(None if pattern[begin:i] == "**" else part)
+            if pattern[begin:i] != "**":
+                parts.append(part)
+            elif not parts or parts[-1] is not None:  # ** twice in a row says nothing more
+                parts.append(None)
             part, begin = "", i + 1
         elif char == "*":
             part += "[^/]*"
@@ -301,10 +334,8 @@ def verify(dist, include=(), exclude=(), root=""):
     if problems:
         return problems
 
-    if (dist / MANIFEST).exists() and not (dist / MANIFEST).is_file():  # reading a pipe would never end
-        return [f"no readable {MANIFEST}: it is no regular file"]
     try:
-        manifest = json.loads((dist / MANIFEST).read_text(encoding="utf-8"))
+        manifest = _read_manifest(dist)
     except (OSError, ValueError) as error:
         return [f"no readable {MANIFEST}: {error}"]
     if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
@@ -354,7 +385,7 @@ def verify(dist, include=(), exclude=(), root=""):
         if not path.is_file() or (_EXECUTABLE_BITS and not path.stat().st_mode & stat.S_IXUSR):
             problems.append(f"{rel}: must be executable")
     if (dist / SUMS).is_file():
-        stated, actual = _sums((dist / SUMS).read_text(encoding="utf-8")), _sums(_sums_text(dist))
+        stated, actual = _sums((dist / SUMS).read_bytes().decode("utf-8", "replace")), _sums(_sums_text(dist))
         if subset and stated is not None:  # the lines of the files that are there
             stated = {rel: digest for rel, digest in stated.items() if rel in actual}
         if stated != actual:
@@ -367,7 +398,7 @@ def advice(dist):
     A manifest without the list of executable files comes from a release made before the contract: its
     hashes were checked like any other's, only the executable bits were not."""
     try:
-        manifest = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8"))
+        manifest = _read_manifest(Path(dist))
     except (OSError, ValueError):
         return []  # a problem of verify
     if isinstance(manifest, dict) and "executable" not in manifest:
@@ -401,6 +432,8 @@ def _yaml_content(content):
     match = _YAML_KEY.match(content[start:])
     if match:
         start += match.start("value") if match["value"] else len(match["key"]) + 1
+    if content[start:start + 1] == "#":  # no value, only a comment
+        return content[:start].rstrip()
     value = re.match(r"""'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|""", content[start:])
     comment = re.compile(r"[ \t]#").search(content, start + value.end())
     return (content[:comment.start()] if comment else content).rstrip()
@@ -444,7 +477,7 @@ def _yaml_block(lines, at, indent):
         if match["value"]:
             mapping[match["key"]], at = _yaml_scalar(match["value"]), at + 1
         elif at + 1 < len(lines) and (lines[at + 1][0] > indent or (
-                lines[at + 1][0] == indent and lines[at + 1][1].startswith("- "))):
+                lines[at + 1][0] == indent and (lines[at + 1][1] + " ").startswith("- "))):
             mapping[match["key"]], at = _yaml_block(lines, at + 1, lines[at + 1][0])
         else:
             mapping[match["key"]], at = None, at + 1
@@ -482,7 +515,7 @@ def vendir_contents(vendir_file):
                     "root": str(content.get("newRootPath") or ""),
                 })
         return found
-    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
         return None
 
 
@@ -509,7 +542,7 @@ def vendir_ref_problem(vendir_file, dist):
     its own manifest. Another ref (a branch, a commit) or a manifest without a version says nothing."""
     ref = str((_vendir_content(vendir_file, dist) or {}).get("ref") or "")
     try:
-        version = json.loads((Path(dist) / MANIFEST).read_text(encoding="utf-8")).get("version")
+        version = _read_manifest(Path(dist)).get("version")
     except (OSError, ValueError, AttributeError):
         return None  # a problem of verify
     if not (ref.startswith("v") and SEMVER.match(ref[1:]) and isinstance(version, str)) or version == ref[1:]:

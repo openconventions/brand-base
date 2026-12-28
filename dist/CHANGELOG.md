@@ -16,8 +16,13 @@ comes into a release through a symbolic link, and `check` sees more of what goes
   collection, gets these rights in `REUSE.toml` and the manifest of its next release. Tell the
   consumers who use these files, such as the app icons. Where two entries name different rights for
   one source, `check` asks for one.
-- State the rights of other web sources that are not the brand's own, such as a banner by an outside
-  illustrator, in the new field `web.rights`.
+- A child brand that uses files of its parent as sources, such as the symbol as its favicon, gets
+  the parent's rights for them in `REUSE.toml` and the manifest, and the parent's licence texts in
+  `LICENSES/` of its release; its consumers add these texts to their own `LICENSES/`. Where both
+  brands have own terms of the same name `LicenseRef-…` with different texts, `check` asks for
+  another name.
+- State the rights of other sources that are not the brand's own, such as a banner by an outside
+  illustrator or one icon of a collection, in the new field `rights`.
 - Replace symbolic links among the sources with the files or folders themselves, also links inside
   the brand and a vendored parent that is a link.
 - `check` now refuses an empty `RIGHTS.md` or licence text, a font file that is no font, a font
@@ -28,7 +33,7 @@ comes into a release through a symbolic link, and `check` sees more of what goes
 
 ### Added
 
-- `web.rights` in the identity file, the licence and copyright of single web sources, and `rights`
+- `rights` in the identity file, the licence and copyright of single sources by path, and `rights`
   in the manifest, those of single files such as an app icon. Both are optional.
 - `check` warns about a shape without a `fill`, which is black, in a logo with the treatment `white`
   or `mono`, and says when a `<style>` element makes it unclear.

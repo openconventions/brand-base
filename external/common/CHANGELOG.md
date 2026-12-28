@@ -29,8 +29,8 @@ What a review of the whole repository found.
 
 ### Changed
 
-- `oc_publish.py` verifies and packs `dist/` as the commit holds it, not as the working tree shows
-  it, and tags the commit it checked: when `HEAD` moves during the gate, there is no release.
+- `oc_publish.py` takes the version, the notes and `dist/` from the commit, not from the working
+  tree, and tags the commit it checked: when `HEAD` moves during the gate, there is no release.
 - `oc_publish.py` completes a draft whose upload broke off, and looks again after the gate at what
   another run published in the meantime.
 - `deterministic_zip` packs only what the manifest lists, and the command `zip` verifies first.
@@ -40,7 +40,8 @@ What a review of the whole repository found.
 
 - `verify` rejected every complete release on Windows, where paths sort without regard to case;
   `SHA256SUMS` may be in any order, and a build has the same order everywhere.
-- Files that cannot be read end with a message and exit code 2 instead of a traceback.
+- Files that cannot be read end with a message and exit code 2 instead of a traceback; a manifest
+  that is a pipe or nested without end is a problem and stops nothing.
 - `vendir.yml` with `null`, `~` or an apostrophe inside a plain value was read wrongly.
 - Release notes keep the links that are defined elsewhere in `CHANGELOG.md`; a heading with a link
   and a line `##` in a code block are read rightly.

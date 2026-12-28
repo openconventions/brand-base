@@ -73,8 +73,10 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
     "appIcon": "src/logo/symbol.svg",
     "maskable": "src/web/maskable.svg",
     "linkPreview": { "source": "src/social/og.svg", "alt": "The Example Co logo" },
-    "x-banner": "src/social/banner.svg",
-    "rights": { "x-banner": { "copyright": "2026 Example Illustration Studio" } }
+    "x-banner": "src/social/banner.svg"
+  },
+  "rights": {
+    "src/social/banner.svg": { "copyright": "2026 Example Illustration Studio" }
   },
   "deviations": {
     "symbol-black": "The symbol is always shown in colour or white."
@@ -101,6 +103,7 @@ Paths in the identity file are relative to the brand root. A brand embedded in a
 | `collections[]` | no | Sets of files beyond logos, see [collections](assets.md#collections): the collection kind `kind`, `source` folder, allowed `types`, and an own `licence` or `copyright`. |
 | `fonts[]` | no | Typefaces with family, `style` (`normal` or `italic`), `weight` (default 400, a range such as `"100 900"` for a variable font), the file in `dist/fonts/`, upstream source as a URI, SHA-256, licence (one SPDX licence identifier such as `OFL-1.1` or `LicenseRef-…`, no expression; it names the licence text `fonts/<licence>.txt`, or `licenceText` names another file in `fonts/`, see [naming](naming.md#fonts)) and the font's `copyright` line; `redistribute = false` for fonts that may not be shipped (then no file, hash or copyright needed, but a `fallback`); `web = false` for a file meant for office programs, which ships without a rule in `fonts.css` and which a design system built on the brand does not take either; `unicodeRange` for a file that holds a subset, such as `U+0000-00FF`, see [type](colour.md#type). |
 | `web` | no | Sources of the platform files of a brand on the web, see below. |
+| `rights` | no | The own `licence`, `copyright` or both of single sources where they differ from the brand's, by the path of the source: a source of `web`, for example a banner by an outside illustrator, or one file of a collection. An artwork of `assets[]` states its rights there. See [rights of a work](release.md#rights-of-a-work). |
 | `parent` | no | The parent brand, its vendored release and version, and the relation, see [brand architecture](architecture.md). |
 | `deviations` | no | Recommended variants the brand does not have, each with its reason, shown as a note, see [assets](assets.md#recommended-variants). |
 | `x-<name>` | no | An own addition of the organisation, here and in an entry of `assets[]`; the tooling ignores it and does not ship it. |
@@ -122,7 +125,6 @@ brand; the specification names no sizes.
 | `linkPreview` | no | `source` and `alt`, the alternative text of the link preview image; the source has the aspect ratio of the profile's link preview. |
 | `shortName` | no | `short_name` of the web app manifest; defaults to `name`. |
 | `themeColor`, `backgroundColor` | no | `theme_color` and `background_color` of the web app manifest, each a reference to a palette colour such as `{color.palette.white}`; default to the light context's `brand` and `background`. |
-| `rights` | no | The own `licence`, `copyright` or both of a source, by its name in `web`, where they differ from the brand's, for example a banner by an outside illustrator. A source that is also one of `assets[]` with rights of its own needs no entry. |
 | `x-<name>` | no | An own source, square or of the aspect ratio of the file an own profile makes from it. |
 
 A profile marks the files a brand on the web needs; the check fails if none of their sources is

@@ -67,13 +67,17 @@ Rights belong to a work, not to one use of it. What the identity file says about
 files such as an app icon or a banner, and its copy in a collection. `REUSE.toml` and the manifest
 MUST name them for each of these files. They come, in this order, from
 
-1. the entry of the source in `assets[]` or in `web.rights` ([web
-   sources](identity.md#web-sources));
-2. the collection whose folder holds the source;
+1. the entry of the source in `assets[]` or in `rights` of the [identity file](identity.md#fields);
+2. the innermost collection whose folder holds the source;
 3. the release of the vendored parent, for a file of the parent;
 4. the brand.
 
-Two entries that name different rights for one source are an error.
+Two entries that name different rights for one source are an error, and so is an entry of `rights`
+whose path is no source of the release.
+
+A release has one text per licence name. A child brand that uses files of its parent under own terms
+`LicenseRef-…` therefore MUST NOT have another text of the same name; for a listed licence, whose
+texts differ in form only, a tool SHOULD warn.
 
 ### A part of the release
 
@@ -112,8 +116,9 @@ plus
 - `alt` (if any): alternative text per image file, for example of the link preview.
 - `rights` (if any): `licence` and `copyright` per file made from a work with [rights of its
   own](#rights-of-a-work), for files without an entry of their own above: platform files, and single
-  files of a collection whose rights differ from it. A file that is not listed has the rights of its
-  entry in `assets`, `collections` or `fonts`, else those of the release.
+  files of a collection whose rights differ from it; the entry then comes before the collection's. A
+  file that is not listed has the rights of its entry in `assets`, `collections` or `fonts`, else
+  those of the release.
 - `renderer`: the versions of the renderer that wrote the PNG and PDF files, such as
   `{"rsvg-convert": "2.63.4", "cairo": "1.18.6"}`.
 - `roles`: per context the brand roles in the order of `tokens/brand.css`: the five,
@@ -278,22 +283,25 @@ refuses:
     with spaces) except on a `Relationship` of the hyperlink type whose `Target` starts with
     `https:` or `mailto:`, so an external template, image, OLE object or any other target is
     refused;
-  - in every part that is XML by its name (`.xml`, `.vml`) or its declared content type, which must
-    parse: an external hyperlink of the part referenced by anything but the elements a reader clicks
-    (`w:hyperlink`, `a:hlinkClick`, `a:hlinkHover`, `a:hlinkMouseOver` and a sheet's `hyperlink`, by
-    `r:id`), such as `r:embed` or `r:link` of an image, `w:attachedTemplate` or a VML `o:relid`; the
-    Word fields `INCLUDEPICTURE`, `INCLUDETEXT`, `IMPORT`, `LINK`, `DDE`, `DDEAUTO`, `DATABASE` and
-    `RD` in `w:instrText` (also split over runs, nested or in lower case) and in `w:fldSimple`'s
-    `w:instr`; a workbook's `ddeLink` or `oleLink` and its data connections (`dbPr`, `webPr`,
-    `textPr`, `olapPr`); the data source of a mail merge (`w:connectString`), an imported part
-    (`w:altChunk`) and an Office add-in (`webextension`); and a VML `src` or `href` that leaves the
-    file (as below), except an un-namespaced `href` of a shape to `https:` or `mailto:`;
+  - in every part that is XML by its name (`.xml`, `.vml`) or its declared content type (`…/xml`,
+    `…+xml` except an SVG image, a VML drawing), which must parse, and in every other part that
+    parses as XML: an external hyperlink of the part referenced by anything but the elements a
+    reader clicks (`w:hyperlink`, `a:hlinkClick`, `a:hlinkHover`, `a:hlinkMouseOver` and a sheet's
+    `hyperlink`, by `r:id`), such as `r:embed` or `r:link` of an image, `w:attachedTemplate` or a
+    VML `o:relid`; the Word fields `INCLUDEPICTURE`, `INCLUDETEXT`, `IMPORT`, `LINK`, `DDE`,
+    `DDEAUTO`, `DATABASE` and `RD` in `w:instrText` (also split over runs, nested or in lower case)
+    and in `w:fldSimple`'s `w:instr`; a workbook's `ddeLink` or `oleLink` and its data connections
+    (`dbPr`, `webPr`, `textPr`, `olapPr`); the data source of a mail merge (`w:connectString`), an
+    imported part (`w:altChunk`) and an Office add-in (`webextension`); and a VML `src` or `href`
+    that leaves the file (as below), except an un-namespaced `href` of a shape to `https:` or
+    `mailto:`;
 - in OpenDocument files (`odt`, `ott`, `ods`, `ots`, `odp`, `otp`): a first entry other than
   `mimetype`, the folders `Basic/`, `Scripts/` and `Dialogs/`, an `event-listener` of the script
   namespace, whatever its prefix, a DDE link (`office:dde-source`, `text:dde-connection-decl`), an
-  XML entry that does not parse, an `xml:base` that leaves the file, and an `xlink:href` (on any
-  element, such as an image, an object, a section source or a template) that has a scheme or leaves
-  the file, except on a hyperlink (`<text:a>`, `<draw:a>`) to `https:` or `mailto:`;
+  XML entry that is not empty and does not parse, an `xml:base` that leaves the file, and an
+  `xlink:href` (on any element, such as an image, an object, a section source or a template) that
+  has a scheme or leaves the file, except on a hyperlink (`<text:a>`, `<draw:a>`) to `https:` or
+  `mailto:`;
 - in PDF files: nothing but a wrong magic number. Their objects are often compressed, so a search
   for scripts, actions or attachments would miss many of them; a PDF SHOULD come from an export
   without any.

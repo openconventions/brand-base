@@ -557,22 +557,26 @@ def svg_colours(data):
     return found - {None}
 
 
-# The attributes without which a shape draws nothing.
+# The attributes without which, or with 0 in them, a shape draws nothing.
 GEOMETRY = {"path": ("d",), "rect": ("width", "height"), "circle": ("r",), "ellipse": (), "polygon": ("points",),
             "polyline": ("points",)}
 SIMPLE_SELECTOR = re.compile(r"(?=.)(\*|[A-Za-z][\w-]*)?((?:[.#][\w-]+)*)")
 FILL = re.compile(r"(?:^|[;\s])fill\s*:\s*([^;]*)", re.I)
+# What hides an element with everything in it, or its fill.
+HIDDEN = re.compile(r"(?:^|[;\s])(?:display\s*:\s*none|(?:fill-)?opacity\s*:\s*(?:0+\.?0*|\.0+)%?)\s*(?:!important\s*)?(?:;|\Z)", re.I)
+ZERO = re.compile(r"\s*(?:[0.]+\s*(?:[a-z]+|%)?)?\s*", re.I)
+NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?", re.I)
 
 
-def fill_selectors(svg):
-    """The selectors of the <style> elements whose rules set a fill, as (tag or None, set of .class and
-    #id), and whether there are rules this does not read: other selectors, or rules under a condition such
-    as @media."""
+def css_selectors(svg, declaration):
+    """The selectors of the <style> elements whose rules hold a declaration, as (tag or None, set of
+    .class and #id), and whether there are rules this does not read: other selectors, or rules under a
+    condition such as @media."""
     css = CSS_COMMENT.sub(" ", "\n".join("".join(e.itertext()) for e in svg.iter(f"{SVG}style")))
     rules = []
     for rule in css.split("}"):  # a rule in @media {…} keeps its own selector
         before, _, body = rule.rpartition("{")
-        if FILL.search(body):
+        if declaration.search(body):
             rules += [selector.strip() for selector in before.rpartition("{")[2].rpartition(";")[2].split(",")]
     if rules and re.search(r"@(?!font-face|charset)", css, re.I):
         return [], True
@@ -581,19 +585,45 @@ def fill_selectors(svg):
             not all(simple))
 
 
+def draws(element, tag):
+    """Whether a shape has an area to fill: its geometry is there and not 0, and a path is more than single
+    straight lines, as many icons draw with a stroke."""
+    if tag not in GEOMETRY or any(ZERO.fullmatch(element.get(name, "")) for name in GEOMETRY[tag]):
+        return False
+    return tag != "path" or any(len(NUMBER.findall(part)) > 4 or len(re.findall(r"[a-df-y]", part, re.I)) > 1
+                                for part in re.split("[Mm]", element.get("d")))
+
+
 def unfilled(data):
     """Whether an SVG paints a shape for which nothing states a fill, which is black then: "certain",
-    "unclear" when a <style> element this does not fully read may state one, or None."""
+    "unclear" when a <style> element this does not fully read may state one or hide it, or None."""
     svg = ET.fromstring(data)
-    selectors, unclear = fill_selectors(svg)
+    (fills, other_fills), (hides, other_hides) = css_selectors(svg, FILL), css_selectors(svg, HIDDEN)
     by_id = {e.get("id"): e for e in svg.iter() if e.get("id")}
     referenced, seen = set(re.findall(r"url\(\s*[\"']?#([^\"')\s]+)", data.decode("utf-8"))), set()
 
-    def states_fill(element, tag):
+    def matches(element, tag, selectors):
         names = {f".{name}" for name in element.get("class", "").split()} | {f"#{element.get('id')}"}
-        stated = [element.get("fill"), *FILL.findall(CSS_COMMENT.sub(" ", element.get("style", "")))]
-        return any(value is not None and value.strip().lower() != "inherit" for value in stated) or any(
-            wanted in (None, tag) and marks <= names for wanted, marks in selectors)
+        return any(wanted in (None, tag) and marks <= names for wanted, marks in selectors)
+
+    def states_fill(element, tag, inherited):
+        """Whether the element has a fill, in the order of CSS: its style, a <style> element, its attribute."""
+        own = [*reversed(FILL.findall(inline(element))), *(["stated"] if matches(element, tag, fills) else []), element.get("fill", "")]
+        for value in (re.sub(r"!important$", "", value.strip().lower()).strip() for value in own):
+            if value in ("inherit", "unset"):
+                return inherited
+            if value:  # an empty one is no value; initial is black
+                return value != "initial"
+        return inherited
+
+    def inline(element):
+        return CSS_COMMENT.sub(" ", element.get("style", ""))
+
+    def hidden(element, tag):
+        css = inline(element)
+        attributes = ";".join(f"{name}:{element.get(name)}" for name in ("display", "opacity", "fill-opacity")
+                              if element.get(name) and not re.search(rf"(?:^|[;\s]){name}\s*:", css, re.I))
+        return bool(HIDDEN.search(css) or HIDDEN.search(attributes) or matches(element, tag, hides))
 
     # Each entry: an element, whether an ancestor states a fill, whether the content is drawn here, and
     # whether a <use> refers to the element. A list instead of recursion: <use> may refer in long chains.
@@ -601,15 +631,15 @@ def unfilled(data):
     while waiting:
         element, filled, live, target = waiting.pop()
         namespace, _, tag = element.tag.lstrip("{").rpartition("}")
-        if namespace != SVG_NS or tag in ("mask", "clipPath") or tag in ANIMATIONS:
+        if namespace != SVG_NS or tag in ("mask", "clipPath") or tag in ANIMATIONS or hidden(element, tag):
             continue
         if tag in ("pattern", "marker"):
             live = element.get("id") in referenced
         elif tag in ("defs", "symbol") and not target:
             live = False
-        filled = filled or states_fill(element, tag)
-        if live and not filled and tag in GEOMETRY and all(element.get(name) for name in GEOMETRY[tag]):
-            return "unclear" if unclear else "certain"
+        filled = states_fill(element, tag, filled)
+        if live and not filled and draws(element, tag):
+            return "unclear" if other_fills or other_hides else "certain"
         used = (element.get("href") or element.get(XLINK_HREF) or "").strip()[1:]
         if live and tag == "use" and used in by_id and (used, filled) not in seen:
             seen.add((used, filled))
@@ -646,6 +676,8 @@ def treatment_problem(data, treatment):
 
 OOXML = {"docx", "dotx", "xlsx", "xltx", "pptx", "potx"}
 OOXML_ACTIVE = re.compile(r"vbaproject|macroenabled|macrosheet|activex", re.I)
+# The content types of XML parts: …/xml, …+xml except an SVG image, and that of a VML drawing.
+OOXML_XML = re.compile(r"^(?!\s*image/svg\+xml).*(?:[/+]xml|\.vmldrawing)\s*(?:;|\Z)", re.I | re.S)
 # Ordinary hyperlinks are the only external relationships an office file may keep: a link the reader follows by clicking, to a web page or a mail address. Every other external
 # target (an attached template, a linked image, an OLE object) loads something when the file opens.
 HYPERLINK_TYPES = {
@@ -674,10 +706,15 @@ OPENDOC_SCRIPT = {"urn:oasis:names:tc:opendocument:xmlns:script:1.0", "http://op
 OPENDOC_DDE = {"dde-source", "dde-connection-decl"}
 
 
+def part_name(name):
+    """The name of an entry as office programs compare it: %66 is f, and case does not count."""
+    return urllib.parse.unquote(name).lower().lstrip("/")
+
+
 def zip_problem(archive):
     """Why the entries of an office container are unsafe to unpack, or None."""
     names = archive.namelist()
-    if len({n.lower() for n in names}) != len(names):
+    if len({part_name(n) for n in names}) != len(names):
         return "has an entry twice"
     for name in names:
         parts = name.replace("\\", "/").split("/")
@@ -692,7 +729,7 @@ def office_problem(archive, kind):
     that load files, OpenDocument scripts and event listeners. It reads the container's structure
     and its XML, not every byte."""
     names = archive.namelist()
-    lower = [n.lower() for n in names]
+    lower = [part_name(n) for n in names]
     if kind in OOXML:
         if "[content_types].xml" not in lower:
             return "has no [Content_Types].xml"
@@ -704,10 +741,11 @@ def office_problem(archive, kind):
             return "[Content_Types].xml does not parse as XML"
         if any(OOXML_ACTIVE.search(value) for element in types.iter() for value in element.attrib.values()):
             return "declares macros or ActiveX in [Content_Types].xml"
-        # A part is XML by its declared type, whatever its name ends with.
-        xml_types = [e for e in types.iter() if re.search(r"[/+]xml\s*(;|\Z)", e.get("ContentType", ""), re.I)]
-        xml_parts = {e.get("PartName", "").lower().lstrip("/") for e in xml_types}
-        xml_ends = (".xml", ".vml", *(f".{e.get('Extension').lower()}" for e in xml_types if e.get("Extension")))
+        # A part is XML by its declared type, whatever its name ends with. An SVG is an image and need not
+        # parse, but is read like every other part (below).
+        xml_types = [e for e in types.iter() if OOXML_XML.search(e.get("ContentType", ""))]
+        xml_parts = {part_name(e.get("PartName", "")) for e in xml_types}
+        xml_ends = (".xml", ".vml", *(f".{part_name(e.get('Extension'))}" for e in xml_types if e.get("Extension")))
         hyperlinks = {}  # the part a relationships file belongs to, to its hyperlink ids
         for name, low in zip(names, lower):
             if low.endswith(".rels"):
@@ -716,18 +754,23 @@ def office_problem(archive, kind):
                     return f"{name} {problem}"
                 folder, _, file = low.rpartition("_rels/")
                 hyperlinks[folder + file.removesuffix(".rels")] = ids
+        # Every part that parses is read, also one declared as something else; what is declared as XML must parse.
         for name, low in zip(names, lower):
-            if (low.endswith(xml_ends) or low in xml_parts) and not low.endswith(".rels") and low != "[content_types].xml":
-                if problem := ooxml_part_problem(archive.read(name), hyperlinks.get(low, set())):
-                    return f"{name} {problem}"
+            if low.endswith(".rels") or low == "[content_types].xml":
+                continue
+            tree = xml_tree(archive.read(name))
+            if tree is None and (low.endswith(xml_ends) or low in xml_parts):
+                return f"{name} does not parse as XML"
+            if tree is not None and (problem := ooxml_part_problem(tree, hyperlinks.get(low, set()))):
+                return f"{name} {problem}"
         return None
     if not names or names[0] != "mimetype":
         return "does not start with the entry mimetype"
     for name, low in zip(names, lower):
         if low.startswith(("basic/", "scripts/", "dialogs/")):
             return f"holds {name}, which is a macro or script"
-        if low.endswith(".xml"):
-            if problem := opendoc_part_problem(archive.read(name)):
+        if low.endswith(".xml") and (data := archive.read(name)):  # LibreOffice writes empty ones in Configurations2/
+            if problem := opendoc_part_problem(data):
                 return f"{name} {problem}"
     return None
 
@@ -785,15 +828,12 @@ def field_name(instruction):
     return found[1].upper() if found else ""
 
 
-def ooxml_part_problem(data, hyperlinks):
+def ooxml_part_problem(tree, hyperlinks):
     """Why an XML part of an OOXML file loads something from outside, or None: a field that loads
     a file or runs a program (LOADING_FIELDS, in w:instrText runs or w:fldSimple), an element that
     loads something by itself (LOADING_ELEMENTS), an external hyperlink of the part used for anything
     but a click (as r:embed or r:link of an image, an attached template), and a VML src or href that
     leaves the file."""
-    tree = xml_tree(data)
-    if tree is None:
-        return "does not parse as XML"
     fields, done = [], []  # the instructions of the open fields (nested), and of the ended ones
     for element in tree.iter():
         name = local_name(element.tag)
@@ -1236,14 +1276,13 @@ RIGHTS_FIELDS = ("licence", "copyright")
 def work_rights(brand, source, problems=None):
     """The own licence and copyright of the work in a source file, as a dict with either, both or none.
     They belong to the work, not to one use of it, so they hold for every file made from it: what
-    assets[] or web.rights says about the source, else the innermost collection whose folder holds it,
+    assets[] or rights says about the source, else the innermost collection whose folder holds it,
     else, for a file of the vendored parent, the parent's release. Two entries that say different
     things about one work are a problem."""
     identity, source = brand["identity"], posixpath.normpath(source)
-    sources, parent = web_sources(identity), brand.get("parent")
+    parent = brand.get("parent")
     entries = [(f"assets[{i}]", asset["source"], asset) for i, asset in enumerate(identity["assets"])]
-    entries += [(f"web.rights.{key}", sources[key], entry)
-                for key, entry in identity.get("web", {}).get("rights", {}).items() if key in sources]
+    entries += [("rights", path, entry) for path, entry in identity.get("rights", {}).items()]
     entries = [(where, entry) for where, path, entry in entries if posixpath.normpath(path) == source]
     around = sorted((c for c in identity.get("collections", []) if source.startswith(posixpath.normpath(c["source"]) + "/")),
                     key=lambda c: len(posixpath.normpath(c["source"])), reverse=True)
@@ -1251,12 +1290,16 @@ def work_rights(brand, source, problems=None):
     if parent and source.startswith(folder):
         around.append(release_rights(parent["manifest"], source.removeprefix(folder)))
     rights = {}
+
+    def lines(value):  # one copyright line and a list with that line say the same
+        return {value} if isinstance(value, str) else set(value)
+
     for field in RIGHTS_FIELDS:
         said = [(where, entry[field]) for where, entry in entries if field in entry]
         if values := [value for _, value in said] + [entry[field] for entry in around if field in entry]:
             rights[field] = values[0]
         for where, value in said[1:]:
-            if value != rights[field] and problems is not None:
+            if lines(value) != lines(rights[field]) and problems is not None:
                 problems.add(f"{where} {source}", f"{field} {value!r} differs from {rights[field]!r} in {said[0][0]}; a work has one", hint=(
                     f"State one {field} for {source} in identity.json, once or the same in {said[0][0]} and {where}: it holds for every file made from it."))
     return rights
@@ -1473,10 +1516,6 @@ def check_web(brand, problems):
         if profile:
             profiles.append(profile)
     sources, written, filled = web_sources(brand["identity"]), {}, {}
-    for key, entry in web.get("rights", {}).items():
-        if key not in sources:
-            problems.add(f"web.rights.{key}", f"web has no source {key}", hint=f"Correct the name web.rights.{key} in identity.json to that of a source under web, or remove it.")
-        check_rights(brand, entry, f"web.rights.{key}", problems)
     for profile in profiles:
         if "webmanifest" in profile:
             written.setdefault(profile["webmanifest"], []).append(profile["name"])
@@ -1511,9 +1550,51 @@ def check_web(brand, problems):
 
 
 def check_rights(brand, entry, where, problems):
-    """An own licence of an asset, a web source or a collection needs its text in the brand's LICENSES/."""
+    """An own licence of an asset, a collection or an entry of rights needs its text in the brand's LICENSES/."""
     if "licence" in entry and not (brand["root"] / "LICENSES" / f"{entry['licence']}.txt").is_file():
         problems.add(where, f"the licence text LICENSES/{entry['licence']}.txt is missing", hint=f"Add the licence text as LICENSES/{entry['licence']}.txt at the brand root.")
+
+
+def check_source_rights(brand, problems):
+    """Every entry of rights names a source of the release: an SVG of assets[] or web, or a file in the
+    folder of a collection. Another path is a mistake that would lose the rights."""
+    identity = brand["identity"]
+    sources = {posixpath.normpath(s) for s in (*(a["source"] for a in identity["assets"]), *web_sources(identity).values())}
+    folders = tuple(posixpath.normpath(c["source"]) + "/" for c in identity.get("collections", []))
+    for path, entry in identity.get("rights", {}).items():
+        source = posixpath.normpath(path)
+        if source not in sources and not (source.startswith(folders) and brand_path(brand["root"], source).is_file()):
+            problems.add(f"rights {path}", "is no source of the release", hint=(
+                "Correct the path in rights of identity.json to a source of assets[] or web or to a file of a collection, or remove it; a font has its rights in fonts[]."))
+        check_rights(brand, entry, f"rights {path}", problems)
+        work_rights(brand, source, problems)
+
+
+def check_parent_licences(brand, sources, problems):
+    """A release holds one text per licence name. Where this brand uses files of its parent under a licence
+    and has a text of the same name, the texts must say the same: own terms (LicenseRef-…) that differ
+    are a problem, since the parent's files would ship under terms their holder never gave; texts of a
+    listed licence differ in form only, a warning."""
+    parent = brand.get("parent")
+    if not parent:
+        return
+    folder = posixpath.normpath(brand["identity"]["parent"]["source"]) + "/"
+    works = {work_rights(brand, source)["licence"] for source in map(posixpath.normpath, sources) if source.startswith(folder)}
+    fonts = {f["licence"] for f in brand["fonts"] if brand["font_dir"] == parent["dir"] and f.get("redistribute", True)}
+
+    def words(path):
+        return [line.rstrip() for line in path.read_text(encoding="utf-8", errors="replace").rstrip().splitlines()]
+
+    for licence in sorted(works | {licence for licence in fonts if oc_tools.own_terms(licence)}):
+        rel = f"LICENSES/{licence}.txt"
+        own, given = brand["root"] / rel, parent["dir"] / rel
+        if not own.is_file() or not given.is_file() or words(own) == words(given):
+            continue
+        message = f"differs from {rel} of the parent release, whose files this brand uses; a release has one text per licence"
+        if oc_tools.own_terms(licence):
+            problems.add(rel, message, hint=f"Take the text of the parent, or give the brand's own terms another name LicenseRef-<name>, in {rel} and in identity.json.")
+        else:
+            brand["notes"].append(Finding(rel, message, level="warning", hint=f"Take the text of the parent, or the official one (reuse download {licence})."))
 
 
 def check_collections(brand, problems):
@@ -1684,7 +1765,7 @@ def check(root, release=False):
         rights_problem((root / "RIGHTS.md").read_bytes(), "RIGHTS.md", "RIGHTS.md", problems)
     # Its strings end up in the manifest, the CSS and the web app manifest.
     rights_problem(json.dumps(identity, ensure_ascii=False).encode(), "manifest.json", "identity.json", problems)
-    works = [*identity["assets"], *identity.get("collections", []), *identity.get("web", {}).get("rights", {}).values()]
+    works = [*identity["assets"], *identity.get("collections", []), *identity.get("rights", {}).values()]
     for licence in sorted({identity["licence"], *(work["licence"] for work in works if "licence" in work)}):
         if (text := root / "LICENSES" / f"{licence}.txt").is_file():
             check_text(brand, text, problems)
@@ -1744,6 +1825,7 @@ def check(root, release=False):
     for i, asset in enumerate(identity["assets"]):
         check_rights(brand, asset, f"assets[{i}] {asset['source']}", problems)
     check_collections(brand, problems)
+    check_source_rights(brand, problems)
 
     sources = [a["source"] for a in identity["assets"]] + list(web_sources(identity).values())
     for source in dict.fromkeys(sources):
@@ -1770,6 +1852,7 @@ def check(root, release=False):
         warn_placeholder(brand, root / file, file)
     check_web(brand, problems)
     check_fonts(brand, problems)
+    check_parent_licences(brand, [*sources, *(f"{c['source']}/{rel}" for c, files in brand["collections"] for rel in files)], problems)
     return brand, problems
 
 
