@@ -26,7 +26,7 @@ import sys
 
 if __name__ == "__main__":  # findings, file names and brand names are UTF-8 on every platform
     for _stream in (sys.stdout, sys.stderr):
-        _stream.reconfigure(encoding="utf-8")
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")  # a file name may be no UTF-8
 
 import hashlib
 import html
@@ -40,10 +40,12 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import traceback
 import xml.etree.ElementTree as ET
 import xml.parsers.expat
 import urllib.parse
 import zipfile
+import zlib
 from pathlib import Path
 
 try:
@@ -103,7 +105,8 @@ COLLECTION_KINDS = ("icons", "patterns", "images", "office")
 # Compared in lower case, so a case-insensitive file system cannot mix them up.
 RESERVED_DIRS = {"logo", "tokens", "fonts", "licenses", "preview", *COLLECTION_KINDS}
 RESERVED_FILES = {oc_release.MANIFEST, oc_release.SUMS.lower(), "rights.md", "reuse.toml"}
-COLLECTION_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$")
+# These patterns end with \Z: in Python, $ also matches before a final line break.
+COLLECTION_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\Z")
 CONTEXTS = ("light", "dark")
 ROLES = ("text", "brand", "on-brand", "brand-text", "focus")  # required in every context
 FOCUS_ON_BRAND = "focus-on-brand"  # optional: focus shown on the brand fill
@@ -123,11 +126,11 @@ MEDIUM_KEYS = {
     "cmyk-coated", "cmyk-uncoated", "cmyk-newsprint", "pantone-coated", "pantone-uncoated",
     "hks", "ral", "ncs", "display-p3",
 }
-NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-OWN = re.compile(r"^x-[a-z0-9]+(-[a-z0-9]+)*$")
+NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*\Z")
+OWN = re.compile(r"^x-[a-z0-9]+(-[a-z0-9]+)*\Z")
 SEMVER = oc_release.SEMVER  # Semantic Versioning 2.0.0 without leading zeros, shared by every base
-REF = re.compile(r"^\{([^{}]+)\}$")
-HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+REF = re.compile(r"^\{([^{}]+)\}\Z")
+HEX = re.compile(r"^#[0-9a-fA-F]{6}\Z")
 MAX_DEPTH = 100  # deeper nesting is no logo, and the serialisation is recursive
 # Properties whose url(#id) names an element of the SVG itself and never fetches anything.
 REF_PROPERTIES = {"fill", "stroke", "clip-path", "mask", "filter", "marker", "marker-start",
@@ -158,6 +161,7 @@ SVG_ELEMENTS = {
     "mpath", "path", "pattern", "polygon", "polyline", "radialGradient", "rect", "set", "stop",
     "style", "svg", "switch", "symbol", "title", "use", "view",
 }
+XLINK_HREF = f"{{{XLINK_NS}}}href"
 PREFIXES = {XML_NS: "xml:", XLINK_NS: "xlink:"}
 TEXT_ONLY = {"title", "desc", "style"}  # title and desc are HTML integration points
 ANIMATIONS = {"set", "animate", "animateMotion", "animateTransform"}
@@ -180,6 +184,10 @@ class Problems(oc_tools.Findings):
         finding = Finding(self.paths.get(str(where), where), message, hint, level)
         if finding not in self:
             self.append(finding)
+
+
+class RenderError(Exception):
+    """The renderer refused one source: the source and what the renderer said."""
 
 
 class ToolError(Exception):
@@ -213,7 +221,38 @@ def contrast_hint(ctx, row):
             f"has {row['ratio']}:1 and needs at least {row['minimum']}:1.")
 
 
-read_json = oc_tools.read_json
+def read_json(path):
+    """The JSON of a file. Raises ValueError for what Python's reader takes and JSON or UTF-8 cannot
+    hold, which would end up in the files of the release: NaN, Infinity (also as 1e999) and half a
+    surrogate pair."""
+    try:
+        data = oc_tools.read_json(path)
+        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except RecursionError:
+        raise ValueError("is nested too deep") from None
+    return data
+
+
+def brand_path(root, rel):
+    """A path that the identity file names, below the brand root, without . and .. in the middle, so
+    that the check for links (link_problem) and the reading see the same file."""
+    return Path(root) / posixpath.normpath(rel)
+
+
+def link_problem(root, path, problems):
+    """Adds the first symbolic link on the way from the brand root to path; True if there is one. A
+    link in a contribution, also one to a file inside the brand such as an untracked .env, would put
+    into the release what nobody sees in the sources. A path outside the root, as that of a parent
+    release may be, is not looked at."""
+    try:
+        link = oc_tools.link_below(root, path)
+    except ValueError:
+        return False
+    if link:
+        rel, inside = link.relative_to(root).as_posix(), link.resolve().is_relative_to(Path(root).resolve())
+        problems.add(rel, f"is a link {'inside' if inside else 'out of'} the brand, and the release would hold what "
+                     "it points to", hint=f"Replace {rel} with a file or folder of the brand's own.")
+    return bool(link)
 
 
 def sha256(path):
@@ -231,14 +270,38 @@ def check_base(problems, root):
 
 def base_version():
     """The version of brand-base: from its release manifest when vendored, else from VERSION."""
-    return oc_tools.release_version(BASE)
+    try:
+        return oc_tools.release_version(BASE)
+    except (ValueError, KeyError, TypeError):  # a broken manifest, which check_base reports
+        return (BASE / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def read_schema(path):
+    """A schema whose patterns end where JSON Schema ends them: its regular expressions are those of
+    ECMAScript, where $ is only the end of the text; in Python it also matches before a final line break."""
+    def end(pattern):
+        return re.sub(r"\\.|\[(?:\\.|[^\]\\])*\]|\$", lambda m: r"\Z" if m[0] == "$" else m[0], pattern)
+
+    def walk(node):
+        if isinstance(node, list):
+            return [walk(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        node = {key: walk(value) for key, value in node.items()}
+        if isinstance(node.get("pattern"), str):
+            node["pattern"] = end(node["pattern"])
+        if isinstance(node.get("patternProperties"), dict):
+            node["patternProperties"] = {end(key): value for key, value in node["patternProperties"].items()}
+        return node
+
+    return walk(read_json(path))
 
 
 def registry():
     """Every schema of brand-base and the schemas of common it references, by $id: from
     external/common/ in this repository, from schemas/common/ in its release."""
     folders = (BASE / "schemas", BASE / "external" / "common" / "schemas")
-    schemas = (read_json(p) for folder in folders for p in sorted(folder.rglob("*.schema.json")))
+    schemas = (read_schema(p) for folder in folders for p in sorted(folder.rglob("*.schema.json")))
     return Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
 
 
@@ -246,13 +309,14 @@ def schema_problems(instance, schema_file, where, problems, foreign=False):
     """Adds what does not follow the schema. A foreign file, from a release made elsewhere, may have fields
     this version does not know (spec/releases.md of common)."""
     validator = Draft202012Validator(
-        read_json(SCHEMAS / schema_file), registry=registry(), format_checker=FormatChecker()
+        read_schema(SCHEMAS / schema_file), registry=registry(), format_checker=FormatChecker()
     )
     for error in sorted(validator.iter_errors(instance), key=lambda e: list(e.absolute_path)):
         if foreign and (error.validator == "additionalProperties" or "propertyNames" in error.absolute_schema_path):
             continue
         path = "/".join(map(str, error.absolute_path)) or "(root)"
-        problems.add(where, f"{path}: {error.message}", hint=f"Correct {path} in {where} so that it follows {schema_file}.")
+        message = error.message.replace(r"\\Z", "$")  # the pattern as the schema has it (read_schema)
+        problems.add(where, f"{path}: {message}", hint=f"Correct {path} in {where} so that it follows {schema_file}.")
 
 
 # SVG hygiene ------------------------------------------------------------------------------------
@@ -312,9 +376,25 @@ def svg_aspect(svg):
             width, height = map(float, re.split(r"[\s,]+", box.strip())[2:4])
         else:
             width, height = (float(re.match(r"\s*([0-9.]+)", svg.get(a, ""))[1]) for a in ("width", "height"))
-    except (TypeError, ValueError):
+        aspect = width / height
+    except (TypeError, ValueError, ZeroDivisionError):
         return None
-    return width / height if width > 0 and height > 0 else None
+    return aspect if width > 0 and height > 0 and 0 < aspect < math.inf else None
+
+
+def size_problem(svg, aspect):
+    """Why width and height do not fit the viewBox, or None: the browser then gives the artwork a box
+    of another shape than the aspect ratio of the manifest."""
+    sizes = [re.fullmatch(r"\s*([0-9.]+(?:e[0-9]+)?)\s*([a-z]*)\s*", svg.get(a, ""), re.I) for a in ("width", "height")]
+    if not svg.get("viewBox") or not all(sizes) or sizes[0][2].lower() != sizes[1][2].lower():
+        return None
+    try:
+        given = float(sizes[0][1]) / float(sizes[1][1])
+    except (ValueError, ZeroDivisionError):
+        return None
+    if abs(given / aspect - 1) <= 0.01:
+        return None
+    return f"has width and height of the aspect ratio {given:.3g}, but a viewBox of {aspect:.3g}"
 
 
 def check_svg(path, where, problems, notes=None):
@@ -424,6 +504,10 @@ def check_svg_data(data, where, problems, notes=None):
     aspect = svg_aspect(svg)
     if aspect is None:
         problems.add(where, "has no usable viewBox or width and height", hint=f'Give the <svg> of {where} a viewBox such as viewBox="0 0 256 64".')
+    elif notes is not None and (wrong := size_problem(svg, aspect)):
+        notes.append(Finding(where, wrong, level="warning", hint=(
+            f"Correct the width and height of {where}, or remove both: a page that shows it without a size of its own "
+            "leaves empty space around it.")))
     return aspect
 
 
@@ -473,9 +557,73 @@ def svg_colours(data):
     return found - {None}
 
 
+# The attributes without which a shape draws nothing.
+GEOMETRY = {"path": ("d",), "rect": ("width", "height"), "circle": ("r",), "ellipse": (), "polygon": ("points",),
+            "polyline": ("points",)}
+SIMPLE_SELECTOR = re.compile(r"(?=.)(\*|[A-Za-z][\w-]*)?((?:[.#][\w-]+)*)")
+FILL = re.compile(r"(?:^|[;\s])fill\s*:\s*([^;]*)", re.I)
+
+
+def fill_selectors(svg):
+    """The selectors of the <style> elements whose rules set a fill, as (tag or None, set of .class and
+    #id), and whether there are rules this does not read: other selectors, or rules under a condition such
+    as @media."""
+    css = CSS_COMMENT.sub(" ", "\n".join("".join(e.itertext()) for e in svg.iter(f"{SVG}style")))
+    rules = []
+    for rule in css.split("}"):  # a rule in @media {…} keeps its own selector
+        before, _, body = rule.rpartition("{")
+        if FILL.search(body):
+            rules += [selector.strip() for selector in before.rpartition("{")[2].rpartition(";")[2].split(",")]
+    if rules and re.search(r"@(?!font-face|charset)", css, re.I):
+        return [], True
+    simple = [SIMPLE_SELECTOR.fullmatch(selector) for selector in rules]
+    return ([(None if m[1] == "*" else m[1], set(re.findall(r"[.#][\w-]+", m[2]))) for m in simple if m],
+            not all(simple))
+
+
+def unfilled(data):
+    """Whether an SVG paints a shape for which nothing states a fill, which is black then: "certain",
+    "unclear" when a <style> element this does not fully read may state one, or None."""
+    svg = ET.fromstring(data)
+    selectors, unclear = fill_selectors(svg)
+    by_id = {e.get("id"): e for e in svg.iter() if e.get("id")}
+    referenced, seen = set(re.findall(r"url\(\s*[\"']?#([^\"')\s]+)", data.decode("utf-8"))), set()
+
+    def states_fill(element, tag):
+        names = {f".{name}" for name in element.get("class", "").split()} | {f"#{element.get('id')}"}
+        stated = [element.get("fill"), *FILL.findall(CSS_COMMENT.sub(" ", element.get("style", "")))]
+        return any(value is not None and value.strip().lower() != "inherit" for value in stated) or any(
+            wanted in (None, tag) and marks <= names for wanted, marks in selectors)
+
+    # Each entry: an element, whether an ancestor states a fill, whether the content is drawn here, and
+    # whether a <use> refers to the element. A list instead of recursion: <use> may refer in long chains.
+    waiting = [(svg, False, True, False)]
+    while waiting:
+        element, filled, live, target = waiting.pop()
+        namespace, _, tag = element.tag.lstrip("{").rpartition("}")
+        if namespace != SVG_NS or tag in ("mask", "clipPath") or tag in ANIMATIONS:
+            continue
+        if tag in ("pattern", "marker"):
+            live = element.get("id") in referenced
+        elif tag in ("defs", "symbol") and not target:
+            live = False
+        filled = filled or states_fill(element, tag)
+        if live and not filled and tag in GEOMETRY and all(element.get(name) for name in GEOMETRY[tag]):
+            return "unclear" if unclear else "certain"
+        used = (element.get("href") or element.get(XLINK_HREF) or "").strip()[1:]
+        if live and tag == "use" and used in by_id and (used, filled) not in seen:
+            seen.add((used, filled))
+            waiting.append((by_id[used], filled, True, True))
+        waiting += [(child, filled, live, False) for child in element]
+    return None
+
+
 def treatment_problem(data, treatment):
-    """Why an artwork is not in its treatment (spec/naming.md), judged by the colours it states, or None."""
-    colours = svg_colours(data)
+    """Why an artwork is not in its treatment (spec/naming.md), judged by the colours it states and by the
+    black of a shape without a fill, or None."""
+    colours, black = svg_colours(data), unfilled(data)
+    if black == "certain":
+        colours.add("#000000")
     if treatment in ("white", "black"):
         wrong = colours - {"#ffffff" if treatment == "white" else "#000000"}
     elif treatment == "mono":
@@ -487,7 +635,13 @@ def treatment_problem(data, treatment):
         wrong = {value for value in colours if not grey(value)}
     else:
         return None
-    return f"has the treatment {treatment}, but uses {', '.join(sorted(wrong))}" if wrong else None
+    if wrong:
+        return f"has the treatment {treatment}, but uses {', '.join(sorted(wrong))}" + (
+            " (a shape without a fill is black)" if black == "certain" and "#000000" in wrong else "")
+    if black == "unclear" and (treatment == "white" or (treatment == "mono" and colours - {"#000000"})):
+        return (f"has the treatment {treatment}, and it is unclear whether its <style> gives every shape a fill; "
+                "one without is black")
+    return None
 
 
 OOXML = {"docx", "dotx", "xlsx", "xltx", "pptx", "potx"}
@@ -503,7 +657,6 @@ SCHEME = re.compile(r"\s*([A-Za-z][A-Za-z0-9+.-]*):")
 OPENDOC_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
 OPENDOC_DRAW = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
 OPENDOC_LINKS = {f"{{{OPENDOC_TEXT}}}a", f"{{{OPENDOC_DRAW}}}a"}  # <text:a> and <draw:a>
-XLINK_HREF = f"{{{XLINK_NS}}}href"
 # OOXML: the namespaces of relationship references (r:id, r:embed, r:link), and the elements that
 # reference a hyperlink by clicking (w:hyperlink, a:hlinkClick, a sheet's hyperlink).
 RELATIONSHIP_NS = {"http://schemas.openxmlformats.org/officeDocument/2006/relationships",
@@ -511,7 +664,14 @@ RELATIONSHIP_NS = {"http://schemas.openxmlformats.org/officeDocument/2006/relati
 CLICKED = {"hyperlink", "hlinkClick", "hlinkHover", "hlinkMouseOver"}
 VML_NS = {"urn:schemas-microsoft-com:vml", "urn:schemas-microsoft-com:office:office"}
 # Word fields that load a file or start a program when the document is opened or updated.
-LOADING_FIELDS = {"INCLUDEPICTURE", "INCLUDETEXT", "IMPORT", "LINK", "DDE", "DDEAUTO"}
+LOADING_FIELDS = {"INCLUDEPICTURE", "INCLUDETEXT", "IMPORT", "LINK", "DDE", "DDEAUTO", "DATABASE", "RD"}
+# Elements of an OOXML part that load something on opening or updating, whatever they name: DDE and OLE
+# links and data connections of a workbook, the data source of a mail merge, an imported HTML or RTF part, an
+# Office add-in.
+LOADING_ELEMENTS = {"ddeLink", "oleLink", "dbPr", "webPr", "textPr", "olapPr", "connectString", "altChunk", "webextension"}
+# Event listeners of an OpenDocument file run a script; the namespace counts, not its prefix.
+OPENDOC_SCRIPT = {"urn:oasis:names:tc:opendocument:xmlns:script:1.0", "http://openoffice.org/2000/script"}
+OPENDOC_DDE = {"dde-source", "dde-connection-decl"}
 
 
 def zip_problem(archive):
@@ -536,12 +696,18 @@ def office_problem(archive, kind):
     if kind in OOXML:
         if "[content_types].xml" not in lower:
             return "has no [Content_Types].xml"
-        types = archive.read(names[lower.index("[content_types].xml")]).decode("utf-8", "replace")
-        if OOXML_ACTIVE.search(types):
-            return "declares macros or ActiveX in [Content_Types].xml"
         for name in lower:
             if OOXML_ACTIVE.search(name) or ("/embeddings/" in f"/{name}" and name.endswith(".bin")):
                 return f"holds {name}, which is active content"
+        types = xml_tree(archive.read(names[lower.index("[content_types].xml")]))
+        if types is None:
+            return "[Content_Types].xml does not parse as XML"
+        if any(OOXML_ACTIVE.search(value) for element in types.iter() for value in element.attrib.values()):
+            return "declares macros or ActiveX in [Content_Types].xml"
+        # A part is XML by its declared type, whatever its name ends with.
+        xml_types = [e for e in types.iter() if re.search(r"[/+]xml\s*(;|\Z)", e.get("ContentType", ""), re.I)]
+        xml_parts = {e.get("PartName", "").lower().lstrip("/") for e in xml_types}
+        xml_ends = (".xml", ".vml", *(f".{e.get('Extension').lower()}" for e in xml_types if e.get("Extension")))
         hyperlinks = {}  # the part a relationships file belongs to, to its hyperlink ids
         for name, low in zip(names, lower):
             if low.endswith(".rels"):
@@ -551,7 +717,7 @@ def office_problem(archive, kind):
                 folder, _, file = low.rpartition("_rels/")
                 hyperlinks[folder + file.removesuffix(".rels")] = ids
         for name, low in zip(names, lower):
-            if low.endswith((".xml", ".vml")) and low != "[content_types].xml":
+            if (low.endswith(xml_ends) or low in xml_parts) and not low.endswith(".rels") and low != "[content_types].xml":
                 if problem := ooxml_part_problem(archive.read(name), hyperlinks.get(low, set())):
                     return f"{name} {problem}"
         return None
@@ -561,10 +727,7 @@ def office_problem(archive, kind):
         if low.startswith(("basic/", "scripts/", "dialogs/")):
             return f"holds {name}, which is a macro or script"
         if low.endswith(".xml"):
-            data = archive.read(name)
-            if "script:event-listener" in data.decode("utf-8", "replace"):
-                return f"{name} has a script event listener"
-            if problem := opendoc_link_problem(data):
+            if problem := opendoc_part_problem(archive.read(name)):
                 return f"{name} {problem}"
     return None
 
@@ -573,7 +736,7 @@ def xml_tree(data):
     """The parsed XML of an office entry, or None if it does not parse."""
     try:
         return ET.fromstring(data)
-    except ET.ParseError:
+    except (ET.ParseError, LookupError, ValueError):  # the last two: an encoding it does not know
         return None
 
 
@@ -624,9 +787,10 @@ def field_name(instruction):
 
 def ooxml_part_problem(data, hyperlinks):
     """Why an XML part of an OOXML file loads something from outside, or None: a field that loads
-    a file or runs a program (LOADING_FIELDS, in w:instrText runs or w:fldSimple), a DDE or OLE
-    link of a workbook, an external hyperlink of the part used for anything but a click (as r:embed
-    or r:link of an image, an attached template), and a VML src or href that leaves the file."""
+    a file or runs a program (LOADING_FIELDS, in w:instrText runs or w:fldSimple), an element that
+    loads something by itself (LOADING_ELEMENTS), an external hyperlink of the part used for anything
+    but a click (as r:embed or r:link of an image, an attached template), and a VML src or href that
+    leaves the file."""
     tree = xml_tree(data)
     if tree is None:
         return "does not parse as XML"
@@ -634,7 +798,7 @@ def ooxml_part_problem(data, hyperlinks):
     for element in tree.iter():
         name = local_name(element.tag)
         namespace = element.tag[1:].partition("}")[0] if element.tag.startswith("{") else ""
-        if name in ("ddeLink", "oleLink"):
+        if name in LOADING_ELEMENTS:
             return f"has a <{name}>, which loads data from another program or file"
         if name == "fldChar":
             kind = next((v for k, v in element.attrib.items() if local_name(k) == "fldCharType"), "")
@@ -663,14 +827,20 @@ def ooxml_part_problem(data, hyperlinks):
     return None
 
 
-def opendoc_link_problem(data):
-    """Why an XML entry of an OpenDocument file links outside the file, or None: an xlink:href is
-    allowed as a hyperlink (<text:a>, <draw:a>) to https: or mailto:, and otherwise only inside the
-    container (outside); an xml:base only inside the container too."""
+def opendoc_part_problem(data):
+    """Why an XML entry of an OpenDocument file is active content or links outside the file, or None:
+    a script event listener, a DDE link; an xlink:href is allowed as a hyperlink (<text:a>, <draw:a>)
+    to https: or mailto:, and otherwise only inside the container (outside); an xml:base only inside
+    the container too."""
     tree = xml_tree(data)
     if tree is None:
         return "does not parse as XML"
     for element in tree.iter():
+        namespace, _, name = element.tag.lstrip("{").rpartition("}")
+        if name == "event-listener" and namespace in OPENDOC_SCRIPT:
+            return "has a script event listener"
+        if name in OPENDOC_DDE:
+            return f"has a <{name}>, which loads data from another program or file"
         if (base := element.get(f"{{{XML_NS}}}base")) is not None and outside(base):
             scheme = SCHEME.match(base)
             return f'has an external base (xml:base="{scheme[1]}:…)' if scheme else \
@@ -701,7 +871,7 @@ def content_problem(data, kind):
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             return zip_problem(archive) or office_problem(archive, kind)
-    except (zipfile.BadZipFile, KeyError, RuntimeError, NotImplementedError):  # not a readable ZIP
+    except (zipfile.BadZipFile, zlib.error, EOFError, KeyError, RuntimeError, NotImplementedError):  # not a readable ZIP
         return f"is no {kind} file"
 
 
@@ -864,7 +1034,9 @@ def mapping(value):
 
 def natural(path):
     """Sorts palette paths so that neutral.50 comes before neutral.100."""
-    return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in path.split(".")]
+    # Digits compare by their length first; int() refuses ² and very long numbers.
+    return [(0, len(digits), digits) if part.isdigit() else (1, 0, part)
+            for part in path.split(".") for digits in [part.lstrip("0")]]
 
 
 def palette_paths(group, problems, prefix=""):
@@ -1058,6 +1230,54 @@ def web_sources(identity):
     return sources
 
 
+RIGHTS_FIELDS = ("licence", "copyright")
+
+
+def work_rights(brand, source, problems=None):
+    """The own licence and copyright of the work in a source file, as a dict with either, both or none.
+    They belong to the work, not to one use of it, so they hold for every file made from it: what
+    assets[] or web.rights says about the source, else the innermost collection whose folder holds it,
+    else, for a file of the vendored parent, the parent's release. Two entries that say different
+    things about one work are a problem."""
+    identity, source = brand["identity"], posixpath.normpath(source)
+    sources, parent = web_sources(identity), brand.get("parent")
+    entries = [(f"assets[{i}]", asset["source"], asset) for i, asset in enumerate(identity["assets"])]
+    entries += [(f"web.rights.{key}", sources[key], entry)
+                for key, entry in identity.get("web", {}).get("rights", {}).items() if key in sources]
+    entries = [(where, entry) for where, path, entry in entries if posixpath.normpath(path) == source]
+    around = sorted((c for c in identity.get("collections", []) if source.startswith(posixpath.normpath(c["source"]) + "/")),
+                    key=lambda c: len(posixpath.normpath(c["source"])), reverse=True)
+    folder = posixpath.normpath(identity["parent"]["source"]) + "/" if parent else None
+    if parent and source.startswith(folder):
+        around.append(release_rights(parent["manifest"], source.removeprefix(folder)))
+    rights = {}
+    for field in RIGHTS_FIELDS:
+        said = [(where, entry[field]) for where, entry in entries if field in entry]
+        if values := [value for _, value in said] + [entry[field] for entry in around if field in entry]:
+            rights[field] = values[0]
+        for where, value in said[1:]:
+            if value != rights[field] and problems is not None:
+                problems.add(f"{where} {source}", f"{field} {value!r} differs from {rights[field]!r} in {said[0][0]}; a work has one", hint=(
+                    f"State one {field} for {source} in identity.json, once or the same in {said[0][0]} and {where}: it holds for every file made from it."))
+    return rights
+
+
+def release_rights(manifest, rel):
+    """The licence and copyright of a file of a brand release, from its manifest."""
+    entries = [manifest.get("rights", {}).get(rel)]
+    entries += [a for a in manifest["assets"].values() if rel in (a["svg"], a.get("pdf"), *a["png"].values())]
+    entries += [c for c in manifest.get("collections", {}).values() if rel in c["files"]]
+    own = next((entry for entry in entries if entry and "licence" in entry), manifest)
+    return {field: own[field] for field in RIGHTS_FIELDS if field in own}
+
+
+def licence_file(brand, licence):
+    """The text of a licence of the release: in LICENSES/ of the brand, or of the vendored parent for a
+    work taken from it."""
+    text = brand["root"] / "LICENSES" / f"{licence}.txt"
+    return text if text.is_file() or not brand.get("parent") else brand["parent"]["dir"] / "LICENSES" / f"{licence}.txt"
+
+
 def profile_names(identity):
     """The platform profiles a brand names in web.profile, in order."""
     named = identity.get("web", {}).get("profile", [])
@@ -1069,7 +1289,9 @@ def check_parent(brand, problems):
     if not parent:
         return
     where = f"parent {parent['source']}"
-    folder = brand["root"] / parent["source"]
+    folder = brand_path(brand["root"], parent["source"])
+    if link_problem(brand["root"], folder, problems):
+        return
     if not (folder / oc_release.MANIFEST).is_file():
         problems.add(where, "no vendored release (manifest.json is missing)", hint=f"Vendor the release of the parent brand into {parent['source']}, or correct parent.source in identity.json.")
         return
@@ -1077,8 +1299,9 @@ def check_parent(brand, problems):
         problems.add(where, problem, hint=f"Vendor the parent release into {parent['source']} again, unchanged.")
     try:
         manifest = read_json(folder / oc_release.MANIFEST)
-    except ValueError:
-        return  # verify has reported it
+    except ValueError as error:
+        problems.add(where, f"{oc_release.MANIFEST} does not parse: {error}", hint=f"Vendor the parent release into {parent['source']} again, unchanged.")
+        return
     before = len(problems)
     built_with = mapping(manifest.get("standard")).get("version", "")
     if oc_tools.is_version(built_with) and oc_tools.version_key(built_with) > oc_tools.version_key(base_version()):
@@ -1099,6 +1322,17 @@ def check_parent(brand, problems):
     if info.get("slug") == identity["slug"] or info.get("cssPrefix") == identity["cssPrefix"]:
         problems.add(where, "a child brand keeps its own slug and cssPrefix", hint="Give the child brand a slug and a cssPrefix of its own in identity.json.")
     brand["parent"] = {"dir": folder, "relation": parent["relation"], "manifest": manifest}
+
+
+def check_text(brand, path, problems):
+    """A text the release takes, RIGHTS.md or a licence text that exists: a link and an empty file are
+    problems, a placeholder of init is a warning."""
+    if link_problem(brand["root"], path, problems):
+        return
+    rel = shown(path, brand["root"])
+    if not path.read_bytes().strip():
+        problems.add(rel, "is empty", hint=f"Write the text into {rel}; it travels with the release and says what others may do.")
+    warn_placeholder(brand, path, rel)
 
 
 def font_licence_text(font):
@@ -1131,6 +1365,11 @@ def check_font_licences(brand):
                 "of each font stays in fonts/.")))
 
 
+# What a font file starts with, by its type; and the endings by which check finds unlisted font files.
+FONT_MAGIC = {"woff2": (b"wOF2",), "ttf": (b"\x00\x01\x00\x00", b"true", b"OTTO")}
+FONT_FILES = {".woff2", ".woff", ".ttf", ".otf", ".ttc", ".otc", ".eot"}
+
+
 def check_fonts(brand, problems):
     identity, parent = brand["identity"], brand.get("parent")
     if "fonts" not in identity and parent:
@@ -1142,15 +1381,24 @@ def check_fonts(brand, problems):
         if not font.get("redistribute", True):
             continue
         where = f"fonts[{i}] {font['family']} {font['style']}"
-        path = base / font["file"]
+        path, kind = base / font["file"], font["file"].rpartition(".")[2]
+        if own and link_problem(brand["root"], path, problems):
+            continue
         if not path.is_file():
             problems.add(where, f"{font['file']} is missing", hint=f"Add {font['file']} next to the identity file, or remove fonts[{i}] from identity.json.")
         elif sha256(path) != font["sha256"]:
             problems.add(where, f"the SHA-256 of {font['file']} does not match", hint=f"Set fonts[{i}].sha256 in identity.json to the SHA-256 of {font['file']} (sha256sum).")
+        elif own and not path.read_bytes().startswith(FONT_MAGIC[kind]):
+            problems.add(where, f"{font['file']} is no {kind} file", hint=f"Replace {font['file']} with the font itself; a Git LFS pointer (git lfs pull) or a saved web page has the name of a font only.")
         licence = font_licence_text(font)
         if not (base / licence).is_file():
             problems.add(where, f"the licence text {licence} is missing", hint=f"Add the licence text of {font['licence']} as {licence} next to the identity file.")
         else:
+            if own:
+                check_text(brand, base / licence, problems)
+            general = brand["root"] / "LICENSES" / f"{font['licence']}.txt"
+            if general.is_file():
+                check_text(brand, general, problems)
             rights_problem((base / licence).read_bytes(), licence, licence, problems)
         if not font.get("copyright"):  # a parent release built before fonts had one
             problems.add(where, "has no copyright, which a shipped font's REUSE.toml entry needs", hint=f"Add fonts[{i}].copyright to identity.json, or vendor a parent release built with this brand-base.")
@@ -1158,8 +1406,9 @@ def check_fonts(brand, problems):
         listed = {font.get("file") for font in brand["fonts"]}
         for path in sorted((base / "fonts").rglob("*")):
             rel = path.relative_to(base).as_posix()
-            if path.suffix in (".woff2", ".ttf") and rel not in listed:
-                brand["notes"].append(Finding("fonts", f"{rel} is not listed in the identity file and not shipped", level="warning", hint=f"List {rel} under fonts in identity.json, or move the file out of fonts/."))
+            if path.suffix.lower() in FONT_FILES and rel not in listed:
+                brand["notes"].append(Finding("fonts", f"{rel} is not listed in the identity file and not shipped", level="warning", hint=(
+                    f"List {rel} under fonts in identity.json, as a .woff2 or .ttf file named in lower case, or move the file out of fonts/.")))
     check_font_licences(brand)
 
 
@@ -1186,8 +1435,13 @@ def own_profiles(brand, problems):
     broken one maps to None."""
     folder = brand["identity_dir"] / "profiles" if brand["embedded"] else brand["root"] / "profiles"
     found = {}
+    if link_problem(brand["root"], folder, problems):
+        return found
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         where = path.relative_to(brand["root"]).as_posix()
+        if link_problem(brand["root"], path, problems):
+            found[path.stem] = None
+            continue
         if not OWN.match(path.stem):
             problems.add(where, "own platform profiles are named x-<name>; the names of brand-base "
                          "profiles stay theirs", hint=f"Rename {where} to profiles/x-<name>.json and set its name to match.")
@@ -1214,11 +1468,15 @@ def check_web(brand, problems):
         elif (PROFILES / f"{name}.json").is_file():
             profile = load_profile(PROFILES / f"{name}.json", f"profiles/{name}.json", problems)
         else:
-            problems.add("web.profile", f"unknown platform profile {name!r}; own profiles start with x-", hint=f"Name a profile of brand-base such as web-2026, or an own x-<name>, in web.profile of identity.json.")
+            problems.add("web.profile", f"unknown platform profile {name!r}; own profiles start with x-", hint="Name a profile of brand-base such as web-2026, or an own x-<name>, in web.profile of identity.json.")
             profile = None
         if profile:
             profiles.append(profile)
     sources, written, filled = web_sources(brand["identity"]), {}, {}
+    for key, entry in web.get("rights", {}).items():
+        if key not in sources:
+            problems.add(f"web.rights.{key}", f"web has no source {key}", hint=f"Correct the name web.rights.{key} in identity.json to that of a source under web, or remove it.")
+        check_rights(brand, entry, f"web.rights.{key}", problems)
     for profile in profiles:
         if "webmanifest" in profile:
             written.setdefault(profile["webmanifest"], []).append(profile["name"])
@@ -1253,7 +1511,7 @@ def check_web(brand, problems):
 
 
 def check_rights(brand, entry, where, problems):
-    """An own licence of an asset or a collection needs its text in the brand's LICENSES/."""
+    """An own licence of an asset, a web source or a collection needs its text in the brand's LICENSES/."""
     if "licence" in entry and not (brand["root"] / "LICENSES" / f"{entry['licence']}.txt").is_file():
         problems.add(where, f"the licence text LICENSES/{entry['licence']}.txt is missing", hint=f"Add the licence text as LICENSES/{entry['licence']}.txt at the brand root.")
 
@@ -1269,8 +1527,10 @@ def check_collections(brand, problems):
             problems.add(where, "a collection kind has one collection; use subfolders inside it", hint=f"Merge the collections of the collection kind {kind} in identity.json into one and use subfolders.")
         kinds.add(kind)
         check_rights(brand, collection, where, problems)
-        folder = (root / collection["source"]).resolve()
-        if not folder.is_relative_to(root) or not folder.is_dir():
+        folder = brand_path(brand["root"], collection["source"])
+        if link_problem(brand["root"], folder, problems):
+            continue
+        if not folder.is_dir():
             problems.add(where, f"{collection['source']} is missing or outside the brand", hint=f"Create {collection['source']} inside the brand, or correct collections[{i}].source in identity.json.")
             continue
         files = []
@@ -1281,6 +1541,8 @@ def check_collections(brand, problems):
             label = f"{collection['source']}/{rel}"
             if not path.resolve().is_relative_to(root) or not path.is_file():
                 problems.add(label, "is not a file inside the brand", hint=f"Replace {label} with a regular file inside the brand.")
+                continue
+            if link_problem(brand["root"], path, problems):
                 continue
             if not all(COLLECTION_NAME.match(part) for part in rel.split("/")):
                 problems.add(label, "names are lower-case ASCII with hyphens, like every file of a release", hint=f"Rename {label} to lower-case ASCII with hyphens, for example arrow-right.svg.")
@@ -1304,8 +1566,10 @@ def check_collections(brand, problems):
 def warn_placeholder(brand, path, rel):
     """A file that brand.py init wrote and nobody replaced yet is a warning, not an error."""
     if path.is_file() and any(oc_tools.holds_placeholder(path, mark) for mark in (PLACEHOLDER, HANDBOOK_PLACEHOLDER)):
-        brand["notes"].append(Finding(rel, "is a placeholder that init wrote", level="warning",
-                                      hint=f"Replace {rel} with the brand's own content, see {doc('spec/designers.md', brand['root'])}."))
+        note = Finding(rel, "is a placeholder that init wrote", level="warning",
+                       hint=f"Replace {rel} with the brand's own content, see {doc('spec/designers.md', brand['root'])}.")
+        if note not in brand["notes"]:  # fonts may share a licence text
+            brand["notes"].append(note)
 
 
 def changelog_problem(path, version):
@@ -1313,7 +1577,10 @@ def changelog_problem(path, version):
     or None."""
     if not path.is_file():
         return "is missing"
-    found = oc_tools.changelog_section(path.read_text(encoding="utf-8"), version)
+    try:
+        found = oc_tools.changelog_section(path.read_text(encoding="utf-8"), version)
+    except UnicodeDecodeError:
+        return "is not UTF-8"
     return None if found is not None else f"has no section for version {version}"
 
 
@@ -1373,11 +1640,13 @@ def check(root, release=False):
         problems.add(IDENTITY_FILES[0], f"no identity file ({' or '.join(IDENTITY_FILES)})", hint=f"Create {IDENTITY_FILES[0]} (brand.py init {root.as_posix()} writes a skeleton), or {IDENTITY_FILES[1]} for an embedded brand.")
         return brand, problems
     rel = found.relative_to(root).as_posix()
+    if link_problem(root, found, problems):
+        return brand, problems
     problems.paths = {"identity.json": rel, "tokens.json": (found.parent / "tokens.json").relative_to(root).as_posix()}
     try:
         identity = read_json(found)
-    except json.JSONDecodeError as error:
-        problems.add(rel, f"does not parse: {error}", hint=f"Repair the JSON of {rel}.")
+    except ValueError as error:
+        problems.add(rel, f"does not parse: {error}", hint=f"Repair the JSON of {rel}, saved as UTF-8.")
         return brand, problems
     if isinstance(identity, dict):
         if schema_version_problem(identity, rel, problems):
@@ -1392,13 +1661,16 @@ def check(root, release=False):
     # One version source: VERSION of a separate brand, design/VERSION of an embedded one, which
     # the product's design system shares.
     version = root / ("design/VERSION" if embedded else "VERSION")
-    brand["version"] = version.read_text(encoding="utf-8").strip() if version.is_file() else ""
+    link_problem(root, version, problems)
+    link_problem(root, version.with_name("CHANGELOG.md"), problems)  # its section becomes the release notes
+    brand["version"] = version.read_text(encoding="utf-8", errors="replace").strip() if version.is_file() else ""
     if not oc_tools.is_version(brand["version"]):
         problems.add(version.relative_to(root).as_posix(), "missing or not a semantic version", hint=f"Write a semantic version without leading zeros, such as 0.1.0, into {version.relative_to(root).as_posix()}.")
     # The changelog lies next to the version source; a release needs its section (Keep a Changelog).
     changelog = version.with_name("CHANGELOG.md")
     if oc_tools.is_version(brand["version"]) and (missing := changelog_problem(changelog, brand["version"])):
         where, hint = changelog.relative_to(root).as_posix(), (
+            f"Save {changelog.relative_to(root).as_posix()} as UTF-8." if missing == "is not UTF-8" else
             f"Add a section ## [{brand['version']}] with the changes of this release to "
             f"{changelog.relative_to(root).as_posix()}, see {doc('spec/release.md#changelog', root)}.")
         if release:
@@ -1408,23 +1680,29 @@ def check(root, release=False):
     if not (root / "RIGHTS.md").is_file():
         problems.add("RIGHTS.md", "is missing", hint="Add RIGHTS.md at the brand root: who holds the rights, what consumers may do and whom to ask.")
     else:
+        check_text(brand, root / "RIGHTS.md", problems)
         rights_problem((root / "RIGHTS.md").read_bytes(), "RIGHTS.md", "RIGHTS.md", problems)
     # Its strings end up in the manifest, the CSS and the web app manifest.
     rights_problem(json.dumps(identity, ensure_ascii=False).encode(), "manifest.json", "identity.json", problems)
-    for path in [root / "RIGHTS.md", *sorted((root / "LICENSES").glob("*.txt"))]:
-        if path.is_file() and not path.resolve().is_relative_to(root.resolve()):
-            rel = path.relative_to(root).as_posix()
-            problems.add(rel, "is a link out of the brand, and the release would hold what it points to", hint=f"Replace {rel} with a file of the brand's own.")
+    works = [*identity["assets"], *identity.get("collections", []), *identity.get("web", {}).get("rights", {}).values()]
+    for licence in sorted({identity["licence"], *(work["licence"] for work in works if "licence" in work)}):
+        if (text := root / "LICENSES" / f"{licence}.txt").is_file():
+            check_text(brand, text, problems)
     if not (root / "LICENSES" / f"{identity['licence']}.txt").is_file():
         problems.add("licence", f"the licence text LICENSES/{identity['licence']}.txt is missing", hint=f"Add the text of {identity['licence']} as LICENSES/{identity['licence']}.txt at the brand root.")
 
     check_parent(brand, problems)
     parent = brand.get("parent")
     tokens_path = found.parent / "tokens.json"
+    if link_problem(root, tokens_path, problems):
+        return brand, problems
     try:
         tokens = read_json(tokens_path) if tokens_path.is_file() else None
-    except json.JSONDecodeError as error:
-        problems.add("tokens.json", f"does not parse: {error}", hint="Repair the JSON of tokens.json.")
+    except ValueError as error:
+        problems.add("tokens.json", f"does not parse: {error}", hint="Repair the JSON of tokens.json, saved as UTF-8.")
+        return brand, problems
+    if tokens is not None and not isinstance(tokens, dict):
+        problems.add("tokens.json", "is no JSON object", hint="Write the tokens as an object with the group color, see spec/colour.md.")
         return brand, problems
     brand["tokens_merged"] = bool(parent and parent["relation"] == "sub")
     if brand["tokens_merged"]:
@@ -1469,18 +1747,26 @@ def check(root, release=False):
 
     sources = [a["source"] for a in identity["assets"]] + list(web_sources(identity).values())
     for source in dict.fromkeys(sources):
-        path = (root / source).resolve()
-        if not path.is_relative_to(root.resolve()) or not path.is_file():
+        path = brand_path(root, source)
+        if link_problem(root, path, problems):
+            continue
+        if not path.resolve().is_relative_to(root.resolve()) or not path.is_file():
             problems.add(source, "is missing or outside the brand", hint=f"Add {source} to the brand, or correct the path in identity.json.")
             continue
+        licence = work_rights(brand, source, problems).get("licence", identity["licence"])
+        text = licence_file(brand, licence)
+        if text.is_file() and text.parent == root / "LICENSES":
+            check_text(brand, text, problems)
+        elif parent and not text.is_file():
+            problems.add(source, f"the licence text LICENSES/{licence}.txt is missing", hint=f"Add the licence text as LICENSES/{licence}.txt at the brand root.")
         brand["aspects"][source] = check_svg(path, source, problems, brand["notes"])
         for asset in identity["assets"] if brand["aspects"][source] else []:
             if asset["source"] == source and (wrong := treatment_problem(path.read_bytes(), asset["treatment"])):
                 brand["notes"].append(Finding(source, wrong, level="warning", hint=(
-                    f"Correct the colours of {source}, or give the asset in identity.json the treatment it has, such "
+                    f"Correct the colours of {source}, with a fill on every shape, or give the asset in identity.json the treatment it has, such "
                     f"as color; {doc('spec/naming.md', root)} says what each treatment is.")))
         warn_placeholder(brand, path, source)
-    for file in ("RIGHTS.md", f"LICENSES/{identity['licence']}.txt", rel, problems.paths["tokens.json"]):
+    for file in (rel, problems.paths["tokens.json"]):
         warn_placeholder(brand, root / file, file)
     check_web(brand, problems)
     check_fonts(brand, problems)
@@ -1757,6 +2043,10 @@ def build(root, out, notes=None):
             return write_release(brand, root, out, Path(tmp))
         except ValueError as error:
             return [Finding("release", str(error), hint="Report this: a path of the release left its folder.")]
+        except RenderError as error:
+            source, message = error.args
+            return [Finding(source, f"rsvg-convert cannot render it: {message}", hint=(
+                f"Correct {source}, for example a viewBox of an extreme aspect ratio, which gives an image that is too large, or export it again as plain SVG."))]
         except subprocess.CalledProcessError as error:
             raise ToolError(f"rsvg-convert failed: {error.stderr.decode(errors='replace').strip()}") from error
 
@@ -1767,12 +2057,26 @@ def write_release(brand, root, out, tmp):
     problems = Problems()
     cleaned = {}
 
+    def take(path):
+        """The bytes of a source. The check refuses links; this guard holds for any future field too."""
+        links = Problems()
+        if link_problem(root, path, links):
+            raise ValueError(links[0])
+        return path.read_bytes()
+
     def clean(rel):
         """The sanitised copy of a source: every SVG ships as it, and PNG and PDF render from it."""
         if rel not in cleaned:
             cleaned[rel] = tmp / f"{len(cleaned)}.svg"
-            cleaned[rel].write_bytes(sanitise_svg((root / rel).read_bytes(), title=identity["name"]))
+            cleaned[rel].write_bytes(sanitise_svg(take(brand_path(root, rel)), title=identity["name"]))
         return cleaned[rel]
+
+    def draw(rel, *arguments):
+        """A source rendered to PNG or PDF."""
+        try:
+            return render(clean(rel), *arguments)
+        except subprocess.CalledProcessError as error:
+            raise RenderError(rel, error.stderr.decode(errors="replace").strip().replace(str(cleaned[rel].resolve()), rel)) from error
 
     def put(rel, data):
         # The checks keep every path inside the release; this guard holds for any future field too.
@@ -1786,44 +2090,53 @@ def write_release(brand, root, out, tmp):
     annotations = [(["**"], identity["copyright"], identity["licence"])]
     licences = {identity["licence"]: root / "LICENSES" / f"{identity['licence']}.txt"}
 
-    def own_rights(entry, paths, target):
-        """Records the own licence or copyright of an asset or collection for REUSE.toml and the
-        manifest entry target; the missing one is the brand's."""
-        if "licence" not in entry and "copyright" not in entry:
+    file_rights = {}  # of the files the manifest has no entry for, by path
+
+    def own_rights(rights, paths, entry=None):
+        """Records the rights of a work (work_rights) for the files made from it: in REUSE.toml, and in
+        their manifest entry or, without one, under rights. The missing one is the brand's."""
+        if not rights:
             return
-        licence = entry.get("licence", identity["licence"])
-        copyright = entry.get("copyright", identity["copyright"])
-        annotations.append((paths, copyright, licence))
-        licences.setdefault(licence, root / "LICENSES" / f"{licence}.txt")
-        target.update(licence=licence, copyright=copyright)
+        licence = rights.get("licence", identity["licence"])
+        stated = {"licence": licence, "copyright": rights.get("copyright", identity["copyright"])}
+        annotations.append((paths, stated["copyright"], licence))
+        licences.setdefault(licence, licence_file(brand, licence))
+        if entry is None:
+            file_rights.update((path, stated) for path in paths)
+        else:
+            entry.update(stated)
 
     shapes = {**DEFAULT_SHAPES, **identity.get("shapes", {})}
     assets, usage = {}, {}
     for asset in identity["assets"]:
-        name, source = asset_name(asset), clean(asset["source"])
-        aspect = brand["aspects"][asset["source"]]
+        name, source = asset_name(asset), asset["source"]
+        aspect = brand["aspects"][source]
         entry = {"svg": f"logo/svg/{slug}-{name}.svg", "png": {}, "pdf": f"logo/pdf/{slug}-{name}.pdf"}
-        put(entry["svg"], source.read_bytes())
+        put(entry["svg"], clean(source).read_bytes())
         series = shapes["wide" if aspect >= WIDE else "square"]
         for width in sorted(set(series) | set(asset.get("widths", []))):
             entry["png"][str(width)] = f"logo/png/{slug}-{name}-{width}.png"
-            put(entry["png"][str(width)], render(source, "png", width, max(1, round(width / aspect))))
-        put(entry["pdf"], render(source, "pdf"))
+            put(entry["png"][str(width)], draw(source, "png", width, max(1, round(width / aspect))))
+        put(entry["pdf"], draw(source, "pdf"))
         entry["aspect"] = round(aspect, 4)
         if "px" in asset.get("minWidth", {}):
             entry["minWidth"] = asset["minWidth"]["px"]
         entry["surface"] = asset["surface"]
-        own_rights(asset, [entry["svg"], *entry["png"].values(), entry["pdf"]], entry)
+        own_rights(work_rights(brand, asset["source"]), [entry["svg"], *entry["png"].values(), entry["pdf"]], entry)
         assets[name] = entry
 
     collections = {}
     for collection, files in brand["collections"]:
-        kind, folder = collection["kind"], root / collection["source"]
+        kind, folder = collection["kind"], brand_path(root, collection["source"])
         entry = {"files": [f"{kind}/{rel}" for rel in files]}
         for rel in files:
-            data = (folder / rel).read_bytes()
+            data = take(folder / rel)
             put(f"{kind}/{rel}", sanitise_svg(data) if rel.endswith(".svg") else data)
-        own_rights(collection, [f"{kind}/**"], entry)
+        own = {field: collection[field] for field in RIGHTS_FIELDS if field in collection}
+        own_rights(own, [f"{kind}/**"], entry)
+        for rel in files:  # a file that is also a source of its own, or of an inner collection
+            if (rights := work_rights(brand, f"{collection['source']}/{rel}")) != own:
+                own_rights(rights, [f"{kind}/{rel}"])
         collections[kind] = entry
 
     def pick(surface):
@@ -1836,19 +2149,21 @@ def write_release(brand, root, out, tmp):
         usage["onDark"] = pick("dark")["svg"]
 
     alt, sources, light = {}, web_sources(identity), brand["contexts"]["light"]
+    made = {}  # a web source to the files made from it
     for profile in brand.get("profiles", []):
         icons = []
         for output in profile["outputs"]:
             key = next((k for k in output["source"] if k in sources), None)
             if key is None:
                 continue
-            path, source = output["path"].replace("{slug}", slug), clean(sources[key])
+            path, source = output["path"].replace("{slug}", slug), sources[key]
+            made.setdefault(source, []).append(path)
             if output["format"] == "svg":
-                put(path, source.read_bytes())
+                put(path, clean(source).read_bytes())
             elif output["format"] == "png":
-                put(path, render(source, "png", output["width"], output["height"]))
+                put(path, draw(source, "png", output["width"], output["height"]))
             else:
-                put(path, ico([render(source, "png", size, size) for size in output["sizes"]]))
+                put(path, ico([draw(source, "png", size, size) for size in output["sizes"]]))
             if "usage" in output:
                 usage[output["usage"]] = path
             if key == "linkPreview":
@@ -1871,29 +2186,31 @@ def write_release(brand, root, out, tmp):
                 webmanifest[field] = (brand["palette"][REF.match(chosen)[1].removeprefix("color.palette.")][4]
                                       if chosen else light[role][4])
             put(profile["webmanifest"], json.dumps(webmanifest, indent=2) + "\n")
+    for source, paths in made.items():
+        own_rights(work_rights(brand, source), paths)
 
     if brand["tokens_merged"]:
         put("tokens/tokens.json", json.dumps(brand["tokens"], indent=2, ensure_ascii=False) + "\n")
     else:
-        put("tokens/tokens.json", brand["tokens_path"].read_bytes())
+        put("tokens/tokens.json", take(brand["tokens_path"]))
     put("tokens/brand.css", brand_css(identity, brand["palette"], brand["contexts"]))
     put("tokens/contrast.json", json.dumps(contrast_report(brand["contexts"], brand["pairs"]), indent=2) + "\n")
 
     shipped = [f for f in brand["fonts"] if f.get("redistribute", True)]
     for font in shipped:
-        put(font["file"], (brand["font_dir"] / font["file"]).read_bytes())
+        put(font["file"], take(brand["font_dir"] / font["file"]))
         licence = font_licence_text(font)
-        put(licence, (brand["font_dir"] / licence).read_bytes())
+        put(licence, take(brand["font_dir"] / licence))
     if web_fonts(shipped):
         put("fonts/fonts.css", fonts_css(web_fonts(shipped)))
-    put("RIGHTS.md", (root / "RIGHTS.md").read_bytes())
+    put("RIGHTS.md", take(root / "RIGHTS.md"))
     # The licence texts and REUSE.toml, so the release is REUSE-compliant wherever it is vendored.
     for font in shipped:
         licence = font_licence_text(font)
         annotations.append(([font["file"], licence], font["copyright"], font["licence"]))
         licences.setdefault(font["licence"], licence_text(brand, font["licence"], brand["font_dir"] / licence))
     for licence, text in licences.items():
-        put(f"LICENSES/{licence}.txt", text.read_bytes())
+        put(f"LICENSES/{licence}.txt", take(text))
     put("REUSE.toml", reuse_toml(identity["release"], annotations))
 
     extra = {
@@ -1910,6 +2227,8 @@ def write_release(brand, root, out, tmp):
         extra["fonts"] = brand["fonts"]
     if alt:
         extra["alt"] = alt
+    if file_rights:
+        extra["rights"] = file_rights
     if versions := renderer():
         extra["renderer"] = versions
     extra["roles"] = {ctx: [r for r in values if r != "background"] for ctx, values in brand["contexts"].items()}
@@ -1952,15 +2271,10 @@ def default_out(root):
 def replace_dir(fresh, out):
     """Replaces out with the release in fresh; refuses anything but a missing or empty folder or an
     earlier release of the same name (oc_release.replace_problem)."""
-    out = Path(out)
-    if out.is_symlink():
-        raise SystemExit(f"{out} is a symbolic link; refusing to replace it")
     problem = oc_release.replace_problem(out, read_json(Path(fresh) / oc_release.MANIFEST)["name"])
     if problem:
         raise SystemExit(problem)
-    if out.exists():
-        shutil.rmtree(out)
-    shutil.copytree(fresh, out)
+    oc_tools.replace_folder(fresh, out)
 
 
 # Init -------------------------------------------------------------------------------------------
@@ -2128,7 +2442,12 @@ def reuse_toml_of_init(home, written, copyright, licence):
 def add_commands(path, embedded, findings):
     """Adds the brand's commands to an AGENTS.md that does not name brand.py yet: at the end of its
     section Commands, or as a new section at its end."""
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        findings.add("AGENTS.md", "is not UTF-8 and was kept without the brand's commands", level="warning",
+                     hint="Save AGENTS.md as UTF-8 and run init --force again.")
+        return
     if "brand.py" in text:
         return
     lines, commands = text.split("\n"), init_commands(embedded)
@@ -2150,6 +2469,19 @@ def add_commands(path, embedded, findings):
 VENDORED = {"external", "vendir.yml", "vendir.lock.yml", ".git"}
 
 
+def blocked_path(root, rel, findings):
+    """Adds the folder on the way to a file of init that is a symbolic link, which would lead the file out
+    of the brand, or that is no folder."""
+    link = oc_tools.link_below(root, root / rel)
+    if link and link != root / rel:
+        name = link.relative_to(root).as_posix()
+        findings.add(name, "is a symbolic link; init writes nothing through it", hint=f"Replace {name} with a folder.")
+        return
+    for folder in Path(rel).parents:
+        if (root / folder).exists() and not (root / folder).is_dir():
+            findings.add(folder.as_posix(), "is no folder", hint=f"Move the file {folder} away; init needs a folder of this name.")
+
+
 def init(args):
     """Writes a minimal brand that checks and builds at once; returns its findings."""
     findings = Problems()
@@ -2165,6 +2497,10 @@ def init(args):
         findings.add(shown(target, root), "is not empty", hint="Pass --force to add only the missing files, or choose a folder without files of your own.")
         return findings
     home = "design/brand" if args.embedded else "src"
+    for rel in (*files, "REUSE.toml"):
+        blocked_path(root, rel, findings)
+    if findings:  # nothing is written
+        return findings
     new = [rel for rel in files if not ((root / rel).exists() or (root / rel).is_symlink())]
     files["REUSE.toml"] = reuse_toml_of_init(home, new, identity["copyright"], identity["licence"])
     for rel, text in files.items():
@@ -2175,11 +2511,7 @@ def init(args):
             else:
                 findings.add(rel, "exists and was kept", level="note")
             continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:  # LF on every platform
-            handle.write(text)
-        if rel == RELEASE_SCRIPT:
-            path.chmod(0o755)
+        oc_tools.write_new(root, rel, text, executable=rel == RELEASE_SCRIPT)
         findings.add(rel, "written", level="note")
     return findings
 
@@ -2196,8 +2528,22 @@ def report(args, findings, code):
     return code
 
 
+def link_to_out(root, out):
+    """The first symbolic link between the brand root and the output folder inside it, or None: a
+    dist/ in the brand that is a link would lead the release to another place. An output folder
+    elsewhere is the choice of whoever names it."""
+    try:
+        return oc_tools.link_below(os.path.abspath(root), os.path.abspath(out))
+    except ValueError:
+        return None
+
+
 def run_build(args):
     findings = Problems()
+    if link := link_to_out(args.brand_dir, args.out):
+        rel = link.relative_to(os.path.abspath(args.brand_dir)).as_posix()
+        findings.add(rel, "is a symbolic link; the release is a folder of the brand", hint=f"Replace {rel} with a folder, or give --out another one.")
+        return findings
     with tempfile.TemporaryDirectory() as tmp:
         fresh, notes = Path(tmp) / "dist", []
         problems = build(args.brand_dir, fresh, notes)
@@ -2259,6 +2605,9 @@ def main(argv=None):
         else:
             oc_tools.print_findings([usage])
         return 2
+    target = args.dir if args.command == "init" else args.brand_dir
+    if target.exists() and not target.is_dir():
+        return report(args, [Finding("brand.py", f"{target} is not a folder", hint="Give the root folder of the brand.")], 2)
     if args.command == "build" and args.out is None:
         args.out = default_out(args.brand_dir)
     try:
@@ -2273,6 +2622,12 @@ def main(argv=None):
         return report(args, [Finding("brand.py", str(error), level="error",
                                      hint="Enter the dev shell, or install librsvg: `apt install librsvg2-bin`, "
                                           "`dnf install librsvg2-tools` or `brew install librsvg`.")], 2)
+    except OSError as error:  # an unreadable file, a full disk; the message names the file
+        return report(args, [Finding("brand.py", str(error), hint="Correct the file or folder it names, then run the command again.")], 2)
+    except Exception as error:  # whatever goes wrong, there is one findings object (spec/tooling.md of common)
+        traceback.print_exc()
+        return report(args, [Finding("brand.py", f"internal fault, {type(error).__name__}: {error}", hint=(
+            "Report this with the traceback on stderr; until then, look at the file it names or that changed last."))], 2)
     return report(args, findings, 1 if any(f.level == "error" for f in findings) else 0)
 
 

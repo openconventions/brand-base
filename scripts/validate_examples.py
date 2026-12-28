@@ -59,6 +59,8 @@ def examples(path):
     for i, line in enumerate(lines):
         match = MARKER.match(line.strip())
         if not match:
+            if re.match(r"<!--\s*validate\b", line.strip()):
+                raise SystemExit(f"{path}:{i + 1}: not a marker of the form <!-- validate: <name>.schema.json -->")
             continue
         fence = FENCE.match(lines[i + 1].strip()) if i + 1 < len(lines) else None
         if not fence:
@@ -112,6 +114,9 @@ def main():
         except (tomllib.TOMLDecodeError, json.JSONDecodeError) as error:
             print(f"{path.relative_to(ROOT)}: does not parse: {error}")
             failures += 1
+    if not checked:
+        print("spec/: no example is marked with <!-- validate: <name>.schema.json -->")
+        failures += 1
     print(f"examples: {checked} validated, {failures} problem(s)")
     return 1 if failures else 0
 

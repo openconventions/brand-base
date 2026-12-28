@@ -18,19 +18,21 @@ system).
   also when it is empty. A manifest without it, as in a release made before this contract, is
   accepted: verification checks every hash as always and warns that it could not check the
   executable bits.
-- `dist/` MUST hold only files and folders, no symbolic links, which could lead out of the
-  release; verification reports every link. A matching manifest proves that a folder is complete
-  and unchanged since it was written, not who wrote it: whoever can change the files can also
-  write a new manifest.
+- `dist/` MUST hold only files and folders, no symbolic links, which could lead out of the release,
+  and is no link itself; verification reports every link. A matching manifest proves that a folder
+  is complete and unchanged since it was written, not who wrote it: whoever can change the files can
+  also write a new manifest.
 - `dist/SHA256SUMS` SHOULD repeat the hashes in the format of `sha256sum`, including
-  `manifest.json`, so anyone can verify a release without tooling; if present, it MUST match.
+  `manifest.json`, so anyone can verify a release without tooling; if present, it MUST hold exactly
+  these files and hashes, in any order.
 - A consumer SHOULD verify the vendored files against the manifest offline, without access to the
   source repository.
 - A consumer MAY vendor a subset of a release, selected by path patterns such as vendir's
   `includePaths` and `excludePaths`, together with `manifest.json`. Verification of a subset accepts
   listed files that the selection leaves out; it still checks every file that is there, reports
   files that are not listed and selected files that are missing, and reports a pattern that selects
-  no file of the release, such as one for a file a later release removed. Without the selection, a
+  no file of the release, such as one for a file a later release removed. The patterns mean what
+  they mean to the tool that vendors, so that both select the same files. Without the selection, a
   verifier checks the release in full. A verifier that reads the record of the origin SHOULD also
   report a release whose version is not the one the record names: such a copy matches its own
   manifest, but the repository claims a version it does not have.

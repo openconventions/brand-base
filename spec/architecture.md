@@ -52,6 +52,8 @@ shows a client's brand next to its own.
   which holds only what differs and MAY be absent. Groups merge; a token replaces the parent's
   token as a whole, so none of its parent's values (such as CMYK or Pantone) carry over. A `sub`
   or `endorsed` brand without own `fonts` takes the parent's fonts and font files.
+- A child MAY use a file of the vendored parent as a source, such as its symbol as the favicon; the
+  files made from it keep [the parent's rights](release.md#rights-of-a-work).
 
 ## Placement
 

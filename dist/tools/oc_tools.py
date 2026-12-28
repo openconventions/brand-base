@@ -7,7 +7,8 @@ of the tools share:
 - Findings and their output: Finding, Findings, findings_object, findings_json, print_findings,
   exit_code, and utf8_output for UTF-8 on every system.
 - The command line: UsageError and ArgumentParser, which raises it instead of exiting.
-- Files: read_json, write_text, release_version, compare_trees and GITATTRIBUTES.
+- Files: read_json, write_text, release_version, compare_trees, replace_folder and GITATTRIBUTES, and
+  link_below and write_new, which write only inside a folder and never through a symbolic link.
 - TOML and REUSE.toml: toml_string, toml_value, reuse_annotation and reuse_toml.
 - Versions and changelogs: is_version, version_tuple, version_key, breaking, next_breaking and
   changelog_section.
@@ -17,8 +18,12 @@ of the tools share:
 
 import argparse
 import json
+import os
 import re
+import shutil
+import stat
 import sys
+import tempfile
 from collections import namedtuple
 from pathlib import Path
 
@@ -171,28 +176,107 @@ OFL*.txt -text
 
 def compare_trees(expected, actual):
     """The files of two folders, compared byte for byte: those of expected that actual lacks
-    (missing), those of actual that expected lacks (stray) and those whose bytes differ (differing),
-    each as sorted paths relative to the folder. A folder that does not exist has no files."""
+    (missing), those of actual that expected lacks (stray) and those that differ (differing), each as
+    sorted paths relative to the folder. A folder that does not exist has no files. A symbolic link is
+    never followed: it counts as a file that differs, or as a stray one. So does a file that lost the
+    executable bit it has in expected, where the file system has one."""
     def listing(folder):
         folder = Path(folder)
         found = folder.rglob("*") if folder.is_dir() else []
-        return {path.relative_to(folder).as_posix(): path for path in found if path.is_file()}
+        return {path.relative_to(folder).as_posix(): path for path in found if path.is_symlink() or path.is_file()}
+
+    def differs(want, have):
+        if want.is_symlink() or have.is_symlink():
+            return True
+        lost = os.name != "nt" and want.stat().st_mode & ~have.stat().st_mode & stat.S_IXUSR
+        return bool(lost) or want.read_bytes() != have.read_bytes()
 
     want, have = listing(expected), listing(actual)
     return TreeDifferences(
         sorted(set(want) - set(have)),
         sorted(set(have) - set(want)),
-        sorted(rel for rel in set(want) & set(have) if want[rel].read_bytes() != have[rel].read_bytes()),
+        sorted(rel for rel in set(want) & set(have) if differs(want[rel], have[rel])),
     )
+
+
+def link_below(root, path):
+    """The first symbolic link on the way from the folder root to path, path itself included, or None.
+    A path that is not below root, also through `..`, raises ValueError. root itself may be a link: it is
+    the folder the user named. A tool that writes into a folder it did not make asks this first, because
+    a link in a prepared repository would lead the file to a place outside it."""
+    root, path = Path(root), Path(path)
+    steps = (path.relative_to(root) if path.is_absolute() or not root.is_absolute() else path).parts
+    if ".." in steps:
+        raise ValueError(f"{path} leads out of {root}")
+    current = root
+    for step in steps:
+        current = current / step
+        if current.is_symlink():
+            return current
+    return None
+
+
+def write_new(root, path, text, executable=False):
+    """Creates the file path below the folder root, with the text as write_text writes it. Raises
+    FileExistsError when the file exists, also as a dangling link, and OSError when a folder on the way
+    is a symbolic link."""
+    path = Path(path) if Path(path).is_absolute() else Path(root) / path
+    link = link_below(root, path)
+    if link == path:
+        raise FileExistsError(f"{path} exists as a symbolic link")
+    if link:
+        raise OSError(f"{link} is a symbolic link; nothing is written through it")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "x", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    if executable:
+        path.chmod(0o755)
+
+
+def _remove(folder):
+    """Deletes a folder, also with folders in it that are write-protected."""
+    for path in [folder, *folder.rglob("*")]:
+        if path.is_dir() and not path.is_symlink():
+            path.chmod(0o755)
+    shutil.rmtree(folder)
+
+
+def replace_folder(fresh, out):
+    """Replaces the folder out with a copy of the folder fresh; the caller checked with
+    oc_release.replace_problem that out may go. The copy is made next to out first and then renamed, so
+    a full disk or an interruption never leaves a part of the new release in out."""
+    fresh, out = Path(fresh), Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    beside = Path(tempfile.mkdtemp(prefix=f".{out.name}-", dir=out.parent))
+    new, old = beside / "new", beside / "old"
+    try:
+        shutil.copytree(fresh, new)
+        if out.exists():
+            out.rename(old)
+        try:
+            new.rename(out)
+        except OSError:
+            if old.exists():
+                old.rename(out)  # when this fails too, the old release stays in beside
+            raise
+    except BaseException:
+        if not old.exists():
+            shutil.rmtree(beside, ignore_errors=True)
+        raise
+    _remove(beside)
 
 
 # TOML and REUSE.toml ----------------------------------------------------------------------------
 
 
 def toml_string(text, ascii=False):
-    """A TOML basic string; JSON's escapes are valid TOML escapes. ascii also escapes every character
-    outside ASCII."""
-    return json.dumps(text, ensure_ascii=ascii)
+    """A TOML basic string; JSON's escapes are valid TOML escapes, but TOML also wants the character
+    U+007F escaped. ascii also escapes every character outside ASCII."""
+    def escape(match):
+        code = ord(match[0])
+        return f"\\u{code:04x}" if code <= 0xffff else f"\\U{code:08x}"  # TOML knows no surrogate pairs
+
+    return re.sub(r"[^\x00-\x7e]" if ascii else "\x7f", escape, json.dumps(text, ensure_ascii=False))
 
 
 def toml_value(value, ascii=False):
@@ -265,14 +349,25 @@ def next_breaking(version):
 
 
 def changelog_section(text, version):
-    """The text of the section ## [version] of a changelog (Keep a Changelog) below its heading, or
-    None if it has none."""
-    heading = re.compile(rf"^##\s+\[?{re.escape(version)}\]?(\s|$)", re.M)
-    start = heading.search(text)
-    if not start:
-        return None
-    end = re.compile(r"^##\s", re.M).search(text, start.end())
-    return text[start.end(): end.start() if end else len(text)]
+    """The text of the section ## [version] of a changelog (Keep a Changelog) after the version and its
+    link in the heading, or None if it has none. A line in a fenced code block is no heading."""
+    heading = re.compile(rf"##\s+\[?{re.escape(version)}\]?(?:\([^)\n]*\))?(?=\s|$)")
+    start, fence, at = None, None, 0
+    for line in text.splitlines(keepends=True):
+        marker = re.match(r" {0,3}(`{3,}|~{3,})([^\n]*)", line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = None
+        elif marker and not (marker[1][0] == "`" and "`" in marker[2]):
+            fence = marker[1]
+        elif re.match(r"##\s", line):
+            if start is not None:
+                return text[start:at]
+            found = heading.match(line)
+            if found:
+                start = at + found.end() + (line[found.end():found.end() + 1].isspace())
+        at += len(line)
+    return None if start is None else text[start:]
 
 
 # Licences ---------------------------------------------------------------------------------------

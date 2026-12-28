@@ -25,6 +25,19 @@ lychee --offline --include-fragments --no-progress \
 step "typos"
 typos
 
+step "linters (nixfmt, shellcheck, ruff)"
+# The repository's own files; scripts without an ending are found by their first line.
+own=(':(exclude,glob)**/external/**' ':(exclude,glob)**/dist/**')
+mapfile -t nix_files < <(git ls-files -- '*.nix' "${own[@]}")
+mapfile -t shell_files < <(git grep -lIE '^#!.*[/ ](bash|sh)$' -- "${own[@]}" ':!*.md' ':!*.py' ':!*.nix')
+mapfile -t python_files < <(
+  git ls-files -- '*.py' "${own[@]}"
+  git grep -lIE '^#!.*[/ ]python3?$' -- "${own[@]}" ':!*.md' ':!*.py'
+)
+nixfmt --check "${nix_files[@]}"
+if ((${#shell_files[@]})); then shellcheck "${shell_files[@]}"; fi
+if ((${#python_files[@]})); then ruff check --no-cache --quiet --select E4,E7,E9,F --ignore E731,E741 "${python_files[@]}"; fi
+
 shopt -s nullglob
 schemas=(schemas/v*/*.schema.json)
 shopt -u nullglob

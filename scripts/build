@@ -88,12 +88,19 @@ def reuse_toml(code, documentation):
     return oc_tools.reuse_toml(annotations, f"Licensing of the release {NAME}, written by scripts/build. Do not edit.")
 
 
+def read_source(path):
+    """The bytes of a source; a link in a contribution would put a file of whoever builds into the release."""
+    if link := oc_tools.link_below(ROOT, path):
+        raise SystemExit(f"{link.relative_to(ROOT)} is a symbolic link; the release takes only files of this repository")
+    return path.read_bytes()
+
+
 def build(out):
     code, documentation = licensing()
-    files = {rel: source.read_bytes() for rel, source in SOURCES.items()}
+    files = {rel: read_source(source) for rel, source in SOURCES.items()}
     files = {rel: shipped_spec(rel, data) for rel, data in files.items()}
     for _, licence in (code, documentation):
-        files[f"LICENSES/{licence}.txt"] = (ROOT / "LICENSES" / f"{licence}.txt").read_bytes()
+        files[f"LICENSES/{licence}.txt"] = read_source(ROOT / "LICENSES" / f"{licence}.txt")
     files["REUSE.toml"] = reuse_toml(code, documentation).encode("utf-8")
     for rel, data in files.items():
         target = out / rel

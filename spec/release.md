@@ -32,15 +32,15 @@ from `design/VERSION` ([placement](architecture.md#placement)).
 
 Licences travel with the release, so a vendored release is REUSE-compliant on its own:
 
-- `LICENSES/<licence>.txt` is the text of the licence the identity file names, copied from the
-  brand root's `LICENSES/`, plus the text of the licence of every shipped font: the general one from
-  the brand root's `LICENSES/` where it is there, else the font's own. The texts with the notices of
-  the single fonts are in `fonts/`. The text of an own licence `LicenseRef-…` travels into
-  `LICENSES/` of every repository that vendors the release, so it SHOULD stand on its own: name the
-  holder of the rights and the terms in full, and refer to no path such as "`RIGHTS.md` at its root",
-  which is not there in a consumer;
-- `REUSE.toml` gives every file the brand's `copyright` and `licence`, then the files of each
-  asset and collection with rights of their own and each shipped font with its licence text their
+- `LICENSES/<licence>.txt` is the text of the licence the identity file names, copied from the brand
+  root's `LICENSES/`, plus the text of the licence of every shipped font: the general one from the
+  brand root's `LICENSES/` where it is there, else the font's own. The texts with the notices of the
+  single fonts are in `fonts/`. No text is empty. The text of an own licence `LicenseRef-…` travels
+  into `LICENSES/` of every repository that vendors the release, so it SHOULD stand on its own: name
+  the holder of the rights and the terms in full, and refer to no path such as "`RIGHTS.md` at its
+  root", which is not there in a consumer;
+- `REUSE.toml` gives every file the brand's `copyright` and `licence`, then every file made from a
+  work with [rights of its own](#rights-of-a-work) and each shipped font with its licence text their
   own copyright and licence; the last matching entry wins. The entries keep REUSE's default
   precedence `closest`, so a consuming repository's own `REUSE.toml` does not add its rights to the
   files of a vendored release.
@@ -59,6 +59,21 @@ tags.
 `RIGHTS.md` stays the summary for people: who holds the rights, what consumers may do, whom to ask.
 REUSE looks for licence texts only in the `LICENSES/` folder at the root of a repository, so a
 repository that vendors a release keeps a copy of the release's licence texts there.
+
+### Rights of a work
+
+Rights belong to a work, not to one use of it. What the identity file says about the `licence` or
+`copyright` of a source holds for every file made from that source: the logo files, the platform
+files such as an app icon or a banner, and its copy in a collection. `REUSE.toml` and the manifest
+MUST name them for each of these files. They come, in this order, from
+
+1. the entry of the source in `assets[]` or in `web.rights` ([web
+   sources](identity.md#web-sources));
+2. the collection whose folder holds the source;
+3. the release of the vendored parent, for a file of the parent;
+4. the brand.
+
+Two entries that name different rights for one source are an error.
 
 ### A part of the release
 
@@ -95,6 +110,10 @@ plus
 - `collections` (if any): per collection kind the list of its `files` in `<kind>/`, and its own
   `licence` and `copyright` if it has them.
 - `alt` (if any): alternative text per image file, for example of the link preview.
+- `rights` (if any): `licence` and `copyright` per file made from a work with [rights of its
+  own](#rights-of-a-work), for files without an entry of their own above: platform files, and single
+  files of a collection whose rights differ from it. A file that is not listed has the rights of its
+  entry in `assets`, `collections` or `fonts`, else those of the release.
 - `renderer`: the versions of the renderer that wrote the PNG and PDF files, such as
   `{"rsvg-convert": "2.63.4", "cairo": "1.18.6"}`.
 - `roles`: per context the brand roles in the order of `tokens/brand.css`: the five,
@@ -203,6 +222,11 @@ warns.
 - A release SHOULD be reproducible: building the same tag again with the pinned tools gives the same
   files. The bytes of PNG and PDF files depend on the renderer, so the manifest
   records its versions under `renderer`.
+- A build MUST take no source through a symbolic link, also not to a file inside the brand: whoever
+  builds would publish what the link points to, such as an untracked `.env`, and nobody sees it in
+  the sources. This covers every file named here: the identity file, tokens, SVGs, fonts,
+  collections, `RIGHTS.md`, licence texts, `VERSION`, `CHANGELOG.md`, own platform profiles and the
+  vendored parent.
 - The release archive, if any, MUST contain exactly the files of `dist/`.
 - Every SVG in `dist/` MUST contain no scripts, no event attributes, no external references and no
   editor metadata, and MUST stay safe when a page inlines it as HTML. Logos and platform files MUST
@@ -247,24 +271,27 @@ refuses:
 - in every ZIP container: entries with `..`, an absolute path or a drive letter, and an entry
   name twice (in any case);
 - in OOXML files (`docx`, `dotx`, `xlsx`, `xltx`, `pptx`, `potx`):
-  - a missing `[Content_Types].xml`, a content type or entry for a VBA project, a macro-enabled
-    part, a macro sheet or ActiveX, and binaries in `embeddings/`;
+  - a `[Content_Types].xml` that is missing or does not parse, a content type or entry for a VBA
+    project, a macro-enabled part, a macro sheet or ActiveX, and binaries in `embeddings/`;
   - a `*.rels` that does not parse; a `TargetMode` attribute in a namespace or spelt in another
     case (only the un-namespaced `TargetMode` is read); and `TargetMode="External"` (in any case,
     with spaces) except on a `Relationship` of the hyperlink type whose `Target` starts with
     `https:` or `mailto:`, so an external template, image, OLE object or any other target is
     refused;
-  - in every `.xml` and `.vml` part, which must parse: an external hyperlink of the part referenced
-    by anything but the elements a reader clicks (`w:hyperlink`, `a:hlinkClick`, `a:hlinkHover`,
-    `a:hlinkMouseOver` and a sheet's `hyperlink`, by `r:id`), such as `r:embed` or `r:link` of an
-    image, `w:attachedTemplate` or a VML `o:relid`; the Word fields `INCLUDEPICTURE`,
-    `INCLUDETEXT`, `IMPORT`, `LINK`, `DDE` and `DDEAUTO` in `w:instrText` (also split over runs,
-    nested or in lower case) and in `w:fldSimple`'s `w:instr`; a workbook's `ddeLink` or
-    `oleLink`; and a VML `src` or `href` that leaves the file (as below), except an un-namespaced
-    `href` of a shape to `https:` or `mailto:`;
+  - in every part that is XML by its name (`.xml`, `.vml`) or its declared content type, which must
+    parse: an external hyperlink of the part referenced by anything but the elements a reader clicks
+    (`w:hyperlink`, `a:hlinkClick`, `a:hlinkHover`, `a:hlinkMouseOver` and a sheet's `hyperlink`, by
+    `r:id`), such as `r:embed` or `r:link` of an image, `w:attachedTemplate` or a VML `o:relid`; the
+    Word fields `INCLUDEPICTURE`, `INCLUDETEXT`, `IMPORT`, `LINK`, `DDE`, `DDEAUTO`, `DATABASE` and
+    `RD` in `w:instrText` (also split over runs, nested or in lower case) and in `w:fldSimple`'s
+    `w:instr`; a workbook's `ddeLink` or `oleLink` and its data connections (`dbPr`, `webPr`,
+    `textPr`, `olapPr`); the data source of a mail merge (`w:connectString`), an imported part
+    (`w:altChunk`) and an Office add-in (`webextension`); and a VML `src` or `href` that leaves the
+    file (as below), except an un-namespaced `href` of a shape to `https:` or `mailto:`;
 - in OpenDocument files (`odt`, `ott`, `ods`, `ots`, `odp`, `otp`): a first entry other than
-  `mimetype`, the folders `Basic/`, `Scripts/` and `Dialogs/`, `script:event-listener`, an XML
-  entry that does not parse, an `xml:base` that leaves the file, and an `xlink:href` (on any
+  `mimetype`, the folders `Basic/`, `Scripts/` and `Dialogs/`, an `event-listener` of the script
+  namespace, whatever its prefix, a DDE link (`office:dde-source`, `text:dde-connection-decl`), an
+  XML entry that does not parse, an `xml:base` that leaves the file, and an `xlink:href` (on any
   element, such as an image, an object, a section source or a template) that has a scheme or leaves
   the file, except on a hyperlink (`<text:a>`, `<draw:a>`) to `https:` or `mailto:`;
 - in PDF files: nothing but a wrong magic number. Their objects are often compressed, so a search
@@ -277,10 +304,10 @@ a path inside the container, such as `Pictures/a.png`, stay.
 
 Ordinary hyperlinks in office files are followed only when a reader clicks them, so a letterhead or
 a slide master may link to the website or a mail address. Everything that an office application
-loads by itself on opening or updating, such as an attached template, a linked image, an OLE
-object, a field that includes a file or a DDE link, stays refused, whatever its target. Not
-inspected are formulas in cells, such as a DDE formula `=cmd|…`, which the application asks about
-before it runs.
+loads by itself on opening or updating, such as an attached template, a linked image, an OLE object,
+a field that includes a file, a data connection or a DDE link, stays refused, whatever its target.
+Not inspected are formulas in cells, such as a DDE formula `=cmd|…`, which the application asks
+about before it runs.
 
 ## Tooling
 
