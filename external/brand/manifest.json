@@ -1,23 +1,23 @@
 {
   "name": "openconventions/brand",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "standard": {
     "name": "openconventions/brand-base",
-    "version": "0.4.0"
+    "version": "0.6.0"
   },
   "executable": [],
   "files": {
     "LICENSES/LicenseRef-OpenConventions-Brand.txt": {
-      "sha256": "ba9f098b0e3f835851d052f212015f38ef9487da3b7b4471aa05c028f29c6b18",
-      "bytes": 144
+      "sha256": "b7f253a99eaf68a676973571a71a01161d6d2aab3d384abdba7625494f17c8f7",
+      "bytes": 1389
     },
     "REUSE.toml": {
       "sha256": "bb6e72cbd82055569926410492e3f94571aef9d136c78626dd5ce79553363b29",
       "bytes": 250
     },
     "RIGHTS.md": {
-      "sha256": "b4eed95ff1846b4e5bb48c217e42254a46f97149424278ced7eaaddfb346212a",
-      "bytes": 361
+      "sha256": "a4df6c1cf4ef512c78843a03bb036ae3ad227c1abf1200a5b378855a9bcc0d7d",
+      "bytes": 850
     },
     "app/web/apple-touch-icon.png": {
       "sha256": "e778c83eb860ee874c44b731a8f70943b01a109ab3bbefc0afabd0cc34c2089d",
@@ -610,7 +610,7 @@
       "bytes": 2090
     },
     "preview/index.html": {
-      "sha256": "e1427dcb3d98f37a3c5c62b250d84b1e4e4d801bd81a7ccd07ed0a3a4c69e774",
+      "sha256": "14b2045f91b149bb9bea885087cdc88c78e36286c4747fac609cea2a65c7979d",
       "bytes": 16279
     },
     "social/open-conventions-avatar-800.png": {

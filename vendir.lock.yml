@@ -9,10 +9,11 @@ directories:
       - v0.6.0
     path: common
   - git:
-      commitTitle: 'feat: release 1.0.2 (#2)...'
-      sha: bb348ab2a180bcfb62a797792602201a12e6efd0
+      commitTitle: 'docs: terms that say what may be copied, and data free for any
+        use (#9)...'
+      sha: 66128a343541fc7d5b6909fa6a4f3fc7c4c5cbd0
       tags:
-      - v1.0.2
+      - v1.1.0
     path: brand
   - configDigest: 2eef6bd5095ccc8caac224177a3dbc20139f262b7993465388041499f4fe60d5
     git:
